@@ -6,7 +6,7 @@
 /// [termsVersion]: everyone agrees again at their next login.
 library;
 
-const termsVersion = '2026-11-17';
+const termsVersion = '2026-11-26';
 
 /// "{company}" is replaced with the registered company name, once an admin
 /// enters it, and "the company operating Subidha360" until then.
@@ -92,8 +92,12 @@ const terms = LegalDocument(
     ]),
     LegalSection('Safety', [
       'Chat messages are checked automatically for phone numbers and talk of '
-          'paying outside the app, so our team can protect both sides. In an '
-          'emergency, call the police on 100 first.',
+          'paying outside the app, so our team can protect both sides. Phone '
+          'numbers and email addresses in chat are hidden from the other person; '
+          'use the call button in the app instead. In an emergency, call the '
+          'police on 100 first.',
+      'You can block someone from their chat. Neither of you can then message '
+          'the other, and they are not offered your jobs, or you theirs.',
     ]),
     LegalSection('Responsibility', [
       'Providers are responsible for the quality and safety of their work, and '
@@ -128,7 +132,12 @@ const privacy = LegalDocument(
       'Job details: the problem, photos you add, the address and map pin, and '
           'the time you want. Providers who are only offered a job see an '
           'approximate area; the exact place is shown to the provider you choose.',
-      'Chat messages between customer and provider, and messages to our team.',
+      'Chat messages between customer and provider, including photos, voice '
+          'messages and locations you send, and messages to our team. When you '
+          'edit or delete a message, our team can still see what it said, to '
+          'settle disputes. Calls in the app go directly between the two phones '
+          'and are not recorded; we keep only when a call happened and how long '
+          'it lasted.',
       'For providers: services, work area, working hours, photos of past work, '
           'and, for the identity check every provider needs before being offered '
           'jobs, photos of your citizenship card, a selfie holding it, the name, '
@@ -156,8 +165,9 @@ const privacy = LegalDocument(
           'safety. Citizenship cards are seen only by staff, never by customers.',
       'Services we use to run Subidha360: MongoDB Atlas (database), Upstash '
           '(temporary data), Sparrow SMS (login codes and urgent messages), '
-          'Google Firebase (notifications) and OpenStreetMap (map tiles, which '
-          'see the area of the map you view). They process information only to '
+          'Google Firebase (notifications), Google Cloud Translation (the text of '
+          'a chat message, only when someone taps Translate on it) and '
+          'OpenStreetMap (map tiles, which see the area of the map you view). They process information only to '
           'provide their service to us.',
       'The police or courts, when the law requires it.',
     ]),

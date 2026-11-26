@@ -24,8 +24,8 @@ const _pollEvery = Duration(seconds: 15);
 const _shareEvery = Duration(seconds: 30);
 
 /// Map images with the credit OpenStreetMap's licence requires.
-class _Tiles extends StatelessWidget {
-  const _Tiles();
+class MapTiles extends StatelessWidget {
+  const MapTiles({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -38,8 +38,8 @@ class _Tiles extends StatelessWidget {
 }
 
 /// The credit OpenStreetMap's licence requires, linking to that licence.
-class _Credit extends StatelessWidget {
-  const _Credit();
+class MapCredit extends StatelessWidget {
+  const MapCredit({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -108,7 +108,7 @@ class PinPickerMap extends StatelessWidget {
                     }
                   },
                 ),
-                children: const [_Tiles(), _Credit()],
+                children: const [MapTiles(), MapCredit()],
               ),
             ),
             // The tip of the pin marks the centre of the map.
@@ -270,7 +270,7 @@ class _JobLocationCardState extends ConsumerState<JobLocationCard> {
                     ),
                   ),
                   children: [
-                    const _Tiles(),
+                    const MapTiles(),
                     if (!exact)
                       CircleLayer(
                         circles: [
@@ -316,7 +316,7 @@ class _JobLocationCardState extends ConsumerState<JobLocationCard> {
                           ),
                       ],
                     ),
-                    const _Credit(),
+                    const MapCredit(),
                   ],
                 ),
               ),

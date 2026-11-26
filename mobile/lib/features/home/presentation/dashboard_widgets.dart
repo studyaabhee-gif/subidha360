@@ -11,6 +11,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/schedule_picker.dart';
 import '../../../core/widgets/ui.dart';
+import '../../chat/providers/chat_providers.dart';
 import '../../jobs/domain/categories.dart';
 import '../../jobs/domain/job.dart';
 import '../../jobs/domain/job_guidance.dart';
@@ -400,15 +401,16 @@ class JobProgress extends StatelessWidget {
 
 /// One live job with everything about it at a glance: what, where, when,
 /// how far along, the money involved and what happens next.
-class JobTrackerCard extends StatelessWidget {
+class JobTrackerCard extends ConsumerWidget {
   const JobTrackerCard({required this.job, required this.seeker, super.key});
 
   final Job job;
   final bool seeker;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final category = categoryOf(job.categoryId);
+    final unread = ref.watch(chatUnreadProvider).value?.forJob(job.id) ?? 0;
     final g = guidanceFor(job, seeker: seeker, hasBid: true);
     final muted = context.text.bodySmall!.copyWith(
       color: context.palette.muted,
@@ -485,6 +487,27 @@ class JobTrackerCard extends StatelessWidget {
                       Icon(icon, size: 16, color: context.palette.muted),
                       const SizedBox(width: 4),
                       Text(text, style: muted),
+                    ],
+                  ),
+                if (unread > 0)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.forum_outlined,
+                        size: 16,
+                        color: context.colors.primary,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        unread == 1
+                            ? tr('1 new message')
+                            : tr('{0} new messages', [unread]),
+                        style: muted.copyWith(
+                          color: context.colors.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ],
                   ),
               ],

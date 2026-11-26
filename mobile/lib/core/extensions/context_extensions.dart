@@ -24,6 +24,7 @@ extension ContextHelpers on BuildContext {
     required String label,
     required String action,
     bool destructive = false,
+    String initial = '',
   }) => showModalBottomSheet<String>(
     context: this,
     isScrollControlled: true,
@@ -33,6 +34,7 @@ extension ContextHelpers on BuildContext {
       label: label,
       action: action,
       destructive: destructive,
+      initial: initial,
     ),
   );
 

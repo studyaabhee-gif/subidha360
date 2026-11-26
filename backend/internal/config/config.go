@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -57,6 +58,19 @@ type Config struct {
 	// SiteURL is the public address, such as https://subidha360.com, used in
 	// the sitemap.
 	SiteURL string
+	// TranslateEnabled turns on chat translation through Google Cloud
+	// Translation, signing in with the Firebase service account. The API must
+	// be enabled, with billing, on the same Google Cloud project.
+	TranslateEnabled bool
+	// TurnURLs, TurnUsername and TurnPassword name a TURN relay for in-app
+	// calls, for phones on networks that block direct connections. Without
+	// one, calls use public STUN only.
+	TurnURLs     []string
+	TurnUsername string
+	TurnPassword string
+	// WebOrigins are extra web addresses, such as a Netlify preview, whose
+	// pages may open a live connection. The SITE_URL host is always allowed.
+	WebOrigins []string
 }
 
 // Load reads configuration. APP_ENV must be set explicitly because development
@@ -86,6 +100,9 @@ func Load() (Config, error) {
 		SparrowFrom:        os.Getenv("SPARROW_FROM"),
 		TrustProxy:         os.Getenv("TRUST_PROXY") == "1",
 		SiteURL:            os.Getenv("SITE_URL"),
+		TranslateEnabled:   os.Getenv("TRANSLATE_ENABLED") == "1",
+		TurnUsername:       os.Getenv("TURN_USERNAME"),
+		TurnPassword:       os.Getenv("TURN_PASSWORD"),
 	}
 
 	if (c.FCMProjectID == "") != (c.FCMCredentialsFile == "") {
@@ -93,6 +110,11 @@ func Load() (Config, error) {
 	}
 	if (c.SparrowToken == "") != (c.SparrowFrom == "") {
 		return c, errors.New("SPARROW_TOKEN and SPARROW_FROM must be set together")
+	}
+	c.WebOrigins = list(os.Getenv("WEB_ORIGINS"))
+	c.TurnURLs = list(os.Getenv("TURN_URLS"))
+	if c.TranslateEnabled && c.FCMCredentialsFile == "" {
+		return c, errors.New("TRANSLATE_ENABLED needs FCM_PROJECT_ID and FCM_CREDENTIALS_FILE, whose service account it uses")
 	}
 	if c.Env == "" {
 		return c, errors.New("APP_ENV is required")
@@ -131,6 +153,17 @@ func Load() (Config, error) {
 		return c, errors.New("COMMISSION_BPS must be between 0 and 10000")
 	}
 	return c, nil
+}
+
+// list splits a comma-separated setting, dropping blanks.
+func list(v string) []string {
+	var out []string
+	for _, s := range strings.Split(v, ",") {
+		if s = strings.TrimSpace(s); s != "" {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 func get(key, fallback string) string {

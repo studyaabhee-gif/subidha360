@@ -1,0 +1,1101 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+import '../../../core/extensions/context_extensions.dart';
+import '../../../core/extensions/date_extensions.dart';
+import '../../home/presentation/dashboard_widgets.dart' show initials;
+import '../../../core/l10n/tr.dart';
+import '../../../core/network/api_exception.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/ui.dart';
+import '../../auth/providers/auth_controller.dart';
+import '../../catalog/data/catalog_repository.dart';
+import '../../support/presentation/support_screens.dart';
+import '../data/chat_repository.dart';
+import '../domain/chat_models.dart';
+import '../providers/chat_providers.dart';
+import 'call.dart';
+import 'chat_media.dart';
+import 'chat_text.dart';
+
+part 'chat_screen.g.dart';
+
+/// The chat about a job: with the hired provider, or, before anyone is
+/// hired, between the customer and [providerId].
+@riverpod
+Future<Conversation> jobChat(Ref ref, String jobId, String providerId) => ref
+    .watch(chatRepositoryProvider)
+    .start(jobId, providerId: providerId.isEmpty ? null : providerId);
+
+/// Opens the chat about a job, starting it if needed.
+class JobChatScreen extends ConsumerWidget {
+  const JobChatScreen({required this.jobId, this.providerId = '', super.key});
+
+  final String jobId;
+  final String providerId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return switch (ref.watch(jobChatProvider(jobId, providerId))) {
+      AsyncData(:final value) => ChatScreen(conversationId: value.id),
+      AsyncError(:final error) => Scaffold(
+        appBar: AppBar(title: Text(tr('Messages'))),
+        body: EmptyState(
+          icon: Icons.chat_bubble_outline_rounded,
+          title: tr("This chat isn't open"),
+          message: ApiException.from(error).message,
+        ),
+      ),
+      _ => Scaffold(
+        appBar: AppBar(title: Text(tr('Messages'))),
+        body: const Center(child: CircularProgressIndicator()),
+      ),
+    };
+  }
+}
+
+class ChatScreen extends ConsumerWidget {
+  const ChatScreen({required this.conversationId, super.key});
+
+  final String conversationId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final value = ref.watch(chatControllerProvider(conversationId));
+    final chat = value.value;
+    if (chat == null) {
+      return Scaffold(
+        appBar: AppBar(title: Text(tr('Messages'))),
+        body: value.hasError
+            ? EmptyState(
+                icon: Icons.chat_bubble_outline_rounded,
+                title: tr("This chat couldn't be opened"),
+                message: ApiException.from(value.error!).message,
+                action: FilledButton(
+                  onPressed: () =>
+                      ref.invalidate(chatControllerProvider(conversationId)),
+                  child: Text(tr('Try again')),
+                ),
+              )
+            : const Center(child: CircularProgressIndicator()),
+      );
+    }
+    final c = chat.conversation;
+    final catalog = ref.watch(catalogProvider).value;
+    final muted = context.text.bodySmall!.copyWith(
+      color: context.palette.muted,
+    );
+
+    return Scaffold(
+      appBar: AppBar(
+        titleSpacing: 0,
+        title: Row(
+          children: [
+            CircleAvatar(
+              radius: 18,
+              backgroundColor: context.colors.primaryContainer,
+              foregroundColor: context.colors.onPrimaryContainer,
+              child: Text(initials(chatName(c))),
+            ),
+            const SizedBox(width: AppTheme.gapSm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    chatName(c),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.text.titleMedium,
+                  ),
+                  Text(
+                    chat.otherTyping ? tr('typing…') : chatTitle(c, catalog),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: chat.otherTyping
+                        ? muted.copyWith(color: context.colors.primary)
+                        : muted,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          if (c.canSend)
+            IconButton(
+              tooltip: tr('Call in the app'),
+              onPressed: () => startCall(context, ref, c),
+              icon: const Icon(Icons.call_outlined),
+            ),
+          _ChatMenu(conversation: c),
+        ],
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: Column(
+            children: [
+              Expanded(child: _MessageList(chat: chat)),
+              if (c.canSend)
+                _Composer(conversation: c)
+              else
+                _ClosedNotice(conversation: c),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ClosedNotice extends ConsumerWidget {
+  const _ClosedNotice({required this.conversation});
+
+  final Conversation conversation;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = conversation;
+    return SafeArea(
+      top: false,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(AppTheme.gapLg),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: context.palette.line)),
+        ),
+        child: Column(
+          children: [
+            Text(
+              closedText(c.closedReason),
+              textAlign: TextAlign.center,
+              style: context.text.bodySmall!.copyWith(
+                color: context.palette.muted,
+              ),
+            ),
+            if (c.closedReason == ClosedReason.blockedByYou)
+              TextButton(
+                onPressed: () => ref
+                    .read(chatControllerProvider(c.id).notifier)
+                    .setBlocked(false)
+                    .catchError((Object e) {
+                      if (context.mounted) context.showError(e);
+                    }),
+                child: Text(tr('Unblock')),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+enum _MenuChoice { job, mute, block, report }
+
+class _ChatMenu extends ConsumerWidget {
+  const _ChatMenu({required this.conversation});
+
+  final Conversation conversation;
+
+  Future<void> _choose(
+    BuildContext context,
+    WidgetRef ref,
+    _MenuChoice choice,
+  ) async {
+    final c = conversation;
+    final controller = ref.read(chatControllerProvider(c.id).notifier);
+    try {
+      switch (choice) {
+        case _MenuChoice.job:
+          context.push('/jobs/${c.jobId}');
+        case _MenuChoice.mute:
+          await controller.setMuted(!c.muted);
+          if (context.mounted) {
+            context.showMessage(
+              c.muted
+                  ? tr('Notifications for this chat are on.')
+                  : tr('You will not be notified about this chat.'),
+            );
+          }
+        case _MenuChoice.block:
+          if (!c.blocked) {
+            final sure = await context.confirm(
+              title: tr('Block {0}?', [chatName(c)]),
+              message: tr(
+                'Neither of you can message the other, and they will not be '
+                'offered your jobs, or you theirs. A job already under way '
+                'carries on. You can unblock them later.',
+              ),
+              action: tr('Block'),
+              destructive: true,
+            );
+            if (!sure) return;
+          }
+          await controller.setBlocked(!c.blocked);
+        case _MenuChoice.report:
+          if (context.mounted) await showReportSheet(context, c.jobId);
+      }
+    } catch (error) {
+      if (context.mounted) context.showError(error);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = conversation;
+    return PopupMenuButton<_MenuChoice>(
+      tooltip: tr('More'),
+      onSelected: (choice) => _choose(context, ref, choice),
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          value: _MenuChoice.job,
+          child: ListTile(
+            leading: const Icon(Icons.work_outline_rounded),
+            title: Text(tr('View job')),
+          ),
+        ),
+        PopupMenuItem(
+          value: _MenuChoice.mute,
+          child: ListTile(
+            leading: Icon(
+              c.muted
+                  ? Icons.notifications_active_outlined
+                  : Icons.notifications_off_outlined,
+            ),
+            title: Text(c.muted ? tr('Unmute') : tr('Mute notifications')),
+          ),
+        ),
+        PopupMenuItem(
+          value: _MenuChoice.block,
+          child: ListTile(
+            leading: const Icon(Icons.block_rounded),
+            title: Text(c.blocked ? tr('Unblock') : tr('Block')),
+          ),
+        ),
+        PopupMenuItem(
+          value: _MenuChoice.report,
+          child: ListTile(
+            leading: const Icon(Icons.flag_outlined),
+            title: Text(tr('Report a problem')),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A row in the list: a message, or the date above a day's messages.
+sealed class _Row {}
+
+class _MessageRow extends _Row {
+  _MessageRow(this.message);
+  final ChatMessage message;
+}
+
+class _DayRow extends _Row {
+  _DayRow(this.day);
+  final DateTime day;
+}
+
+class _MessageList extends ConsumerWidget {
+  const _MessageList({required this.chat});
+
+  final ChatState chat;
+
+  List<_Row> _rows() {
+    final rows = <_Row>[];
+    DateTime? day;
+    for (final m in chat.messages) {
+      if (day == null || !m.createdAt.isSameDayAs(day)) {
+        day = m.createdAt;
+        rows.add(_DayRow(day));
+      }
+      rows.add(_MessageRow(m));
+    }
+    return rows.reversed.toList();
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = chat.conversation;
+    if (chat.messages.isEmpty) {
+      return Center(
+        child: EmptyState(
+          icon: Icons.chat_bubble_outline_rounded,
+          title: tr('No messages yet'),
+          message: c.iAmProvider
+              ? tr('Ask about the job, or say when you can come.')
+              : tr('Share gate codes, directions or arrival times.'),
+        ),
+      );
+    }
+    final rows = _rows();
+    final me = ref.watch(authControllerProvider).value?.id;
+    final controller = ref.read(chatControllerProvider(c.id).notifier);
+    return NotificationListener<ScrollNotification>(
+      onNotification: (n) {
+        // The list is reversed, so older messages lie past the end.
+        if (chat.hasMore && n.metrics.extentAfter < 400) {
+          controller.loadOlder().ignore();
+        }
+        return false;
+      },
+      child: ListView.builder(
+        reverse: true,
+        padding: const EdgeInsets.fromLTRB(
+          AppTheme.gapLg,
+          AppTheme.gapSm,
+          AppTheme.gapLg,
+          AppTheme.gapLg,
+        ),
+        itemCount: rows.length + (chat.otherTyping ? 1 : 0) + 1,
+        itemBuilder: (context, i) {
+          if (chat.otherTyping) {
+            if (i == 0) return const _TypingDots();
+            i--;
+          }
+          if (i == rows.length) {
+            return Padding(
+              padding: const EdgeInsets.all(AppTheme.gapMd),
+              child: Center(
+                child: chat.hasMore
+                    ? const SizedBox.square(
+                        dimension: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(
+                        tr('Start of your chat'),
+                        style: context.text.labelSmall!.copyWith(
+                          color: context.palette.muted,
+                        ),
+                      ),
+              ),
+            );
+          }
+          return switch (rows[i]) {
+            _DayRow(:final day) => _DayLabel(day: day),
+            _MessageRow(:final message) => _Bubble(
+              message: message,
+              mine: message.senderId == me,
+              conversation: c,
+              translation: chat.translations[message.id],
+            ),
+          };
+        },
+      ),
+    );
+  }
+}
+
+class _DayLabel extends StatelessWidget {
+  const _DayLabel({required this.day});
+
+  final DateTime day;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final label = day.isSameDayAs(now)
+        ? tr('Today')
+        : day.isYesterdayOf(now)
+        ? tr('Yesterday')
+        : day.shortDate;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppTheme.gapMd),
+      child: Center(
+        child: Pill(label: label, tone: Tone.neutral),
+      ),
+    );
+  }
+}
+
+class _TypingDots extends StatelessWidget {
+  const _TypingDots();
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: AppTheme.gapSm),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppTheme.gapMd,
+          vertical: AppTheme.gapSm,
+        ),
+        decoration: BoxDecoration(
+          color: context.colors.surface,
+          border: Border.all(color: context.palette.line),
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        ),
+        child: Text(
+          tr('typing…'),
+          style: context.text.bodySmall!.copyWith(
+            color: context.palette.muted,
+            fontStyle: FontStyle.italic,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+String _clock(DateTime t) {
+  final local = t.toLocal();
+  return '${local.hour.toString().padLeft(2, '0')}:'
+      '${local.minute.toString().padLeft(2, '0')}';
+}
+
+class _Bubble extends ConsumerWidget {
+  const _Bubble({
+    required this.message,
+    required this.mine,
+    required this.conversation,
+    required this.translation,
+  });
+
+  final ChatMessage message;
+  final bool mine;
+  final Conversation conversation;
+  final String? translation;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final m = message;
+    final colors = context.colors;
+    final foreground = mine ? colors.onPrimary : colors.onSurface;
+    final faint = foreground.withValues(alpha: 0.72);
+
+    if (m.kind == MessageKind.call && !m.deleted) {
+      return _CallRow(message: m, mine: mine);
+    }
+
+    final seen =
+        conversation.otherReadAt != null &&
+        !conversation.otherReadAt!.isBefore(m.createdAt);
+    final body = m.deleted
+        ? Text(
+            mine
+                ? tr('You deleted this message')
+                : tr('This message was deleted'),
+            style: context.text.bodyMedium!.copyWith(
+              color: faint,
+              fontStyle: FontStyle.italic,
+            ),
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (m.kind == MessageKind.photo) ...[
+                ChatPhoto(message: m),
+                if (m.body.isNotEmpty) const SizedBox(height: AppTheme.gapXs),
+              ],
+              if (m.kind == MessageKind.voice)
+                VoiceNote(message: m, color: foreground),
+              if (m.kind == MessageKind.location && m.location != null)
+                LocationCard(point: m.location!, color: foreground),
+              if (m.body.isNotEmpty)
+                Text(
+                  translation ?? m.body,
+                  style: context.text.bodyMedium!.copyWith(color: foreground),
+                ),
+              if (translation != null)
+                GestureDetector(
+                  onTap: () => ref
+                      .read(chatControllerProvider(conversation.id).notifier)
+                      .showOriginal(m),
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      tr('Translated · Show original'),
+                      style: context.text.labelSmall!.copyWith(
+                        color: faint,
+                        decoration: TextDecoration.underline,
+                        decorationColor: faint,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          );
+
+    return Align(
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: GestureDetector(
+        onLongPress: () => _showActions(context, ref),
+        onTap: m.state == SendState.failed
+            ? () => _showActions(context, ref)
+            : null,
+        child: Container(
+          constraints: BoxConstraints(
+            maxWidth: (MediaQuery.sizeOf(context).width * 0.78).clamp(0, 520),
+          ),
+          margin: const EdgeInsets.only(bottom: AppTheme.gapSm),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppTheme.gapMd + 2,
+            vertical: AppTheme.gapSm + 2,
+          ),
+          decoration: BoxDecoration(
+            color: mine ? colors.primary : colors.surface,
+            border: mine ? null : Border.all(color: context.palette.line),
+            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              body,
+              const SizedBox(height: 2),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (m.masked && !m.deleted) ...[
+                    Tooltip(
+                      message: tr('Phone numbers and emails are hidden'),
+                      child: Icon(
+                        Icons.shield_outlined,
+                        size: 13,
+                        color: faint,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                  ],
+                  if (m.editedAt != null && !m.deleted) ...[
+                    Text(
+                      tr('Edited'),
+                      style: context.text.labelSmall!.copyWith(color: faint),
+                    ),
+                    const SizedBox(width: 4),
+                  ],
+                  Text(
+                    _clock(m.createdAt),
+                    style: context.text.labelSmall!.copyWith(
+                      color: faint,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  if (mine) ...[
+                    const SizedBox(width: 4),
+                    _Tick(state: m.state, seen: seen, color: faint),
+                  ],
+                ],
+              ),
+              if (m.state == SendState.failed)
+                Text(
+                  tr('Not sent. Tap to try again.'),
+                  style: context.text.labelSmall!.copyWith(
+                    color: mine ? colors.onPrimary : colors.error,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showActions(BuildContext context, WidgetRef ref) async {
+    final m = message;
+    final controller = ref.read(
+      chatControllerProvider(conversation.id).notifier,
+    );
+    final settings = ref.read(chatSettingsProvider).value;
+    final window = Duration(seconds: settings?.editWindowSeconds ?? 300);
+    final changeable =
+        mine &&
+        !m.deleted &&
+        m.state == SendState.sent &&
+        DateTime.now().toUtc().difference(m.createdAt) < window;
+    final hasText = m.body.isNotEmpty && !m.deleted;
+    final target = appLanguage == AppLanguage.nepali ? 'ne' : 'en';
+
+    final actions = <(IconData, String, Future<void> Function())>[
+      if (m.state == SendState.failed) ...[
+        (
+          Icons.refresh_rounded,
+          tr('Try again'),
+          () async => controller.retry(m),
+        ),
+        (
+          Icons.delete_outline_rounded,
+          tr('Remove'),
+          () async => controller.discard(m),
+        ),
+      ],
+      if (hasText && m.state == SendState.sent)
+        (
+          Icons.copy_rounded,
+          tr('Copy text'),
+          () async {
+            await Clipboard.setData(ClipboardData(text: translation ?? m.body));
+            if (context.mounted) context.showMessage(tr('Copied'));
+          },
+        ),
+      if (hasText &&
+          !mine &&
+          translation == null &&
+          (settings?.translation ?? false))
+        (
+          Icons.translate_rounded,
+          tr('Translate'),
+          () async => controller.translate(m, target),
+        ),
+      if (changeable &&
+          (m.kind == MessageKind.text || m.kind == MessageKind.photo))
+        (
+          Icons.edit_outlined,
+          tr('Edit'),
+          () async {
+            final text = await context.askForText(
+              title: tr('Edit message'),
+              message: tr(
+                'You can change a message for 5 minutes after sending it.',
+              ),
+              label: tr('Message'),
+              action: tr('Save'),
+              initial: m.body,
+            );
+            if (text != null && text != m.body) await controller.edit(m, text);
+          },
+        ),
+      if (changeable)
+        (
+          Icons.delete_outline_rounded,
+          tr('Delete'),
+          () async {
+            final sure = await context.confirm(
+              title: tr('Delete this message?'),
+              message: tr(
+                'It is removed for both of you. Our team can still see it if '
+                'there is a dispute.',
+              ),
+              action: tr('Delete'),
+              destructive: true,
+            );
+            if (sure) await controller.delete(m);
+          },
+        ),
+      if (!mine && m.state == SendState.sent)
+        (
+          Icons.flag_outlined,
+          tr('Report message'),
+          () => showMessageReportSheet(
+            context,
+            (reason, details) => controller.report(m, reason, details),
+          ),
+        ),
+    ];
+    if (actions.isEmpty) return;
+
+    final chosen = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < actions.length; i++)
+              ListTile(
+                leading: Icon(actions[i].$1),
+                title: Text(actions[i].$2),
+                onTap: () => Navigator.pop(sheet, i),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (chosen == null) return;
+    try {
+      await actions[chosen].$3();
+    } catch (error) {
+      if (context.mounted) context.showError(error);
+    }
+  }
+}
+
+class _Tick extends StatelessWidget {
+  const _Tick({required this.state, required this.seen, required this.color});
+
+  final SendState state;
+  final bool seen;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, label) = switch (state) {
+      SendState.sending => (Icons.schedule_rounded, tr('Sending')),
+      SendState.failed => (Icons.error_outline_rounded, tr('Not sent')),
+      SendState.sent when seen => (Icons.done_all_rounded, tr('Seen')),
+      SendState.sent => (Icons.done_rounded, tr('Sent')),
+    };
+    return Semantics(
+      label: label,
+      child: Icon(
+        icon,
+        size: 15,
+        color: seen && state == SendState.sent
+            ? const Color(0xFF7FD3FF)
+            : color,
+      ),
+    );
+  }
+}
+
+class _CallRow extends StatelessWidget {
+  const _CallRow({required this.message, required this.mine});
+
+  final ChatMessage message;
+  final bool mine;
+
+  @override
+  Widget build(BuildContext context) {
+    final call = message.callInfo ?? const ChatCall();
+    final missed = !call.answered;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppTheme.gapXs),
+      child: Center(
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppTheme.gapMd,
+            vertical: AppTheme.gapXs + 2,
+          ),
+          decoration: BoxDecoration(
+            color: context.colors.surface,
+            border: Border.all(color: context.palette.line),
+            borderRadius: BorderRadius.circular(99),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                missed ? Icons.call_missed_rounded : Icons.call_rounded,
+                size: 16,
+                color: missed && !mine
+                    ? context.colors.error
+                    : context.palette.muted,
+              ),
+              const SizedBox(width: AppTheme.gapXs),
+              Text(
+                '${callLine(call, mine: mine)} · ${_clock(message.createdAt)}',
+                style: context.text.labelMedium,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Composer extends ConsumerStatefulWidget {
+  const _Composer({required this.conversation});
+
+  final Conversation conversation;
+
+  @override
+  ConsumerState<_Composer> createState() => _ComposerState();
+}
+
+class _ComposerState extends ConsumerState<_Composer> {
+  final _input = TextEditingController();
+  final _focus = FocusNode();
+  var _showReplies = false;
+  VoiceRecorder? _recorder;
+  Timer? _tick;
+  var _busy = false;
+
+  ChatController get _chat =>
+      ref.read(chatControllerProvider(widget.conversation.id).notifier);
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    _recorder?.cancel().whenComplete(() => _recorder?.dispose());
+    _input.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  Future<void> _run(Future<ChatMessage> Function() send) async {
+    try {
+      final sent = await send();
+      if (sent.masked && mounted) {
+        context.showMessage(
+          tr(
+            'Phone numbers and emails are hidden in chat to keep you both '
+            'safe. Use the call button to talk.',
+          ),
+        );
+      }
+    } catch (error) {
+      if (mounted) context.showError(error);
+    }
+  }
+
+  void _sendText([String? quick]) {
+    final body = (quick ?? _input.text).trim();
+    if (body.isEmpty) return;
+    if (quick == null) _input.clear();
+    setState(() => _showReplies = false);
+    _run(() => _chat.sendText(body));
+  }
+
+  Future<void> _attach() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: Text(tr('Photo from gallery')),
+              onTap: () => Navigator.pop(sheet, 'gallery'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: Text(tr('Take a photo')),
+              onTap: () => Navigator.pop(sheet, 'camera'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.my_location_rounded),
+              title: Text(tr('Share my location')),
+              onTap: () => Navigator.pop(sheet, 'location'),
+            ),
+          ],
+        ),
+      ),
+    );
+    switch (choice) {
+      case 'gallery' || 'camera':
+        await _photo(
+          choice == 'camera' ? ImageSource.camera : ImageSource.gallery,
+        );
+      case 'location':
+        await _location();
+    }
+  }
+
+  Future<void> _photo(ImageSource source) async {
+    final XFile? file;
+    try {
+      file = await ImagePicker().pickImage(
+        source: source,
+        maxWidth: 1600,
+        imageQuality: 80,
+      );
+    } catch (_) {
+      if (mounted) context.showMessage(tr("We couldn't open your photos."));
+      return;
+    }
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    if (bytes.length > 5 << 20) {
+      if (mounted) {
+        context.showMessage(tr('Photos can be up to 5 MB. Try a smaller one.'));
+      }
+      return;
+    }
+    final caption = _input.text.trim();
+    _input.clear();
+    await _run(() => _chat.sendPhoto(bytes, caption: caption));
+  }
+
+  Future<void> _location() async {
+    setState(() => _busy = true);
+    try {
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        throw Exception('denied');
+      }
+      final p = await Geolocator.getCurrentPosition();
+      await _run(() => _chat.sendLocation(p.latitude, p.longitude));
+    } catch (_) {
+      if (mounted) {
+        context.showMessage(
+          tr("We couldn't get your location. Check your location permission."),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _startRecording() async {
+    final recorder = VoiceRecorder();
+    final ok = await recorder.start().catchError((_) => false);
+    if (!ok) {
+      await recorder.dispose();
+      if (mounted) {
+        context.showMessage(tr('Allow the microphone to send voice messages.'));
+      }
+      return;
+    }
+    final max = Duration(
+      seconds: ref.read(chatSettingsProvider).value?.maxVoiceSeconds ?? 120,
+    );
+    setState(() => _recorder = recorder);
+    _tick = Timer.periodic(const Duration(milliseconds: 250), (_) {
+      if (!mounted) return;
+      if (recorder.elapsed >= max) {
+        _stopRecording(send: true);
+      } else {
+        setState(() {});
+      }
+    });
+  }
+
+  Future<void> _stopRecording({required bool send}) async {
+    final recorder = _recorder;
+    if (recorder == null) return;
+    _tick?.cancel();
+    setState(() => _recorder = null);
+    if (!send) {
+      await recorder.cancel();
+      await recorder.dispose();
+      return;
+    }
+    final result = await recorder.stop();
+    await recorder.dispose();
+    if (result == null) {
+      if (mounted) {
+        context.showMessage(tr('Hold on a little longer to record.'));
+      }
+      return;
+    }
+    final (Uint8List bytes, int ms) = result;
+    await _run(() => _chat.sendVoice(bytes, ms));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.conversation;
+    final recording = _recorder;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: context.colors.surface,
+        border: Border(top: BorderSide(color: context.palette.line)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.all(AppTheme.gapSm),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (_showReplies)
+                SizedBox(
+                  height: 44,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    children: [
+                      for (final reply in quickReplies(provider: c.iAmProvider))
+                        Padding(
+                          padding: const EdgeInsets.only(right: AppTheme.gapSm),
+                          child: ActionChip(
+                            label: Text(reply),
+                            onPressed: () => _sendText(reply),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              if (recording != null)
+                Row(
+                  children: [
+                    IconButton(
+                      tooltip: tr('Cancel'),
+                      onPressed: () => _stopRecording(send: false),
+                      icon: Icon(
+                        Icons.delete_outline_rounded,
+                        color: context.colors.error,
+                      ),
+                    ),
+                    Icon(Icons.circle, size: 12, color: context.colors.error),
+                    const SizedBox(width: AppTheme.gapSm),
+                    Expanded(
+                      child: Text(
+                        tr('Recording {0}', [
+                          durationLabel(recording.elapsed.inMilliseconds),
+                        ]),
+                        style: context.text.titleSmall,
+                      ),
+                    ),
+                    IconButton.filled(
+                      tooltip: tr('Send'),
+                      onPressed: () => _stopRecording(send: true),
+                      icon: const Icon(Icons.send_rounded),
+                    ),
+                  ],
+                )
+              else
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    IconButton(
+                      tooltip: tr('Quick replies'),
+                      isSelected: _showReplies,
+                      onPressed: () =>
+                          setState(() => _showReplies = !_showReplies),
+                      icon: const Icon(Icons.bolt_outlined),
+                      selectedIcon: const Icon(Icons.bolt_rounded),
+                    ),
+                    IconButton(
+                      tooltip: tr('Send a photo or location'),
+                      onPressed: _busy ? null : _attach,
+                      icon: const Icon(Icons.add_circle_outline_rounded),
+                    ),
+                    Expanded(
+                      child: TextField(
+                        controller: _input,
+                        focusNode: _focus,
+                        minLines: 1,
+                        maxLines: 5,
+                        maxLength: 1000,
+                        textCapitalization: TextCapitalization.sentences,
+                        decoration: InputDecoration(
+                          hintText: tr('Write a message'),
+                          counterText: '',
+                        ),
+                        onChanged: (_) {
+                          setState(() {});
+                          if (_input.text.isNotEmpty) _chat.typing();
+                        },
+                        onSubmitted: (_) => _sendText(),
+                      ),
+                    ),
+                    const SizedBox(width: AppTheme.gapSm),
+                    if (_input.text.trim().isEmpty)
+                      IconButton.filledTonal(
+                        tooltip: tr('Record a voice message'),
+                        onPressed: _startRecording,
+                        icon: const Icon(Icons.mic_none_rounded),
+                      )
+                    else
+                      IconButton.filled(
+                        tooltip: tr('Send'),
+                        onPressed: _sendText,
+                        icon: const Icon(Icons.send_rounded),
+                      ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

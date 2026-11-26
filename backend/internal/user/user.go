@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -40,6 +41,11 @@ type User struct {
 	// These sit outside ProviderProfile so editing a profile cannot reset them.
 	// FavoriteProviderIDs are providers this user wants to hire again.
 	FavoriteProviderIDs []string `bson:"favorite_provider_ids,omitempty" json:"favorite_provider_ids,omitempty"`
+	// BlockedIDs are people this user blocked. BlockPeers holds everyone on
+	// either side of a block with this user, so a single field answers "may
+	// these two deal with each other?" for chat and job matching.
+	BlockedIDs []string `bson:"blocked_ids,omitempty" json:"-"`
+	BlockPeers []string `bson:"block_peers,omitempty" json:"-"`
 	// TermsVersion is the version of the terms and privacy policy the person
 	// last agreed to, and TermsAcceptedAt when.
 	TermsVersion    string     `bson:"terms_version,omitempty" json:"terms_version,omitempty"`
@@ -323,6 +329,82 @@ func (r *Repo) PublicProfiles(ctx context.Context, ids []string) (map[string]Pub
 	return profiles, nil
 }
 
+// Names returns display names keyed by ID. Unknown IDs are left out.
+func (r *Repo) Names(ctx context.Context, ids []string) (map[string]string, error) {
+	cur, err := r.users.Find(ctx, bson.M{"_id": bson.M{"$in": ids}},
+		options.Find().SetProjection(bson.M{"_id": 1, "display_name": 1}))
+	if err != nil {
+		return nil, fmt.Errorf("find names: %w", err)
+	}
+	var rows []struct {
+		ID   string `bson:"_id"`
+		Name string `bson:"display_name"`
+	}
+	if err := cur.All(ctx, &rows); err != nil {
+		return nil, fmt.Errorf("read names: %w", err)
+	}
+	names := make(map[string]string, len(rows))
+	for _, row := range rows {
+		names[row.ID] = row.Name
+	}
+	return names, nil
+}
+
+// maxBlocks stops the lists growing without limit.
+const maxBlocks = 200
+
+// Block stops two people messaging each other or being matched on jobs.
+// Blocking someone twice changes nothing.
+func (r *Repo) Block(ctx context.Context, id, otherID string) error {
+	if id == otherID {
+		return apperr.BadRequest("invalid_block", "you cannot block yourself")
+	}
+	res, err := r.users.UpdateOne(ctx, bson.M{
+		"_id": id, fmt.Sprintf("blocked_ids.%d", maxBlocks-1): bson.M{"$exists": false},
+	}, bson.M{"$addToSet": bson.M{"blocked_ids": otherID, "block_peers": otherID}})
+	if err != nil {
+		return fmt.Errorf("block: %w", err)
+	}
+	if res.MatchedCount == 0 {
+		return apperr.Conflict("too_many_blocks", "unblock someone before blocking another person")
+	}
+	if _, err := r.users.UpdateOne(ctx, bson.M{"_id": otherID}, bson.M{"$addToSet": bson.M{"block_peers": id}}); err != nil {
+		return fmt.Errorf("block peer: %w", err)
+	}
+	return nil
+}
+
+// Unblock lifts one person's block. If the other person also blocked them,
+// that block still stands.
+func (r *Repo) Unblock(ctx context.Context, id, otherID string) error {
+	other, err := r.Get(ctx, otherID)
+	if err != nil {
+		return err
+	}
+	pull := bson.M{"blocked_ids": otherID}
+	if !slices.Contains(other.BlockedIDs, id) {
+		pull["block_peers"] = otherID
+	}
+	if _, err := r.users.UpdateOne(ctx, bson.M{"_id": id}, bson.M{"$pull": pull}); err != nil {
+		return fmt.Errorf("unblock: %w", err)
+	}
+	if !slices.Contains(other.BlockedIDs, id) {
+		if _, err := r.users.UpdateOne(ctx, bson.M{"_id": otherID}, bson.M{"$pull": bson.M{"block_peers": id}}); err != nil {
+			return fmt.Errorf("unblock peer: %w", err)
+		}
+	}
+	return nil
+}
+
+// Blocked reports whether either person has blocked the other.
+func (r *Repo) Blocked(ctx context.Context, a, b string) (bool, error) {
+	n, err := r.users.CountDocuments(ctx, bson.M{"_id": a, "block_peers": b})
+	if err != nil {
+		return false, fmt.Errorf("check block: %w", err)
+	}
+	return n > 0, nil
+}
+
 // maxFavorites keeps the list short enough to be useful.
 const maxFavorites = 50
 
@@ -389,6 +471,7 @@ func (r *Repo) ProvidersNear(ctx context.Context, p geo.Point, maxMeters float64
 func (r *Repo) providerIDs(ctx context.Context, area bson.M, categoryID int, exclude string, when bson.M) ([]string, error) {
 	filter := bson.M{
 		"_id":                           bson.M{"$ne": exclude},
+		"block_peers":                   bson.M{"$ne": exclude},
 		"provider_profile.is_online":    true,
 		"provider_profile.category_ids": categoryID,
 		"provider_profile.service_area": area,

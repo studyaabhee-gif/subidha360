@@ -230,7 +230,7 @@ func TestJobDetailShowsTheWholeStory(t *testing.T) {
 	h := newHarness(t)
 	admin := h.admin()
 	seeker, provider, jobID := h.startedJob()
-	h.must(201, "POST", "/v1/jobs/"+jobID+"/messages", seeker.access, map[string]string{"body": "Please bring a washer"})
+	h.sayInJob(seeker, jobID, "Please bring a washer")
 	h.must(200, "POST", "/v1/jobs/"+jobID+"/confirm", provider.access, nil)
 	h.must(200, "POST", "/v1/jobs/"+jobID+"/confirm", seeker.access, nil)
 

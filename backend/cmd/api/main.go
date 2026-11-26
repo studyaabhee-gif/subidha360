@@ -20,6 +20,7 @@ import (
 	"subidha360/backend/internal/notify"
 	"subidha360/backend/internal/platform/mongodb"
 	"subidha360/backend/internal/sms"
+	"subidha360/backend/internal/translate"
 )
 
 const (
@@ -38,6 +39,19 @@ func main() {
 		slog.Error("fatal", "err", err)
 		os.Exit(1)
 	}
+}
+
+// newTranslator turns chat translation on when asked, signing in with the
+// Firebase service account.
+func newTranslator(cfg config.Config) (translate.Translator, error) {
+	if !cfg.TranslateEnabled {
+		return translate.Off{}, nil
+	}
+	credentials, err := os.ReadFile(cfg.FCMCredentialsFile)
+	if err != nil {
+		return nil, fmt.Errorf("translation credentials: %w", err)
+	}
+	return translate.NewGoogle(cfg.FCMProjectID, credentials)
 }
 
 func newPusher(cfg config.Config) (notify.Pusher, error) {
@@ -119,12 +133,18 @@ func run() error {
 		return err
 	}
 
+	translator, err := newTranslator(cfg)
+	if err != nil {
+		return err
+	}
+
 	a, err := app.New(startCtx, app.Deps{
-		Config: cfg,
-		Mongo:  client,
-		Redis:  rdb,
-		SMS:    newSMS(startCtx, cfg),
-		Push:   pusher,
+		Config:     cfg,
+		Mongo:      client,
+		Redis:      rdb,
+		SMS:        newSMS(startCtx, cfg),
+		Push:       pusher,
+		Translator: translator,
 	})
 	if err != nil {
 		return err
@@ -134,6 +154,7 @@ func run() error {
 	go a.Notify.Run(ctx, deliveryInterval)
 	// Picks up catalogue edits made through another server instance.
 	go a.Catalog.Refresh(ctx, time.Minute)
+	go a.Realtime.Run(ctx)
 
 	server := &http.Server{
 		Addr:              cfg.HTTPAddr,
@@ -153,6 +174,8 @@ func run() error {
 	case <-ctx.Done():
 	}
 
+	// Open sockets would otherwise hold shutdown until its timeout.
+	a.Realtime.Close()
 	shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancelShutdown()
 	return server.Shutdown(shutdownCtx)

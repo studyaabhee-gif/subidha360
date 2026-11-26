@@ -327,22 +327,123 @@ class BidRow {
   final DateTime createdAt;
 }
 
+/// A chat message as admins see it: with hidden contact details, earlier
+/// edits and deleted content.
 class MessageRow {
   const MessageRow({
+    required this.id,
+    required this.convId,
     required this.senderId,
+    required this.kind,
     required this.body,
+    required this.original,
+    required this.fileId,
+    required this.fileType,
+    required this.durationMs,
+    required this.lat,
+    required this.lng,
+    required this.callOutcome,
+    required this.callSeconds,
+    required this.history,
+    required this.edited,
+    required this.deleted,
     required this.createdAt,
   });
 
-  factory MessageRow.fromJson(Json j) => MessageRow(
-    senderId: _str(j['sender_id']),
-    body: _str(j['body']),
-    createdAt: _date(j['created_at'])!,
-  );
+  factory MessageRow.fromJson(Json j) {
+    final attachment = j['attachment'] as Json?;
+    final location = j['location'] as Json?;
+    final call = j['call'] as Json?;
+    return MessageRow(
+      id: _str(j['id']),
+      convId: _str(j['conv_id']),
+      senderId: _str(j['sender_id']),
+      kind: j['kind'] == null || j['kind'] == '' ? 'text' : _str(j['kind']),
+      body: _str(j['body']),
+      original: _str(j['original']),
+      fileId: attachment == null ? '' : _str(attachment['id']),
+      fileType: attachment == null ? '' : _str(attachment['type']),
+      durationMs: (attachment?['duration_ms'] as num?)?.toInt() ?? 0,
+      lat: (location?['lat'] as num?)?.toDouble(),
+      lng: (location?['lng'] as num?)?.toDouble(),
+      callOutcome: call == null ? '' : _str(call['outcome']),
+      callSeconds: (call?['duration_s'] as num?)?.toInt() ?? 0,
+      history: _list(j['history'], MessageRevision.fromJson),
+      edited: j['edited_at'] != null,
+      deleted: j['deleted_at'] != null,
+      createdAt: _date(j['created_at'])!,
+    );
+  }
 
+  final String id;
+  final String convId;
   final String senderId;
+  final String kind;
   final String body;
+
+  /// The text before contact details were hidden, if any were.
+  final String original;
+  final String fileId;
+  final String fileType;
+  final int durationMs;
+  final double? lat;
+  final double? lng;
+  final String callOutcome;
+  final int callSeconds;
+  final List<MessageRevision> history;
+  final bool edited;
+  final bool deleted;
   final DateTime createdAt;
+}
+
+/// What a message said before it was edited or deleted.
+class MessageRevision {
+  const MessageRevision({
+    required this.action,
+    required this.body,
+    required this.fileId,
+    required this.fileType,
+    required this.at,
+  });
+
+  factory MessageRevision.fromJson(Json j) {
+    final attachment = j['attachment'] as Json?;
+    return MessageRevision(
+      action: _str(j['action']),
+      body: _str(j['body']),
+      fileId: attachment == null ? '' : _str(attachment['id']),
+      fileType: attachment == null ? '' : _str(attachment['type']),
+      at: _date(j['at'])!,
+    );
+  }
+
+  final String action;
+  final String body;
+  final String fileId;
+  final String fileType;
+  final DateTime at;
+}
+
+/// One conversation on a job: the customer and one provider.
+class ChatRow {
+  const ChatRow({
+    required this.id,
+    required this.providerId,
+    required this.providerName,
+  });
+
+  factory ChatRow.fromJson(Json j) {
+    final provider = j['provider'] as Json? ?? const {};
+    return ChatRow(
+      id: _str(j['id']),
+      providerId: _str(j['provider_id']),
+      providerName: _str(provider['name']),
+    );
+  }
+
+  final String id;
+  final String providerId;
+  final String providerName;
 }
 
 /// The parts of the raw job record that the detail page shows.
@@ -408,6 +509,7 @@ class JobDetail {
     required this.record,
     required this.summary,
     required this.bids,
+    required this.chats,
     required this.messages,
     required this.ledger,
     required this.review,
@@ -418,6 +520,7 @@ class JobDetail {
     record: JobRecord.fromJson(j['job'] as Json),
     summary: JobRow.fromJson(j['summary'] as Json),
     bids: _list(j['bids'], BidRow.fromJson),
+    chats: _list(j['chats'], ChatRow.fromJson),
     messages: _list(j['messages'], MessageRow.fromJson),
     ledger: _list(j['ledger'], EntryRow.fromJson),
     review: j['review'] == null
@@ -429,6 +532,7 @@ class JobDetail {
   final JobRecord record;
   final JobRow summary;
   final List<BidRow> bids;
+  final List<ChatRow> chats;
   final List<MessageRow> messages;
   final List<EntryRow> ledger;
   final ReviewRow? review;

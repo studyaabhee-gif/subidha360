@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../../core/providers/core_providers.dart';
+import '../../../core/realtime/realtime.dart';
 import '../domain/admin_models.dart';
 
 /// Support, safety and catalogue tools for admins.
@@ -347,15 +348,21 @@ typedef ThreadQuery = ({String status, int page});
 typedef FlagQuery = ({String status, int page});
 
 final adminInboxProvider = FutureProvider.autoDispose
-    .family<PageOf<AdminThread>, ThreadQuery>(
-      (ref, q) =>
-          ref.watch(adminOpsApiProvider).inbox(status: q.status, page: q.page),
-    );
+    .family<PageOf<AdminThread>, ThreadQuery>((ref, q) {
+      reloadOnLive(ref, (e) => e.type == 'support.message');
+      return ref
+          .watch(adminOpsApiProvider)
+          .inbox(status: q.status, page: q.page);
+    });
 
 final adminThreadProvider = FutureProvider.autoDispose
-    .family<AdminThreadView, String>(
-      (ref, id) => ref.watch(adminOpsApiProvider).thread(id),
-    );
+    .family<AdminThreadView, String>((ref, id) {
+      reloadOnLive(
+        ref,
+        (e) => e.type == 'support.message' && e.data['thread_id'] == id,
+      );
+      return ref.watch(adminOpsApiProvider).thread(id);
+    });
 
 final adminFlagsProvider = FutureProvider.autoDispose
     .family<PageOf<FlagRow>, FlagQuery>(

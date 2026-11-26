@@ -22,7 +22,9 @@ import '../../features/catalog/presentation/service_detail_page.dart';
 import '../../features/catalog/presentation/services_page.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/info/presentation/info_pages.dart';
-import '../../features/jobs/presentation/chat_screen.dart';
+import '../../features/chat/presentation/call.dart';
+import '../../features/chat/presentation/chat_screen.dart';
+import '../../features/chat/presentation/chats_screen.dart';
 import '../../features/jobs/presentation/create_job_screen.dart';
 import '../../features/jobs/presentation/favorites_screen.dart';
 import '../../features/jobs/presentation/job_detail_screen.dart';
@@ -47,6 +49,7 @@ String? resolveRedirect({
       path == '/home' ||
       path == '/provider-setup' ||
       path.startsWith('/jobs') ||
+      path.startsWith('/chats') ||
       path.startsWith('/admin') ||
       path.startsWith('/provider/') ||
       path == '/help' ||
@@ -86,6 +89,7 @@ GoRouter router(Ref ref) {
   ref.listen(authControllerProvider, (_, _) => authChanged.value++);
 
   final router = GoRouter(
+    navigatorKey: rootNavigatorKey,
     initialLocation: '/',
     refreshListenable: authChanged,
     redirect: (context, state) {
@@ -173,7 +177,16 @@ GoRouter router(Ref ref) {
       ),
       GoRoute(
         path: '/jobs/:id/chat',
-        builder: (_, state) => ChatScreen(jobId: state.pathParameters['id']!),
+        builder: (_, state) => JobChatScreen(
+          jobId: state.pathParameters['id']!,
+          providerId: state.uri.queryParameters['provider'] ?? '',
+        ),
+      ),
+      GoRoute(path: '/chats', builder: (_, _) => const ChatsScreen()),
+      GoRoute(
+        path: '/chats/:id',
+        builder: (_, state) =>
+            ChatScreen(conversationId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/help',

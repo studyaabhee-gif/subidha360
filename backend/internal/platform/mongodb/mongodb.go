@@ -40,6 +40,10 @@ const (
 	DailyViews = "daily_views"
 	// AdminActions is the audit log of everything admins change.
 	AdminActions = "admin_actions"
+	// Conversations are chats between a job's customer and one provider.
+	Conversations = "conversations"
+	// ChatAttachments hold photos and voice notes sent in chats.
+	ChatAttachments = "chat_attachments"
 )
 
 // Connect opens a client and verifies the server is reachable.
@@ -108,6 +112,7 @@ func EnsureIndexes(ctx context.Context, db *mongo.Database) error {
 		Notifications: {
 			{Keys: bson.D{{Key: "status", Value: 1}, {Key: "next_attempt_at", Value: 1}}},
 			{Keys: bson.D{{Key: "user_id", Value: 1}, {Key: "created_at", Value: -1}}},
+			{Keys: bson.D{{Key: "user_id", Value: 1}, {Key: "group_key", Value: 1}, {Key: "created_at", Value: -1}}},
 		},
 		Devices: {
 			{Keys: bson.D{{Key: "user_id", Value: 1}}},
@@ -148,6 +153,17 @@ func EnsureIndexes(ctx context.Context, db *mongo.Database) error {
 		},
 		Messages: {
 			{Keys: bson.D{{Key: "job_id", Value: 1}, {Key: "created_at", Value: 1}}},
+			{Keys: bson.D{{Key: "conv_id", Value: 1}, {Key: "created_at", Value: -1}, {Key: "_id", Value: -1}}},
+			// A retried send with the same client ID is stored once.
+			{Keys: bson.D{{Key: "conv_id", Value: 1}, {Key: "sender_id", Value: 1}, {Key: "client_id", Value: 1}}, Options: options.Index().SetUnique(true).SetPartialFilterExpression(bson.M{"client_id": bson.M{"$type": "string"}})},
+		},
+		Conversations: {
+			{Keys: bson.D{{Key: "job_id", Value: 1}, {Key: "provider_id", Value: 1}}, Options: options.Index().SetUnique(true)},
+			{Keys: bson.D{{Key: "seeker_id", Value: 1}, {Key: "last_message_at", Value: -1}}},
+			{Keys: bson.D{{Key: "provider_id", Value: 1}, {Key: "last_message_at", Value: -1}}},
+		},
+		ChatAttachments: {
+			{Keys: bson.D{{Key: "conv_id", Value: 1}}},
 		},
 	}
 	for name, models := range indexes {

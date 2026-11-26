@@ -131,6 +131,15 @@ class AdminApi {
     );
   });
 
+  /// A photo or voice message sent in one of a job's chats.
+  Future<Uint8List> chatFile(String jobId, String fileId) => apiCall(() async {
+    final response = await _dio.get<List<int>>(
+      '/v1/admin/jobs/$jobId/files/$fileId',
+      options: Options(responseType: ResponseType.bytes),
+    );
+    return Uint8List.fromList(response.data!);
+  });
+
   Future<Uint8List> document(String id) => apiCall(() async {
     final response = await _dio.get<List<int>>(
       '/v1/admin/documents/$id',

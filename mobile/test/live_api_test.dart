@@ -7,6 +7,7 @@ import 'package:subidha360/core/network/auth_interceptor.dart';
 import 'package:subidha360/core/widgets/schedule_picker.dart';
 import 'package:subidha360/features/auth/data/auth_repository.dart';
 import 'package:subidha360/features/catalog/domain/catalog.dart';
+import 'package:subidha360/features/chat/data/chat_repository.dart';
 import 'package:subidha360/features/jobs/data/job_repository.dart';
 import 'package:subidha360/features/jobs/domain/bid.dart';
 import 'package:subidha360/features/jobs/domain/job.dart';
@@ -90,10 +91,15 @@ void main() {
       contains(created.id),
     );
 
-    await seeker.jobs.sendMessage(created.id, 'Gate code is 4412');
-    await provider.jobs.sendMessage(created.id, 'On my way');
-    final chat = await provider.jobs.messages(created.id);
-    expect(chat.map((m) => m.body), ['Gate code is 4412', 'On my way']);
+    final chat = await seeker.chats.start(created.id);
+    await seeker.chats.send(chat.id, body: 'Gate code is 4412', clientId: 'a1');
+    await provider.chats.send(chat.id, body: 'On my way', clientId: 'b1');
+    final page = await provider.chats.messages(chat.id);
+    expect(page.messages.map((m) => m.body), [
+      'Gate code is 4412',
+      'On my way',
+    ]);
+    expect((await seeker.chats.unread()).forJob(created.id), 1);
 
     expect(
       (await provider.jobs.start(created.id)).status,
@@ -223,12 +229,14 @@ class _Client {
   _Client(this.dio, this.storage)
     : auth = AuthRepository(dio),
       jobs = JobRepository(dio),
+      chats = ChatRepository(dio),
       wallet = WalletRepository(dio);
 
   final Dio dio;
   final MemoryTokenStorage storage;
   final AuthRepository auth;
   final JobRepository jobs;
+  final ChatRepository chats;
   final WalletRepository wallet;
 
   static final _random = Random();

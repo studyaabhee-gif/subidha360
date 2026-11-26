@@ -73,6 +73,7 @@ type Service struct {
 	jobs        *mongo.Collection
 	bids        *mongo.Collection
 	messages    *mongo.Collection
+	convs       *mongo.Collection
 	reviews     *mongo.Collection
 	entries     *mongo.Collection
 	accounts    *mongo.Collection
@@ -100,6 +101,7 @@ func NewService(client *mongo.Client, db *mongo.Database, users *user.Repo, jobs
 		jobs:        db.Collection(mongodb.Jobs),
 		bids:        db.Collection(mongodb.Bids),
 		messages:    db.Collection(mongodb.Messages),
+		convs:       db.Collection(mongodb.Conversations),
 		reviews:     db.Collection(mongodb.Reviews),
 		entries:     db.Collection(mongodb.WalletLedger),
 		accounts:    db.Collection(mongodb.WalletAccounts),

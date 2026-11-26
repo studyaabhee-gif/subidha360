@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../../core/providers/core_providers.dart';
+import '../../../core/realtime/realtime.dart';
 
 typedef Json = Map<String, dynamic>;
 
@@ -157,14 +158,21 @@ class SupportApi {
   });
 }
 
-final supportThreadsProvider = FutureProvider.autoDispose<List<SupportThread>>(
-  (ref) => ref.watch(supportApiProvider).threads(),
-);
+final supportThreadsProvider = FutureProvider.autoDispose<List<SupportThread>>((
+  ref,
+) {
+  reloadOnLive(ref, (e) => e.type == 'support.message');
+  return ref.watch(supportApiProvider).threads();
+});
 
 final supportThreadProvider = FutureProvider.autoDispose
-    .family<SupportView, String>(
-      (ref, id) => ref.watch(supportApiProvider).thread(id),
-    );
+    .family<SupportView, String>((ref, id) {
+      reloadOnLive(
+        ref,
+        (e) => e.type == 'support.message' && e.data['thread_id'] == id,
+      );
+      return ref.watch(supportApiProvider).thread(id);
+    });
 
 final helplineProvider = FutureProvider.autoDispose<Helpline>(
   (ref) => ref.watch(supportApiProvider).helpline(),

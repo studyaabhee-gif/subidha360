@@ -24,11 +24,14 @@ import 'package:subidha360/features/catalog/presentation/services_page.dart';
 import 'package:subidha360/features/home/presentation/home_screen.dart';
 import 'package:subidha360/features/info/presentation/info_pages.dart';
 import 'package:subidha360/features/jobs/domain/bid.dart';
-import 'package:subidha360/features/jobs/domain/chat_message.dart';
 import 'package:subidha360/features/jobs/domain/job.dart';
 import 'package:subidha360/features/jobs/domain/provider_profile.dart';
 import 'package:subidha360/features/jobs/presentation/bid_sheet.dart';
-import 'package:subidha360/features/jobs/presentation/chat_screen.dart';
+import 'package:subidha360/core/realtime/realtime.dart';
+import 'package:subidha360/features/chat/domain/chat_models.dart';
+import 'package:subidha360/features/chat/presentation/chat_screen.dart';
+import 'package:subidha360/features/chat/presentation/chats_screen.dart';
+import 'package:subidha360/features/chat/providers/chat_providers.dart';
 import 'package:subidha360/features/jobs/presentation/create_job_screen.dart';
 import 'package:subidha360/features/jobs/presentation/job_detail_screen.dart';
 import 'package:subidha360/features/jobs/presentation/job_map.dart';
@@ -282,6 +285,22 @@ final inbox = [
   ),
 ];
 
+final chatWithRam = Conversation(
+  id: 'c1',
+  jobId: 'a',
+  categoryId: 1,
+  jobStatus: JobStatus.inProgress,
+  other: const ChatPerson(id: 'p', name: 'Ram Thapa'),
+  canSend: true,
+  unread: 2,
+  otherReadAt: ago(const Duration(minutes: 20)),
+  lastMessage: ChatPreview(
+    senderId: 'p',
+    text: 'Five minutes away.',
+    at: ago(const Duration(minutes: 3)),
+  ),
+);
+
 final messages = [
   ChatMessage(
     id: '1',
@@ -292,10 +311,92 @@ final messages = [
   ChatMessage(
     id: '2',
     senderId: 'p',
-    body: 'Thanks, I will be there by 10.',
+    body: 'Thanks, I will be there by 10. Call me on •••••• if needed.',
+    masked: true,
     createdAt: ago(const Duration(minutes: 28)),
   ),
+  ChatMessage(
+    id: '3',
+    senderId: 'me',
+    kind: MessageKind.location,
+    location: const ChatPoint(lat: 27.7172, lng: 85.324),
+    createdAt: ago(const Duration(minutes: 22)),
+  ),
+  ChatMessage(
+    id: '4',
+    senderId: 'p',
+    kind: MessageKind.voice,
+    attachment: const ChatAttachment(
+      id: 'v1',
+      type: 'audio/wav',
+      durationMs: 9000,
+    ),
+    localBytes: const [0],
+    createdAt: ago(const Duration(minutes: 6)),
+  ),
+  ChatMessage(
+    id: '5',
+    senderId: 'me',
+    kind: MessageKind.call,
+    callInfo: const ChatCall(durationS: 74),
+    createdAt: ago(const Duration(minutes: 5)),
+  ),
+  ChatMessage(
+    id: '6',
+    senderId: 'p',
+    body: 'Five minutes away.',
+    editedAt: ago(const Duration(minutes: 3)),
+    createdAt: ago(const Duration(minutes: 3)),
+  ),
+  ChatMessage(
+    id: '7',
+    senderId: 'me',
+    body: 'Okay, thank you',
+    state: SendState.sending,
+    createdAt: ago(const Duration(minutes: 1)),
+  ),
 ];
+
+final chats = [
+  chatWithRam,
+  Conversation(
+    id: 'c2',
+    jobId: 'b',
+    categoryId: 2,
+    jobStatus: JobStatus.broadcasting,
+    other: const ChatPerson(id: 'q', name: 'Sita Gurung'),
+    canSend: true,
+    muted: true,
+    lastMessage: ChatPreview(
+      senderId: 'me',
+      kind: MessageKind.photo,
+      at: ago(const Duration(hours: 2)),
+    ),
+  ),
+  Conversation(
+    id: 'c3',
+    jobId: 'c',
+    categoryId: 3,
+    jobStatus: JobStatus.completed,
+    other: const ChatPerson(id: 'r', name: 'Hari Shrestha'),
+    closedReason: ClosedReason.finished,
+    lastMessage: ChatPreview(
+      senderId: 'r',
+      text: 'Thank you for the review!',
+      at: ago(const Duration(days: 3)),
+    ),
+  ),
+];
+
+/// A chat with fixed messages and no server.
+class FakeChat extends ChatController {
+  @override
+  Future<ChatState> build(String id) async => ChatState(
+    conversation: chatWithRam,
+    messages: messages,
+    otherTyping: true,
+  );
+}
 
 class Scene {
   const Scene(
@@ -441,7 +542,8 @@ final scenes = [
       warrantyEnds: now.add(const Duration(days: 29)),
     ),
   ),
-  const Scene('18_chat', ChatScreen(jobId: 'a')),
+  const Scene('18_chat', ChatScreen(conversationId: 'c1')),
+  const Scene('18b_chats', ChatsScreen()),
   const Scene('19_wallet', HomeScreen(initialTab: 2)),
   const Scene('20_inbox', HomeScreen(initialTab: 3)),
   const Scene('21_profile', HomeScreen(initialTab: 4)),
@@ -534,7 +636,13 @@ Future<void> pumpScene(
         assignedJobsProvider.overrideWith((_) async => myJobs),
         jobDetailProvider('a').overrideWith((_) async => detail),
         jobBidsProvider('a').overrideWith((_) async => scene.bids),
-        jobMessagesProvider('a').overrideWith((_) async => messages),
+        realtimeProvider.overrideWithValue(NoRealtime()),
+        chatControllerProvider.overrideWith2((_) => FakeChat()),
+        conversationsProvider.overrideWith((_) async => chats),
+        chatUnreadProvider.overrideWith(
+          (_) async => const ChatUnread(total: 2, jobs: {'a': 2}),
+        ),
+        chatSettingsProvider.overrideWith((_) async => const ChatSettings()),
         providerDetailProvider('p')
             .overrideWith((_) async => (ramProfile, const <Review>[])),
         walletProvider.overrideWith((_) async => wallet),

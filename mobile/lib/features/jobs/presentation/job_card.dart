@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/l10n/tr.dart';
@@ -9,11 +10,12 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/schedule_picker.dart';
 import '../../../core/widgets/ui.dart';
+import '../../chat/providers/chat_providers.dart';
 import '../domain/categories.dart';
 import '../domain/job.dart';
 import '../domain/job_guidance.dart';
 
-class JobCard extends StatelessWidget {
+class JobCard extends ConsumerWidget {
   const JobCard({required this.job, this.showAddress = false, super.key});
 
   final Job job;
@@ -22,8 +24,9 @@ class JobCard extends StatelessWidget {
   final bool showAddress;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final category = categoryOf(job.categoryId);
+    final unread = ref.watch(chatUnreadProvider).value?.forJob(job.id) ?? 0;
     final muted = context.text.bodySmall!.copyWith(
       color: context.palette.muted,
     );
@@ -85,6 +88,14 @@ class JobCard extends StatelessWidget {
                           label: tr('Book now'),
                           tone: Tone.brand,
                           icon: Icons.bolt_rounded,
+                        ),
+                      if (unread > 0)
+                        Pill(
+                          label: unread == 1
+                              ? tr('1 new message')
+                              : tr('{0} new messages', [unread]),
+                          tone: Tone.info,
+                          icon: Icons.forum_outlined,
                         ),
                     ],
                   ),

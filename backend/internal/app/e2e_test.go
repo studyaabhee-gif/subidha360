@@ -83,7 +83,7 @@ func (h *harness) clearCooldown(phone string) {
 	h.redis.Del("otp:cooldown:" + phone)
 }
 
-func newHarness(t *testing.T) *harness {
+func newHarness(t *testing.T, opts ...func(*app.Deps)) *harness {
 	t.Helper()
 	uri := os.Getenv("TEST_MONGO_URI")
 	if uri == "" {
@@ -108,7 +108,7 @@ func newHarness(t *testing.T) *harness {
 
 	sms := &captureSMS{last: map[string]string{}, alerts: map[string][]string{}}
 	push := &fakePusher{errs: map[string]error{}}
-	a, err := app.New(ctx, app.Deps{
+	deps := app.Deps{
 		Config: config.Config{
 			Env:                config.EnvDevelopment,
 			MongoDB:            name,
@@ -128,7 +128,11 @@ func newHarness(t *testing.T) *harness {
 		Redis: rdb,
 		SMS:   sms,
 		Push:  push,
-	})
+	}
+	for _, opt := range opts {
+		opt(&deps)
+	}
+	a, err := app.New(ctx, deps)
 	if err != nil {
 		t.Fatal(err)
 	}

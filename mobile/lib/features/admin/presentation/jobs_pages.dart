@@ -9,6 +9,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/ui.dart';
 import '../data/admin_api.dart';
 import '../domain/admin_models.dart';
+import 'admin_chat_panel.dart';
 import 'admin_widgets.dart';
 import 'people_pages.dart';
 
@@ -166,11 +167,15 @@ class AdminJobPage extends ConsumerWidget {
             color: context.palette.muted,
           );
           final canDecide = s.disputed || s.needsReview;
+          final askers = {
+            for (final c in d.chats)
+              if (c.providerName.isNotEmpty) c.providerId: c.providerName,
+          };
           String who(String userId) => userId == s.seeker.id
               ? 'Customer'
               : userId == s.provider?.id
               ? 'Provider'
-              : shortId(userId);
+              : askers[userId] ?? shortId(userId);
           return AdminPage(
             onRefresh: () => ref.refresh(adminJobProvider(id).future),
             children: [
@@ -311,40 +316,7 @@ class AdminJobPage extends ConsumerWidget {
                         ],
                       ),
               ),
-              Panel(
-                title: 'Chat (${d.messages.length})',
-                child: d.messages.isEmpty
-                    ? Text('No messages.', style: muted)
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            'Read chats only to decide a dispute or claim.',
-                            style: muted,
-                          ),
-                          const SizedBox(height: AppTheme.gapSm),
-                          for (final m in d.messages)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 4),
-                              child: Text.rich(
-                                TextSpan(
-                                  children: [
-                                    TextSpan(
-                                      text: '${who(m.senderId)}  ',
-                                      style: context.text.titleSmall,
-                                    ),
-                                    TextSpan(text: m.body),
-                                    TextSpan(
-                                      text: '   ${dateTime(m.createdAt)}',
-                                      style: muted,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-              ),
+              AdminChatsPanel(detail: d, who: who),
               Panel(
                 title: 'Money for this job',
                 child: d.ledger.isEmpty

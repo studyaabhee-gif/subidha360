@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/url"
 
 	"github.com/redis/go-redis/v9"
 	"go.mongodb.org/mongo-driver/v2/mongo"
@@ -23,9 +24,11 @@ import (
 	"subidha360/backend/internal/platform/httpx"
 	"subidha360/backend/internal/platform/mongodb"
 	"subidha360/backend/internal/provider"
+	"subidha360/backend/internal/realtime"
 	"subidha360/backend/internal/review"
 	"subidha360/backend/internal/safety"
 	"subidha360/backend/internal/support"
+	"subidha360/backend/internal/translate"
 	"subidha360/backend/internal/user"
 	"subidha360/backend/internal/wallet"
 )
@@ -36,6 +39,8 @@ type Deps struct {
 	Redis  *redis.Client
 	SMS    auth.SMSSender
 	Push   notify.Pusher
+	// Translator translates chat messages. Nil means switched off.
+	Translator translate.Translator
 }
 
 type App struct {
@@ -44,6 +49,9 @@ type App struct {
 	Ledger  *wallet.Ledger
 	Notify  *notify.Service
 	Catalog *catalog.Store
+	// Realtime passes live events between server instances; run it alongside
+	// the server.
+	Realtime *realtime.Hub
 }
 
 // New prepares the database and builds the HTTP handler.
@@ -85,8 +93,17 @@ func New(ctx context.Context, d Deps) (*App, error) {
 	jobs.SetBidCloser(bids)
 	reviews := review.NewService(d.Mongo, db, jobs, users, notifications)
 	safe := safety.NewService(db, jobs)
-	chats := chat.NewService(db, jobs, notifications, safe)
-	supportSvc := support.NewService(d.Mongo, db, jobs, notifications)
+	hub := realtime.New(d.Redis, users, socketOrigins(cfg))
+	translator := d.Translator
+	if translator == nil {
+		translator = translate.Off{}
+	}
+	chats := chat.NewService(d.Mongo, db, jobs, users, notifications, safe, hub, translator, iceServers(cfg))
+	hub.SetHandler(chats)
+	if err := chats.Migrate(ctx); err != nil {
+		return nil, err
+	}
+	supportSvc := support.NewService(d.Mongo, db, jobs, notifications, hub)
 	views := analytics.NewService(db, d.Redis, cfg.TrustProxy)
 	providers := provider.NewService(d.Mongo, db, users)
 	payouts := payout.NewService(d.Mongo, db, ledger, users, notifications)
@@ -111,6 +128,7 @@ func New(ctx context.Context, d Deps) (*App, error) {
 	notifications.Routes(mux, authSvc)
 	reviews.Routes(mux, authSvc)
 	chats.Routes(mux, authSvc)
+	hub.Routes(mux, authSvc)
 	admins.Routes(mux, authSvc)
 	providers.Routes(mux, authSvc)
 	payouts.Routes(mux, authSvc)
@@ -126,5 +144,29 @@ func New(ctx context.Context, d Deps) (*App, error) {
 		handler = httpx.DevCORS(mux)
 	}
 	handler = httpx.Observe(handler)
-	return &App{Handler: handler, Jobs: jobs, Ledger: ledger, Notify: notifications, Catalog: catalogStore}, nil
+	return &App{Handler: handler, Jobs: jobs, Ledger: ledger, Notify: notifications, Catalog: catalogStore, Realtime: hub}, nil
+}
+
+// socketOrigins are the web pages allowed to open a live connection. Phone
+// apps send no origin and need no entry.
+func socketOrigins(cfg config.Config) []string {
+	origins := []string{}
+	if cfg.Env == config.EnvDevelopment {
+		origins = append(origins, "localhost:*", "127.0.0.1:*")
+	}
+	if u, err := url.Parse(cfg.SiteURL); err == nil && u.Host != "" {
+		origins = append(origins, u.Host, "www."+u.Host)
+	}
+	origins = append(origins, cfg.WebOrigins...)
+	return origins
+}
+
+// iceServers help two phones find a path to each other for a call. Public
+// STUN works on most home networks; a TURN relay covers the rest.
+func iceServers(cfg config.Config) []chat.IceServer {
+	servers := []chat.IceServer{{URLs: []string{"stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"}}}
+	if len(cfg.TurnURLs) > 0 {
+		servers = append(servers, chat.IceServer{URLs: cfg.TurnURLs, Username: cfg.TurnUsername, Credential: cfg.TurnPassword})
+	}
+	return servers
 }

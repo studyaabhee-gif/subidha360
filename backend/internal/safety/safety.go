@@ -127,6 +127,58 @@ var (
 	offPlatformPattern = regexp.MustCompile(`(?i)\b(?:cash|nagad|direct(?:ly)? pay|pay (?:me )?direct(?:ly)?|outside the app|whatsapp|viber|imo|esewa (?:me|ma|garnu)|khalti (?:me|ma|garnu))\b|नगद|सिधै`)
 )
 
+var (
+	// A Nepali landline with its area code, such as 01-4412345.
+	landlinePattern = regexp.MustCompile(`\b0[1-9]\d?[\s-]?[4-6]\d{5,6}\b`)
+	emailPattern    = regexp.MustCompile(`(?i)\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b`)
+)
+
+// Hidden replaces contact details in a chat message.
+const Hidden = "••••••"
+
+// MaskContacts hides phone numbers and email addresses, so people keep talking
+// and paying in the app, where both sides are protected. It reports whether
+// anything was hidden.
+func MaskContacts(body string) (string, bool) {
+	masked := body
+	for _, p := range []*regexp.Regexp{mobilePattern, landlinePattern, emailPattern} {
+		masked = p.ReplaceAllString(masked, Hidden)
+	}
+	return masked, masked != body
+}
+
+// ReportMessage lets someone report one chat message they received. Each
+// message can be reported once by each person.
+func (s *Service) ReportMessage(ctx context.Context, reporterID, senderID, jobID, messageID, reason, details, excerpt string) (*Flag, error) {
+	if !slices.Contains(PersonReasons, reason) {
+		return nil, apperr.BadRequest("invalid_reason", "choose what happened")
+	}
+	details = strings.TrimSpace(details)
+	if utf8.RuneCountInString(details) > maxDetails {
+		return nil, apperr.BadRequest("invalid_details", "keep the details under 500 characters")
+	}
+	text := "Reported message: " + excerpt
+	if details != "" {
+		text = details + "\n" + text
+	}
+	if utf8.RuneCountInString(text) > 2*maxDetails {
+		text = string([]rune(text)[:2*maxDetails])
+	}
+	f := &Flag{
+		ID: uuid.NewString(), ReporterID: reporterID, ReportedID: senderID, JobID: jobID,
+		Reason: reason, Details: text, Status: StatusOpen, CreatedAt: s.now(),
+		DedupeKey: "message:" + reporterID + ":" + messageID,
+	}
+	_, err := s.flags.InsertOne(ctx, f)
+	if mongo.IsDuplicateKeyError(err) {
+		return nil, apperr.Conflict("already_reported", "you have already reported this message. Our team is looking at it")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("insert report: %w", err)
+	}
+	return f, nil
+}
+
 // Scan returns the warning signs in a chat message.
 func Scan(body string) []string {
 	var reasons []string

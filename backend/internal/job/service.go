@@ -300,6 +300,23 @@ func (s *Service) load(ctx context.Context, id string) (*Job, error) {
 // Load returns any job, for admin tools. Never expose it to ordinary users.
 func (s *Service) Load(ctx context.Context, id string) (*Job, error) { return s.load(ctx, id) }
 
+// LoadMany returns jobs keyed by ID. Missing ones are left out.
+func (s *Service) LoadMany(ctx context.Context, ids []string) (map[string]*Job, error) {
+	cur, err := s.jobs.Find(ctx, bson.M{"_id": bson.M{"$in": ids}})
+	if err != nil {
+		return nil, fmt.Errorf("find jobs: %w", err)
+	}
+	var rows []Job
+	if err := cur.All(ctx, &rows); err != nil {
+		return nil, fmt.Errorf("read jobs: %w", err)
+	}
+	out := make(map[string]*Job, len(rows))
+	for i := range rows {
+		out[rows[i].ID] = &rows[i]
+	}
+	return out, nil
+}
+
 // Get returns a job the viewer may see: the seeker's own, one assigned to the
 // viewer, or one broadcast to the viewer. Others look like they do not exist.
 func (s *Service) Get(ctx context.Context, viewerID, id string) (*Job, error) {
@@ -524,6 +541,21 @@ func (s *Service) Accept(ctx context.Context, jobID, seekerID, bidID, providerID
 
 // Take gives a Book now job to the first verified provider who claims it. The
 // payment is already in escrow, so nothing else moves.
+// Separate withdraws open jobs between two people after one blocks the other:
+// a provider stops seeing the other person's open jobs, in either direction.
+// Jobs already under way are left alone, so nobody loses money mid-job.
+func (s *Service) Separate(ctx context.Context, a, b string) error {
+	for _, pair := range [][2]string{{a, b}, {b, a}} {
+		_, err := s.jobs.UpdateMany(ctx,
+			bson.M{"seeker_id": pair[0], "status": bson.M{"$in": OpenStatuses}, "eligible_provider_ids": pair[1]},
+			bson.M{"$pull": bson.M{"eligible_provider_ids": pair[1]}})
+		if err != nil {
+			return fmt.Errorf("separate: %w", err)
+		}
+	}
+	return nil
+}
+
 func (s *Service) Take(ctx context.Context, providerID, id string) (*Job, error) {
 	err := mongodb.Tx(ctx, s.client, func(ctx context.Context) error {
 		j, err := s.Get(ctx, providerID, id)

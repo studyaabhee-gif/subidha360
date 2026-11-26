@@ -10,6 +10,7 @@ import '../../../core/providers/role_provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/ui.dart';
 import '../../auth/providers/auth_controller.dart';
+import '../../chat/presentation/chats_screen.dart';
 import '../../jobs/presentation/my_jobs_tab.dart';
 import '../../notifications/data/notification_repository.dart';
 import '../../notifications/presentation/inbox_tab.dart';
@@ -206,6 +207,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               )
             : Text(tr(tabs[_tab].title)),
         actions: [
+          const ChatsButton(),
           IconButton(
             tooltip: tr('Services'),
             onPressed: () => context.push('/services'),
@@ -290,6 +292,8 @@ class _TopBar extends StatelessWidget {
       child: Row(
         children: [
           Expanded(child: Text(title, style: context.text.titleLarge)),
+          const ChatsButton(label: true),
+          const SizedBox(width: AppTheme.gapSm),
           TextButton.icon(
             onPressed: () => context.push('/services'),
             icon: const Icon(Icons.grid_view_rounded, size: 18),

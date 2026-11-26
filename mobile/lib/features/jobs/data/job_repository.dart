@@ -6,7 +6,6 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/providers/core_providers.dart';
 import '../domain/bid.dart';
-import '../domain/chat_message.dart';
 import '../domain/job.dart';
 import '../domain/provider_profile.dart';
 
@@ -197,15 +196,4 @@ class JobRepository {
               .toList(),
         );
       });
-
-  Future<List<ChatMessage>> messages(String jobId) => apiCall(() async {
-    final response = await _dio.get<List<dynamic>>('/v1/jobs/$jobId/messages');
-    return response.data!
-        .map((row) => ChatMessage.fromJson(row as Map<String, dynamic>))
-        .toList();
-  });
-
-  Future<void> sendMessage(String jobId, String body) => apiCall(() async {
-    await _dio.post<void>('/v1/jobs/$jobId/messages', data: {'body': body});
-  });
 }

@@ -29,3 +29,23 @@ func TestScan(t *testing.T) {
 		}
 	}
 }
+
+func TestMaskContacts(t *testing.T) {
+	cases := []struct {
+		body, want string
+		masked     bool
+	}{
+		{"Call 9841234567", "Call ••••••", true},
+		{"+977-984-123-4567 any time", "•••••• any time", true},
+		{"Office 01-4412345", "Office ••••••", true},
+		{"ram.thapa@gmail.com", "••••••", true},
+		{"The part costs Rs 1500 and I come at 10:30", "The part costs Rs 1500 and I come at 10:30", false},
+		{"Gate code 4412", "Gate code 4412", false},
+	}
+	for _, c := range cases {
+		got, masked := MaskContacts(c.body)
+		if got != c.want || masked != c.masked {
+			t.Errorf("MaskContacts(%q) = %q, %v; want %q, %v", c.body, got, masked, c.want, c.masked)
+		}
+	}
+}

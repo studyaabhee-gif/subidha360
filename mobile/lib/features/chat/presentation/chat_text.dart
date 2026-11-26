@@ -1,0 +1,85 @@
+import 'package:flutter/material.dart';
+
+import '../../../core/l10n/tr.dart';
+import '../../catalog/domain/catalog.dart';
+import '../../jobs/domain/categories.dart';
+import '../domain/chat_models.dart';
+
+/// What a chat is about, such as "Plumbing · Leaking tap".
+String chatTitle(Conversation c, List<CatalogCategory>? catalog) {
+  final category = categoryOf(c.categoryId).name;
+  final service = c.serviceId.isEmpty
+      ? null
+      : catalog?.serviceById(c.serviceId)?.displayName;
+  return service == null ? category : '$category · $service';
+}
+
+/// The other person's name, or a stand-in when they have not given one.
+String chatName(Conversation c) {
+  if (c.other.name.isNotEmpty) return c.other.name;
+  return c.iAmProvider ? tr('Customer') : tr('Provider');
+}
+
+IconData kindIcon(String kind) => switch (kind) {
+  MessageKind.photo => Icons.photo_outlined,
+  MessageKind.voice => Icons.mic_none_rounded,
+  MessageKind.location => Icons.place_outlined,
+  MessageKind.call => Icons.call_outlined,
+  _ => Icons.chat_bubble_outline_rounded,
+};
+
+/// A line for the chats list.
+String previewLine(ChatPreview p, {required bool mine}) {
+  if (p.deleted) return tr('Message deleted');
+  final text = switch (p.kind) {
+    MessageKind.photo => p.text.isEmpty ? tr('Photo') : p.text,
+    MessageKind.voice => tr('Voice message'),
+    MessageKind.location => tr('Location'),
+    MessageKind.call => tr('Call'),
+    _ => p.text,
+  };
+  return mine ? tr('You: {0}', [text]) : text;
+}
+
+/// Why nothing can be sent, shown where the message box would be.
+String closedText(String reason) => switch (reason) {
+  ClosedReason.otherProvider => tr(
+    'The customer chose another provider, so this chat is closed.',
+  ),
+  ClosedReason.blockedByYou => tr(
+    'You blocked this person. Unblock them to send messages.',
+  ),
+  ClosedReason.unavailable => tr("You can't send messages in this chat."),
+  _ => tr('This job has finished, so messaging is closed.'),
+};
+
+/// One-tap replies that fit each side of a job.
+List<String> quickReplies({required bool provider}) => provider
+    ? [
+        tr('On my way'),
+        tr('Running 10 minutes late'),
+        tr("I've arrived"),
+        tr('The job is done. Please check and confirm.'),
+        tr('What time suits you?'),
+      ]
+    : [
+        tr('Okay, thank you'),
+        tr('Where are you now?'),
+        tr('The gate is open'),
+        tr('Please call me through the app when you arrive'),
+        tr('Can you bring the parts?'),
+      ];
+
+String callLine(ChatCall call, {required bool mine}) {
+  if (!call.answered) {
+    return mine ? tr('No answer') : tr('Missed call');
+  }
+  final minutes = call.durationS ~/ 60;
+  final seconds = (call.durationS % 60).toString().padLeft(2, '0');
+  return tr('Voice call · {0}', ['$minutes:$seconds']);
+}
+
+String durationLabel(int millis) {
+  final total = (millis / 1000).round();
+  return '${total ~/ 60}:${(total % 60).toString().padLeft(2, '0')}';
+}

@@ -12,6 +12,7 @@ import (
 
 	"subidha360/backend/internal/apperr"
 	"subidha360/backend/internal/catalog"
+	"subidha360/backend/internal/chat"
 	"subidha360/backend/internal/job"
 	"subidha360/backend/internal/payout"
 	"subidha360/backend/internal/provider"
@@ -361,6 +362,7 @@ type JobDetail struct {
 	Job      *job.Job     `json:"job"`
 	Row      JobRow       `json:"summary"`
 	Bids     []BidRow     `json:"bids"`
+	Chats    []ChatRow    `json:"chats"`
 	Messages []MessageRow `json:"messages"`
 	Ledger   []EntryRow   `json:"ledger"`
 	Review   *ReviewRow   `json:"review,omitempty"`
@@ -378,11 +380,29 @@ type BidRow struct {
 	CreatedAt     time.Time `bson:"created_at" json:"created_at"`
 }
 
+// MessageRow is a chat message as admins see it: with hidden contact details,
+// earlier edits and deleted content, which the two people no longer see.
 type MessageRow struct {
-	ID        string    `bson:"_id" json:"id"`
-	SenderID  string    `bson:"sender_id" json:"sender_id"`
-	Body      string    `bson:"body" json:"body"`
-	CreatedAt time.Time `bson:"created_at" json:"created_at"`
+	ID         string           `bson:"_id" json:"id"`
+	ConvID     string           `bson:"conv_id" json:"conv_id"`
+	SenderID   string           `bson:"sender_id" json:"sender_id"`
+	Kind       string           `bson:"kind" json:"kind"`
+	Body       string           `bson:"body" json:"body"`
+	Original   string           `bson:"original,omitempty" json:"original,omitempty"`
+	Attachment *chat.Attachment `bson:"attachment,omitempty" json:"attachment,omitempty"`
+	Location   *chat.Point      `bson:"location,omitempty" json:"location,omitempty"`
+	Call       *chat.Call       `bson:"call,omitempty" json:"call,omitempty"`
+	History    []chat.Revision  `bson:"history,omitempty" json:"history,omitempty"`
+	EditedAt   *time.Time       `bson:"edited_at,omitempty" json:"edited_at,omitempty"`
+	DeletedAt  *time.Time       `bson:"deleted_at,omitempty" json:"deleted_at,omitempty"`
+	CreatedAt  time.Time        `bson:"created_at" json:"created_at"`
+}
+
+// ChatRow is one conversation on a job: the customer and one provider.
+type ChatRow struct {
+	ID         string `bson:"_id" json:"id"`
+	ProviderID string `bson:"provider_id" json:"provider_id"`
+	Provider   Person `bson:"-" json:"provider"`
 }
 
 // maxChatRows caps how much of a conversation one page loads.
@@ -393,7 +413,7 @@ func (s *Service) Job(ctx context.Context, id string) (*JobDetail, error) {
 	if err != nil {
 		return nil, err
 	}
-	d := &JobDetail{Job: j, Bids: []BidRow{}, Messages: []MessageRow{}}
+	d := &JobDetail{Job: j, Bids: []BidRow{}, Chats: []ChatRow{}, Messages: []MessageRow{}}
 
 	cur, err := s.bids.Find(ctx, bson.M{"job_id": id}, options.Find().SetSort(bson.D{{Key: "created_at", Value: 1}}))
 	if err != nil {
@@ -410,10 +430,20 @@ func (s *Service) Job(ctx context.Context, id string) (*JobDetail, error) {
 	if err := cur.All(ctx, &d.Messages); err != nil {
 		return nil, fmt.Errorf("read messages: %w", err)
 	}
+	cur, err = s.convs.Find(ctx, bson.M{"job_id": id}, options.Find().SetSort(bson.D{{Key: "created_at", Value: 1}}))
+	if err != nil {
+		return nil, fmt.Errorf("find chats: %w", err)
+	}
+	if err := cur.All(ctx, &d.Chats); err != nil {
+		return nil, fmt.Errorf("read chats: %w", err)
+	}
 
 	ids := []string{j.SeekerID, j.ProviderID}
 	for _, b := range d.Bids {
 		ids = append(ids, b.ProviderID)
+	}
+	for _, c := range d.Chats {
+		ids = append(ids, c.ProviderID)
 	}
 	people, err := s.names(ctx, ids)
 	if err != nil {
@@ -422,6 +452,10 @@ func (s *Service) Job(ctx context.Context, id string) (*JobDetail, error) {
 	for i := range d.Bids {
 		d.Bids[i].Provider = people[d.Bids[i].ProviderID]
 		d.Bids[i].Provider.ID = d.Bids[i].ProviderID
+	}
+	for i := range d.Chats {
+		d.Chats[i].Provider = people[d.Chats[i].ProviderID]
+		d.Chats[i].Provider.ID = d.Chats[i].ProviderID
 	}
 	d.Row = jobRow(j, people)
 

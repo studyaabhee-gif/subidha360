@@ -67,6 +67,9 @@ type Push struct {
 	Title string
 	Body  string
 	Data  map[string]string
+	// Collapse makes a phone replace an earlier notification with the same
+	// value instead of showing another one.
+	Collapse string
 }
 
 // Pusher sends to a device. Errors other than ErrInvalidToken are retried.
@@ -95,6 +98,11 @@ type Message struct {
 	Title  string `bson:"title" json:"title"`
 	Body   string `bson:"body" json:"body"`
 	JobID  string `bson:"job_id,omitempty" json:"job_id,omitempty"`
+	// GroupKey gathers a burst of similar messages, such as one chat's, into
+	// one notification that updates instead of piling up. Count is how many
+	// it stands for.
+	GroupKey string `bson:"group_key,omitempty" json:"group_key,omitempty"`
+	Count    int    `bson:"count,omitempty" json:"count,omitempty"`
 	// Critical messages fall back to SMS when push cannot reach the user.
 	Critical      bool       `bson:"critical" json:"-"`
 	Status        string     `bson:"status" json:"-"`
@@ -149,6 +157,60 @@ func (s *Service) Enqueue(ctx context.Context, msgs ...Message) error {
 	}
 	if _, err := s.messages.InsertMany(ctx, rows); err != nil {
 		return fmt.Errorf("enqueue notifications: %w", err)
+	}
+	return nil
+}
+
+// groupFor is how long a burst keeps adding to one notification.
+const groupFor = 6 * time.Hour
+
+// EnqueueGrouped adds m to the person's unread notification with the same
+// GroupKey, if there is a recent one, instead of adding another. The merged
+// notification is sent again, and phones replace the old one. title and
+// summary(count) give its new text. Passing a transaction's ctx ties it to
+// that transaction.
+func (s *Service) EnqueueGrouped(ctx context.Context, m Message, summary func(count int) string) error {
+	if m.GroupKey == "" {
+		return s.Enqueue(ctx, m)
+	}
+	now := time.Now().UTC()
+	var existing Message
+	err := s.messages.FindOne(ctx, bson.M{
+		"user_id": m.UserID, "group_key": m.GroupKey,
+		"read_at": bson.M{"$exists": false}, "created_at": bson.M{"$gte": now.Add(-groupFor)},
+	}, options.FindOne().SetSort(bson.D{{Key: "created_at", Value: -1}})).Decode(&existing)
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		m.Count = 1
+		return s.Enqueue(ctx, m)
+	}
+	if err != nil {
+		return fmt.Errorf("find group: %w", err)
+	}
+	count := max(existing.Count, 1) + 1
+	_, err = s.messages.UpdateOne(ctx, bson.M{"_id": existing.ID}, bson.M{
+		"$set": bson.M{
+			"title": m.Title, "body": summary(count), "count": count,
+			// Back to the queue, so the phone shows the new text.
+			"status": StatusPending, "attempts": 0, "next_attempt_at": now, "created_at": now,
+		},
+		"$unset": bson.M{"sent_at": "", "channel": ""},
+	})
+	if err != nil {
+		return fmt.Errorf("update group: %w", err)
+	}
+	return nil
+}
+
+// MarkGroupRead marks a group's notifications as seen, for when the person
+// opens what they are about. Ones not yet sent are no longer sent.
+func (s *Service) MarkGroupRead(ctx context.Context, userID, groupKey string, at time.Time) error {
+	filter := bson.M{"user_id": userID, "group_key": groupKey, "read_at": bson.M{"$exists": false}}
+	if _, err := s.messages.UpdateMany(ctx, bson.M{"user_id": userID, "group_key": groupKey, "status": StatusPending},
+		bson.M{"$set": bson.M{"status": StatusInboxOnly}}); err != nil {
+		return fmt.Errorf("cancel group: %w", err)
+	}
+	if _, err := s.messages.UpdateMany(ctx, filter, bson.M{"$set": bson.M{"read_at": at}}); err != nil {
+		return fmt.Errorf("read group: %w", err)
 	}
 	return nil
 }
@@ -237,7 +299,7 @@ func (s *Service) pushToDevices(ctx context.Context, m *Message) (delivered, ret
 		data["job_id"] = m.JobID
 	}
 	for _, d := range rows {
-		err := s.push.Push(ctx, Push{Token: d.Token, Title: m.Title, Body: m.Body, Data: data})
+		err := s.push.Push(ctx, Push{Token: d.Token, Title: m.Title, Body: m.Body, Data: data, Collapse: m.GroupKey})
 		switch {
 		case err == nil:
 			delivered = true

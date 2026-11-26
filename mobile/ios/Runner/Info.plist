@@ -6,6 +6,10 @@
 	<string>Choose photos of the problem to show providers.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Your location helps match you with nearby service providers.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Record voice messages and talk to your customer or provider in app calls.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Take photos to send in chat.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

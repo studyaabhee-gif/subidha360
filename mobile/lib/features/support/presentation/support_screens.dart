@@ -9,6 +9,7 @@ import '../../../core/extensions/context_extensions.dart';
 import '../../../core/extensions/date_extensions.dart';
 import '../../../core/l10n/tr.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/realtime/realtime.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/ui.dart';
 import '../data/support_api.dart';
@@ -304,10 +305,13 @@ class _SupportThreadScreenState extends ConsumerState<SupportThreadScreen> {
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(
-      const Duration(seconds: 15),
-      (_) => ref.invalidate(supportThreadProvider(widget.id)),
-    );
+    // Replies arrive live; this only catches up while the live connection
+    // is down.
+    _timer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (!ref.read(realtimeProvider).connected.value) {
+        ref.invalidate(supportThreadProvider(widget.id));
+      }
+    });
   }
 
   @override
@@ -455,12 +459,25 @@ class _SupportThreadScreenState extends ConsumerState<SupportThreadScreen> {
 }
 
 /// Lets either side of a job report the other.
-Future<void> showReportSheet(BuildContext context, String jobId) async {
+Future<void> showReportSheet(BuildContext context, String jobId) =>
+    _showReport(context, jobId: jobId);
+
+/// Reports one chat message. [submit] sends the chosen reason and details.
+Future<void> showMessageReportSheet(
+  BuildContext context,
+  Future<void> Function(String reason, String details) submit,
+) => _showReport(context, submit: submit);
+
+Future<void> _showReport(
+  BuildContext context, {
+  String? jobId,
+  Future<void> Function(String reason, String details)? submit,
+}) async {
   final sent = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     constraints: const BoxConstraints(maxWidth: 560),
-    builder: (_) => _ReportSheet(jobId: jobId),
+    builder: (_) => _ReportSheet(jobId: jobId, submit: submit),
   );
   if (sent == true && context.mounted) {
     context.showMessage(tr('Thank you. Our team will look into it.'));
@@ -468,9 +485,10 @@ Future<void> showReportSheet(BuildContext context, String jobId) async {
 }
 
 class _ReportSheet extends ConsumerStatefulWidget {
-  const _ReportSheet({required this.jobId});
+  const _ReportSheet({this.jobId, this.submit});
 
-  final String jobId;
+  final String? jobId;
+  final Future<void> Function(String reason, String details)? submit;
 
   @override
   ConsumerState<_ReportSheet> createState() => _ReportSheetState();
@@ -494,9 +512,14 @@ class _ReportSheetState extends ConsumerState<_ReportSheet> {
   Future<void> _send() async {
     setState(() => _busy = true);
     try {
-      await ref
-          .read(supportApiProvider)
-          .report(widget.jobId, _reason!, _details.text.trim());
+      final submit = widget.submit;
+      if (submit != null) {
+        await submit(_reason!, _details.text.trim());
+      } else {
+        await ref
+            .read(supportApiProvider)
+            .report(widget.jobId!, _reason!, _details.text.trim());
+      }
       if (mounted) Navigator.pop(context, true);
     } catch (error) {
       if (mounted) context.showError(error);

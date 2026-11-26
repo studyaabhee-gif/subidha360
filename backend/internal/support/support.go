@@ -23,6 +23,7 @@ import (
 	"subidha360/backend/internal/notify"
 	"subidha360/backend/internal/platform/httpx"
 	"subidha360/backend/internal/platform/mongodb"
+	"subidha360/backend/internal/realtime"
 )
 
 // Thread statuses.
@@ -77,16 +78,30 @@ type Service struct {
 	messages *mongo.Collection
 	jobs     *job.Service
 	notify   *notify.Service
+	live     Publisher
 	now      func() time.Time
 }
 
-func NewService(client *mongo.Client, db *mongo.Database, jobs *job.Service, n *notify.Service) *Service {
+// Publisher sends live events to apps, so a reply shows without reloading.
+type Publisher interface {
+	Publish(ctx context.Context, ev realtime.Event, to ...string)
+}
+
+// announce tells the person and every admin that a thread changed.
+func (s *Service) announce(ctx context.Context, t *Thread) {
+	s.live.Publish(ctx, realtime.Event{Type: "support.message", Data: map[string]any{
+		"thread_id": t.ID, "status": t.Status,
+	}}, t.UserID, realtime.Admins)
+}
+
+func NewService(client *mongo.Client, db *mongo.Database, jobs *job.Service, n *notify.Service, live Publisher) *Service {
 	return &Service{
 		client:   client,
 		threads:  db.Collection(mongodb.SupportThreads),
 		messages: db.Collection(mongodb.SupportMessages),
 		jobs:     jobs,
 		notify:   n,
+		live:     live,
 		now:      func() time.Time { return time.Now().UTC() },
 	}
 }
@@ -151,6 +166,7 @@ func (s *Service) Open(ctx context.Context, userID string, in OpenInput) (*Threa
 	if err != nil {
 		return nil, err
 	}
+	s.announce(ctx, &t)
 	return &ThreadView{Thread: t, Messages: []Message{m}}, nil
 }
 
@@ -261,7 +277,12 @@ func (s *Service) Reply(ctx context.Context, senderID, id, body string, fromStaf
 	if fromStaff {
 		owner = ""
 	}
-	return s.View(ctx, owner, id)
+	v, err := s.View(ctx, owner, id)
+	if err != nil {
+		return nil, err
+	}
+	s.announce(ctx, &v.Thread)
+	return v, nil
 }
 
 // Close marks a conversation as dealt with. The person can still reply.
@@ -276,6 +297,7 @@ func (s *Service) Close(ctx context.Context, id string) (*Thread, error) {
 	if err != nil {
 		return nil, fmt.Errorf("close thread: %w", err)
 	}
+	s.announce(ctx, &t)
 	return &t, nil
 }
 

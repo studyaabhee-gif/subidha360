@@ -78,9 +78,9 @@ func TestReportsAndAutomaticFlags(t *testing.T) {
 	h.must(409, "POST", "/v1/jobs/"+jobID+"/report", seeker.access, map[string]string{"reason": "rude"})
 
 	// Sharing a number or asking for cash in chat is flagged, once per sign.
-	h.must(201, "POST", "/v1/jobs/"+jobID+"/messages", provider.access, map[string]string{"body": "Call me on 9841234567, you can pay cash"})
-	h.must(201, "POST", "/v1/jobs/"+jobID+"/messages", provider.access, map[string]string{"body": "My number again: 9841234567"})
-	h.must(201, "POST", "/v1/jobs/"+jobID+"/messages", seeker.access, map[string]string{"body": "OK, see you at 10"})
+	h.sayInJob(provider, jobID, "Call me on 9841234567, you can pay cash")
+	h.sayInJob(provider, jobID, "My number again: 9841234567")
+	h.sayInJob(seeker, jobID, "OK, see you at 10")
 
 	flags := items(h.must(200, "GET", "/v1/admin/flags?status=OPEN", admin.access, nil))
 	reasons := map[string]int{}

@@ -13,6 +13,7 @@ import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/schedule_picker.dart';
 import '../../../core/widgets/ui.dart';
 import '../../auth/providers/auth_controller.dart';
+import '../../chat/providers/chat_providers.dart';
 import '../../wallet/data/wallet_repository.dart';
 import '../data/job_repository.dart';
 import '../domain/bid.dart';
@@ -311,6 +312,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
         ? job.seekerConfirmedAt != null
         : job.providerConfirmedAt != null;
     final completed = job.status == JobStatus.completed;
+    final unread = ref.watch(chatUnreadProvider).value?.forJob(job.id) ?? 0;
 
     return [
       if (!seeker && job.status.isOpen && job.isFixedPrice)
@@ -348,8 +350,23 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
       if (job.status.chatOpen && (seeker || assigned))
         OutlinedButton.icon(
           onPressed: () => context.push('/jobs/${job.id}/chat'),
-          icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
+          icon: Badge.count(
+            count: unread,
+            isLabelVisible: unread > 0,
+            child: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
+          ),
           label: Text(tr('Messages')),
+        ),
+      // Before anyone is hired, a provider offered the job can ask about it.
+      if (!seeker && job.status.isOpen)
+        OutlinedButton.icon(
+          onPressed: () => context.push('/jobs/${job.id}/chat'),
+          icon: Badge.count(
+            count: unread,
+            isLabelVisible: unread > 0,
+            child: const Icon(Icons.help_outline_rounded, size: 18),
+          ),
+          label: Text(tr('Ask the customer')),
         ),
       if (inProgress && (seeker || assigned))
         OutlinedButton(
@@ -773,6 +790,9 @@ class _Bids extends StatelessWidget {
               canPick: canPick,
               busy: busy,
               onAccept: () => onAccept(bid),
+              onMessage: () => context.push(
+                '/jobs/${job.id}/chat?provider=${bid.providerId}',
+              ),
             ),
           ),
       ],
@@ -786,12 +806,16 @@ class _BidCard extends StatelessWidget {
     required this.canPick,
     required this.busy,
     required this.onAccept,
+    required this.onMessage,
   });
 
   final Bid bid;
   final bool canPick;
   final bool busy;
   final VoidCallback onAccept;
+
+  /// Asks the provider a question before choosing.
+  final VoidCallback onMessage;
 
   @override
   Widget build(BuildContext context) {
@@ -890,6 +914,16 @@ class _BidCard extends StatelessWidget {
               ),
             ),
           ],
+          if (canPick)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                onPressed: onMessage,
+                icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
+                label: Text(tr('Ask a question')),
+              ),
+            ),
         ],
       ),
     );

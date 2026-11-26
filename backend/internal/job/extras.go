@@ -252,7 +252,8 @@ func (s *Service) checkPreferred(ctx context.Context, seekerID, providerID strin
 		}
 		return err
 	}
-	if p.ProviderProfile == nil || !slices.Contains(p.ProviderProfile.CategoryIDs, categoryID) {
+	if p.ProviderProfile == nil || !slices.Contains(p.ProviderProfile.CategoryIDs, categoryID) ||
+		slices.Contains(p.BlockPeers, seekerID) {
 		return invalid
 	}
 	if !p.IsVerified {

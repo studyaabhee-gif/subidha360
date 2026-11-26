@@ -11,6 +11,7 @@ import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/schedule_picker.dart';
 import '../../../core/widgets/ui.dart';
 import '../../auth/providers/auth_controller.dart';
+import '../../chat/presentation/chats_screen.dart';
 import '../../jobs/domain/categories.dart';
 import '../../jobs/domain/job.dart';
 import '../../jobs/domain/provider_profile.dart';
@@ -85,6 +86,7 @@ class ProviderDashboard extends ConsumerWidget {
         ],
       ),
       main: [
+        const UnreadChatsBanner(),
         StatRow(
           children: [
             StatBox(

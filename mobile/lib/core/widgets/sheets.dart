@@ -70,6 +70,7 @@ class TextSheet extends StatefulWidget {
     required this.label,
     required this.action,
     this.destructive = false,
+    this.initial = '',
     super.key,
   });
 
@@ -79,12 +80,15 @@ class TextSheet extends StatefulWidget {
   final String action;
   final bool destructive;
 
+  /// Text already in the box, such as a message being edited.
+  final String initial;
+
   @override
   State<TextSheet> createState() => _TextSheetState();
 }
 
 class _TextSheetState extends State<TextSheet> {
-  final _controller = TextEditingController();
+  late final _controller = TextEditingController(text: widget.initial);
 
   @override
   void dispose() {

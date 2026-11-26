@@ -52,6 +52,10 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   web: ^1.1.1
+  web_socket_channel: ^3.0.3
+  record: ^7.2.0
+  audioplayers: ^6.8.1
+  flutter_webrtc: ^1.6.3
 
 dev_dependencies:
   flutter_test:

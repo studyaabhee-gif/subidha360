@@ -49,12 +49,20 @@ type fcmError struct {
 
 // Push implements Pusher.
 func (f *FCM) Push(ctx context.Context, p Push) error {
+	android := map[string]any{"priority": "HIGH"}
+	apnsHeaders := map[string]string{"apns-priority": "10"}
+	if p.Collapse != "" {
+		// A tag replaces the earlier notification on Android; the collapse ID
+		// does the same on iPhones, and is limited to 64 bytes.
+		android["notification"] = map[string]string{"tag": p.Collapse}
+		apnsHeaders["apns-collapse-id"] = p.Collapse[:min(len(p.Collapse), 64)]
+	}
 	body, err := json.Marshal(map[string]any{"message": map[string]any{
 		"token":        p.Token,
 		"notification": map[string]string{"title": p.Title, "body": p.Body},
 		"data":         p.Data,
-		"android":      map[string]string{"priority": "HIGH"},
-		"apns":         map[string]any{"headers": map[string]string{"apns-priority": "10"}},
+		"android":      android,
+		"apns":         map[string]any{"headers": apnsHeaders},
 	}})
 	if err != nil {
 		return fmt.Errorf("encode fcm message: %w", err)

@@ -86,7 +86,16 @@ Send `Authorization: Bearer <access_token>` on everything except the first three
 | `GET /v1/jobs/assigned` | Jobs you won as a provider |
 | `POST /v1/jobs/{id}/review` | Rate a completed job, once |
 | `POST /v1/jobs/{id}/warranty-claim` | Claim on the guarantee within 30 days |
-| `GET` and `POST /v1/jobs/{id}/messages` | Chat between the seeker and assigned provider |
+| `POST /v1/jobs/{id}/chat` | Open the chat about a job. A customer sends `provider_id` (empty means the hired provider); a provider talks for themselves |
+| `GET /v1/chats`, `GET /v1/chats/unread` | Your chats, latest first; unread counts in total and per job |
+| `GET /v1/chats/{id}/messages?before=` | 50 messages, oldest first, with `has_more`; pass the oldest ID to load earlier ones |
+| `POST /v1/chats/{id}/messages` | Send `kind` `text`, `photo`, `voice`, `location` or `call`, with a `client_id` so retries are stored once |
+| `POST /v1/chats/{id}/files?kind=photo` or `?kind=voice&duration_ms=` | Upload a photo or voice note (raw body, 5 MB) before sending it |
+| `PATCH` and `DELETE /v1/chats/{id}/messages/{mid}` | Edit or delete your own message within 5 minutes |
+| `POST /v1/chats/{id}/read` | Mark the chat read; the other side sees a second tick |
+| `POST /v1/chats/{id}/messages/{mid}/report` and `/translate` | Report a message you received; translate one to `en` or `ne` |
+| `PUT` and `DELETE /v1/chats/{id}/block`, `/mute` | Block or unblock the other person; turn the chat's notifications off or on |
+| `POST /v1/realtime/ticket`, then `GET /v1/realtime?ticket=` | Open the live WebSocket (see Chat below) |
 | `POST /v1/jobs/{id}/photos` | Add a photo of the problem (raw image body, up to 4 per job, 5 MB each) |
 | `GET` and `DELETE /v1/jobs/{id}/photos/{photoID}` | Read a photo, or let the seeker remove it |
 | `POST /v1/jobs/{id}/reschedule` | Move the time, up to 3 times, until work starts |
@@ -185,12 +194,14 @@ about one of their jobs. Admins answer from the Support inbox, and the person
 gets a notification. Closing a conversation is audited; the person can still
 reply, which reopens it. Each person can have 3 open conversations.
 
-**Safety.** Either side of a job can report the other once per job. The chat
-is scanned as messages are sent: a Nepali mobile number, or talk of cash,
-eSewa or WhatsApp outside the app, raises an automatic flag once per sign,
-sender and job. Messages are never blocked. Admins review flags on the Safety
-page and record what they did. A person's admin page shows their flags,
-disputes and cancellations.
+**Safety.** Either side of a job can report the other once per job, and any
+message they received. Phone numbers and email addresses in chat are replaced
+with •••••• before the other person sees them. The chat is also scanned as
+messages are sent: a Nepali mobile number, or talk of cash, eSewa or WhatsApp
+outside the app, raises an automatic flag once per sign, sender and job.
+Messages are never blocked. Admins review flags on the Safety page and record
+what they did. A person's admin page shows their flags, disputes and
+cancellations.
 
 **Catalogue and settings.** The service list lives in the `catalog` document,
 saved from the built-in list on first run. Admins can edit, hide or add
@@ -241,6 +252,46 @@ These fill gaps in the spec. The timings and commission are configurable (see `.
 | Book now job nobody takes | `EXPIRED` when the escalation window ends; the payment returns to the seeker |
 | Book now job cancelled before a provider takes it | Full refund to the seeker |
 
+## Chat
+
+Each chat is one customer and one provider about one job. While a job takes
+bids, the customer and every provider offered it can ask each other
+questions. Once a provider is hired, only their chat stays open; the others
+become read-only. Chats close when the job ends but stay readable.
+
+**Live connection.** The app asks for a one-minute ticket, then opens
+`/v1/realtime?ticket=…`, so its sign-in token never appears in a URL. The
+server sends `chat.message`, `chat.updated`, `chat.read`, `chat.typing`,
+`chat.changed`, `call` and `support.message` events. The app sends `ping`
+every 25 seconds, `view` with the chat on screen (no notifications are sent
+about it), `typing`, and `call` set-up messages. Events pass between server
+instances through Redis, so several API servers can run side by side. After
+reconnecting, the app reloads, so a missed event only costs a moment.
+
+**What admins still see.** Text before numbers were hidden, earlier versions
+of edited messages, and deleted messages and files all stay on the job's
+admin page for deciding disputes.
+
+**Blocking** stops messages both ways, removes the provider from the
+customer's open jobs, and keeps them out of each other's future jobs. A job
+already under way carries on.
+
+**Calls** happen in the app over WebRTC. The phones connect directly; the
+server only passes on set-up messages, so it never hears the call and nobody
+sees a phone number. Public STUN servers work on most networks. For phones on
+strict mobile networks, set `TURN_URLS` (comma-separated), `TURN_USERNAME` and
+`TURN_PASSWORD` for a TURN relay. A call to someone without the app open sends
+them a push notification; the call only rings while the app is open.
+
+**Translation** is off until `TRANSLATE_ENABLED=1`. It uses Google Cloud
+Translation with the Firebase service account, so enable the Cloud
+Translation API, with billing, on the same Google Cloud project. Each
+message is translated once per language and remembered.
+
+**Web pages** from other addresses, such as a Netlify preview, can open a
+live connection only if listed in `WEB_ORIGINS` (comma-separated hosts). The
+`SITE_URL` host is always allowed, and phone apps need no entry.
+
 ## Notifications
 
 Messages are written to the `notifications` collection in the same transaction as the change they describe, then a worker delivers them every 5 seconds. Delivery is at-least-once, so the app should ignore a repeated `notification_id`.
@@ -248,6 +299,7 @@ Messages are written to the `notifications` collection in the same transaction a
 - **Ordinary messages** (new bids, job broadcasts, work started) go by push. If that fails they stay in the inbox.
 - **Critical messages** (bid won, completion warning, auto-release reminder, disputes, cancellations of assigned jobs, escrow decisions) fall back to SMS when the user has no working device, or after 4 failed push attempts.
 - **Auto-release reminder:** a Seeker who hasn't confirmed gets a second warning 24 hours before release.
+- **Chat messages** show the sender's name and the message. A burst from one chat becomes one notification ("3 new messages") that phones replace rather than stack, and opening the chat clears it.
 
 To enable real push, create a Firebase project, download a service account key, and set `FCM_PROJECT_ID` and `FCM_CREDENTIALS_FILE`.
 
@@ -283,7 +335,8 @@ go test ./internal/sms/ -run TestSparrowLive -v
 ## Not built yet
 
 - eSewa and Khalti top-ups, and automatic payouts (admins send withdrawals by hand)
-- WebSockets for live bids and chat
+- Live updates for bids and job status (chat and support are live; the rest refresh on screen)
+- Ringing for calls while the app is closed (it needs CallKit on iPhones and a phone-call service on Android)
 - Free-text request parsing (clients send `category_id` directly)
 - Google and Apple sign-in
 - Tagging cancellations `VALID` or `INVALID`, the three-strike penalties and broadcast de-prioritization

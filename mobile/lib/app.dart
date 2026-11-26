@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/l10n/language.dart';
+import 'features/chat/presentation/call.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 
@@ -14,6 +15,8 @@ class App extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final language = ref.watch(languageProvider);
+    // Listens for incoming calls on any screen while signed in.
+    ref.watch(callManagerProvider);
     return MaterialApp.router(
       // A new key rebuilds every screen in the chosen language.
       key: ValueKey(language),
