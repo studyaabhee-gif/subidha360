@@ -468,7 +468,7 @@ class JobTrackerCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: AppTheme.gapSm),
-                Pill(label: job.status.label, tone: job.status.tone),
+                Pill(label: job.statusLabel, tone: job.status.tone),
               ],
             ),
             const SizedBox(height: AppTheme.gapMd),

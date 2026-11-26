@@ -114,6 +114,24 @@ func ValidService(categoryID int, serviceID string) bool {
 	return false
 }
 
+// FixedPrice returns the price a bookable service can be booked at without
+// bids, or 0 when it has none.
+func FixedPrice(categoryID int, serviceID string) int64 {
+	mu.RLock()
+	defer mu.RUnlock()
+	for _, c := range current {
+		if c.ID != categoryID {
+			continue
+		}
+		for _, s := range c.Services {
+			if s.ID == serviceID && !s.Hidden {
+				return s.FixedPrice
+			}
+		}
+	}
+	return 0
+}
+
 // Routes registers the public catalogue and settings, so visitors can browse
 // before login.
 func Routes(mux *http.ServeMux) {
@@ -275,6 +293,9 @@ func (in *Service) clean() error {
 	}
 	if in.GuideFrom < 100*100 || in.GuideTo < in.GuideFrom || in.GuideTo > maxGuidePaisa {
 		return apperr.BadRequest("invalid_price", "guide prices run from at least Rs 100 up to Rs 10 lakh, lowest first")
+	}
+	if in.FixedPrice != 0 && (in.FixedPrice < in.GuideFrom || in.FixedPrice > in.GuideTo) {
+		return apperr.BadRequest("invalid_fixed_price", "the fixed price must sit within the guide price range")
 	}
 	return nil
 }

@@ -55,7 +55,9 @@ class JobRepository {
     String? preferredDate,
     String? preferredSlot,
     String? preferredProviderId,
+    bool bookNow = false,
   }) => _action('/v1/jobs', {
+    if (bookNow) 'book_now': true,
     'category_id': categoryId,
     'description': description,
     'address': address,
@@ -154,6 +156,8 @@ class JobRepository {
   Future<void> acceptBid(String jobId, String bidId) => apiCall(() async {
     await _dio.post<void>('/v1/jobs/$jobId/bids/$bidId/accept');
   });
+
+  Future<Job> take(String id) => _action('/v1/jobs/$id/take');
 
   Future<Job> start(String id) => _action('/v1/jobs/$id/start');
 

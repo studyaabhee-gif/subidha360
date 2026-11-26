@@ -29,7 +29,7 @@ class _ServiceDetailPageState extends ConsumerState<ServiceDetailPage> {
   String? _date;
   String? _slot;
 
-  void _book(CatalogService service) {
+  void _book(CatalogService service, {bool now = false}) {
     context.push(
       Uri(
         path: '/jobs/new',
@@ -37,6 +37,7 @@ class _ServiceDetailPageState extends ConsumerState<ServiceDetailPage> {
           'service': service.id,
           'date': ?_date,
           'slot': ?_slot,
+          if (now) 'book': '1',
         },
       ).toString(),
     );
@@ -80,6 +81,7 @@ class _ServiceDetailPageState extends ConsumerState<ServiceDetailPage> {
         _slot = slot;
       }),
       onBook: () => _book(service),
+      onBookNow: () => _book(service, now: true),
     );
     final related = catalog
         .where((category) => category.id == service.categoryId)
@@ -233,11 +235,18 @@ class _Details extends StatelessWidget {
         const SizedBox(height: AppTheme.gapLg),
         SectionTitle(tr('How pricing works')),
         Text(
-          tr(
-            'You choose the price by choosing a bid. Each bid says whether parts '
-            'are included, so you can compare fairly. The guide price is only '
-            'there to help you judge what is reasonable.',
-          ),
+          service.fixedPricePaisa > 0
+              ? tr(
+                  'Book now at the fixed price of {0} and the first free '
+                  'verified provider takes the job. Or ask for bids, compare '
+                  'them, and choose the price yourself.',
+                  [service.fixedPricePaisa.asRupeesShort],
+                )
+              : tr(
+                  'You choose the price by choosing a bid. Each bid says whether parts '
+                  'are included, so you can compare fairly. The guide price is only '
+                  'there to help you judge what is reasonable.',
+                ),
           style: muted,
         ),
       ],
@@ -252,6 +261,7 @@ class _BookingCard extends StatelessWidget {
     required this.slot,
     required this.onSchedule,
     required this.onBook,
+    required this.onBookNow,
   });
 
   final CatalogService service;
@@ -259,9 +269,76 @@ class _BookingCard extends StatelessWidget {
   final String? slot;
   final void Function(String? date, String? slot) onSchedule;
   final VoidCallback onBook;
+  final VoidCallback onBookNow;
 
   @override
   Widget build(BuildContext context) {
+    final muted = context.text.bodySmall!.copyWith(
+      color: context.palette.muted,
+    );
+    if (service.fixedPricePaisa > 0) {
+      return AppCard(
+        padding: const EdgeInsets.all(AppTheme.gapLg + 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    tr('Fixed price'),
+                    style: context.text.labelMedium!.copyWith(
+                      color: context.palette.muted,
+                    ),
+                  ),
+                ),
+                Pill(
+                  label: tr('Book now'),
+                  tone: Tone.brand,
+                  icon: Icons.bolt_rounded,
+                ),
+              ],
+            ),
+            Text(
+              service.fixedPricePaisa.asRupeesShort,
+              style: context.text.headlineSmall,
+            ),
+            Text(
+              tr(
+                'No waiting for bids. The first free verified provider takes it.',
+              ),
+              style: muted,
+            ),
+            const SizedBox(height: AppTheme.gapLg),
+            Text(tr('When do you need it?'), style: context.text.titleSmall),
+            const SizedBox(height: AppTheme.gapSm),
+            SchedulePicker(date: date, slot: slot, onChanged: onSchedule),
+            const SizedBox(height: AppTheme.gapLg),
+            FilledButton.icon(
+              onPressed: onBookNow,
+              icon: const Icon(Icons.bolt_rounded),
+              label: Text(
+                tr('Book now for {0}', [service.fixedPricePaisa.asRupeesShort]),
+              ),
+            ),
+            const SizedBox(height: AppTheme.gapSm),
+            OutlinedButton(
+              onPressed: onBook,
+              child: Text(tr('Get bids instead')),
+            ),
+            const SizedBox(height: AppTheme.gapSm),
+            Text(
+              tr(
+                'You pay when you book, and the money stays on hold until the '
+                'job is done. If no provider is free, you get it all back.',
+              ),
+              textAlign: TextAlign.center,
+              style: muted,
+            ),
+          ],
+        ),
+      );
+    }
     return AppCard(
       padding: const EdgeInsets.all(AppTheme.gapLg + 4),
       child: Column(

@@ -9,6 +9,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -345,25 +346,60 @@ func (s *Service) names(ctx context.Context, ids []string) (map[string]Person, e
 	return out, nil
 }
 
+// CheckItems are what an admin must confirm before approving an identity
+// check. Each is recorded with the decision.
+var CheckItems = []string{
+	"face_matches",  // the selfie shows the same person as the card photo
+	"details_match", // the typed name, number, birth date and district match the card
+	"card_genuine",  // the card is readable, uncut and shows no sign of editing
+	"adult",         // the date of birth shows they are 18 or older
+}
+
 // DecideCheck approves or rejects a provider's identity check and tells them.
-// Approval grants the verified badge.
-func (s *Service) DecideCheck(ctx context.Context, adminID, userID string, approve bool, reason string) error {
+// Approval grants the verified badge and needs every item in CheckItems.
+func (s *Service) DecideCheck(ctx context.Context, adminID, userID string, approve bool, reason string, checklist []string) error {
 	reason = strings.TrimSpace(reason)
-	if !approve {
+	if approve {
+		for _, item := range CheckItems {
+			if !slices.Contains(checklist, item) {
+				return apperr.BadRequest("checklist_incomplete", "confirm every item on the checklist before approving")
+			}
+		}
+		checklist = slices.Clone(CheckItems)
+	} else {
+		checklist = nil
 		var err error
 		if reason, err = cleanReason(reason); err != nil {
 			return err
 		}
 	}
 	return mongodb.Tx(ctx, s.client, func(ctx context.Context) error {
-		if err := s.userRepo.DecideCheck(ctx, userID, approve, reason, adminID, s.now()); err != nil {
+		if approve {
+			// Two accounts must never be verified with one card.
+			u, err := s.userRepo.Get(ctx, userID)
+			if err != nil {
+				return err
+			}
+			if u.Verification != nil && u.Verification.Identity != nil {
+				matches, err := s.userRepo.IdentityMatches(ctx, u.Verification.Identity.NumberKey, userID)
+				if err != nil {
+					return err
+				}
+				for _, m := range matches {
+					if m.CheckStatus == user.CheckApproved {
+						return apperr.Conflict("citizenship_in_use", "another account is already verified with this citizenship number")
+					}
+				}
+			}
+		}
+		if err := s.userRepo.DecideCheck(ctx, userID, approve, reason, adminID, checklist, s.now()); err != nil {
 			return err
 		}
 		msg := notify.Message{UserID: userID, Type: "provider.verification", Critical: true}
 		action := ActionApproveCheck
 		if approve {
 			msg.Title = "You are verified"
-			msg.Body = "Your identity check passed. Customers now see a Verified badge on your bids."
+			msg.Body = "Your identity check passed. You can now be offered jobs and send bids, and customers see a Verified badge on them."
 		} else {
 			action = ActionRejectCheck
 			msg.Title = "Identity check not passed"
@@ -372,7 +408,11 @@ func (s *Service) DecideCheck(ctx context.Context, adminID, userID string, appro
 		if err := s.notify.Enqueue(ctx, msg); err != nil {
 			return err
 		}
-		return s.record(ctx, adminID, action, TargetUser, userID, reason)
+		note := reason
+		if approve {
+			note = "confirmed: " + strings.Join(checklist, ", ")
+		}
+		return s.record(ctx, adminID, action, TargetUser, userID, note)
 	})
 }
 

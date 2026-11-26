@@ -182,9 +182,17 @@ class BecomeProviderPage extends StatelessWidget {
         tr('It is free to join. We only take 10% when you are paid.'),
       ),
       (
+        Icons.verified_user_rounded,
+        tr('Verified, so customers trust you'),
+        tr(
+          'Before your first job we check your citizenship card and a selfie. '
+          'Every provider is checked, so customers open their doors with confidence.',
+        ),
+      ),
+      (
         Icons.star_rounded,
         tr('Build a reputation'),
-        tr('Good reviews and a verified badge help you win more work.'),
+        tr('Good reviews help you win more work.'),
       ),
     ];
     return _Article(

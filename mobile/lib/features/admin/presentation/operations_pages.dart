@@ -621,6 +621,12 @@ class AdminServicesPage extends ConsumerWidget {
                                       label: 'Popular',
                                       tone: Tone.brand,
                                     ),
+                                  if (s.fixedPricePaisa > 0)
+                                    Pill(
+                                      label:
+                                          'Book now ${s.fixedPricePaisa.asRupeesShort}',
+                                      tone: Tone.success,
+                                    ),
                                 ],
                               ),
                             ],
@@ -670,6 +676,9 @@ class _ServiceSheetState extends ConsumerState<_ServiceSheet> {
   late final _to = TextEditingController(
     text: s == null ? '' : '${s!.guideToPaisa ~/ 100}',
   );
+  late final _fixed = TextEditingController(
+    text: (s?.fixedPricePaisa ?? 0) > 0 ? '${s!.fixedPricePaisa ~/ 100}' : '',
+  );
   late var _category = s?.categoryId ?? widget.catalog.categories.first.id;
   late var _popular = s?.popular ?? false;
   late var _hidden = s?.hidden ?? false;
@@ -687,6 +696,7 @@ class _ServiceSheetState extends ConsumerState<_ServiceSheet> {
       _includes,
       _from,
       _to,
+      _fixed,
     ]) {
       c.dispose();
     }
@@ -711,6 +721,7 @@ class _ServiceSheetState extends ConsumerState<_ServiceSheet> {
       nameNe: _nameNe.text.trim(),
       summaryNe: _summaryNe.text.trim(),
       hidden: _hidden,
+      fixedPricePaisa: _fixed.text.trim().isEmpty ? 0 : _fixed.text.toPaisa!,
     );
     setState(() => _busy = true);
     try {
@@ -810,6 +821,29 @@ class _ServiceSheetState extends ConsumerState<_ServiceSheet> {
                     ),
                   ),
                 ],
+              ),
+              gap,
+              TextFormField(
+                controller: _fixed,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Fixed price for Book now (Rs, optional)',
+                  helperText: 'Customers can book at this price without bids. Leave empty for bids only.',
+                ),
+                validator: (t) {
+                  final text = (t ?? '').trim();
+                  if (text.isEmpty) return null;
+                  final fixed = text.toPaisa;
+                  final from = _from.text.toPaisa;
+                  final to = _to.text.toPaisa;
+                  if (fixed == null) return 'Whole rupees, like 800';
+                  if (from != null &&
+                      to != null &&
+                      (fixed < from || fixed > to)) {
+                    return 'Keep it within the guide price range';
+                  }
+                  return null;
+                },
               ),
               gap,
               TextFormField(

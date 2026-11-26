@@ -137,11 +137,15 @@ type UserDetail struct {
 	ReviewsReceived []ReviewRow           `json:"reviews_received"`
 	Verification    *user.Verification    `json:"verification,omitempty"`
 	Documents       []provider.Document   `json:"documents"`
-	Withdrawals     []payout.Withdrawal   `json:"withdrawals"`
-	Availability    *user.Availability    `json:"availability,omitempty"`
-	Risk            *Risk                 `json:"risk"`
-	Flags           []FlagRow             `json:"flags"`
-	Actions         []Action              `json:"actions"`
+	// IdentityMatches are other accounts that gave the same card number.
+	IdentityMatches []user.IdentityMatch `json:"identity_matches"`
+	// CheckItems must all be confirmed to approve an identity check.
+	CheckItems   []string            `json:"check_items"`
+	Withdrawals  []payout.Withdrawal `json:"withdrawals"`
+	Availability *user.Availability  `json:"availability,omitempty"`
+	Risk         *Risk               `json:"risk"`
+	Flags        []FlagRow           `json:"flags"`
+	Actions      []Action            `json:"actions"`
 }
 
 // ReviewRow is a review with its job, for moderation.
@@ -164,7 +168,12 @@ func (s *Service) User(ctx context.Context, id string) (*UserDetail, error) {
 	if err != nil {
 		return nil, err
 	}
-	d := &UserDetail{User: userRow(u), Profile: u.ProviderProfile, Verification: u.Verification, Availability: u.Availability}
+	d := &UserDetail{User: userRow(u), Profile: u.ProviderProfile, Verification: u.Verification, Availability: u.Availability, CheckItems: CheckItems, IdentityMatches: []user.IdentityMatch{}}
+	if v := u.Verification; v != nil && v.Identity != nil {
+		if d.IdentityMatches, err = s.userRepo.IdentityMatches(ctx, v.Identity.NumberKey, id); err != nil {
+			return nil, err
+		}
+	}
 	if d.Documents, err = s.provider.Documents(ctx, id); err != nil {
 		return nil, err
 	}

@@ -24,13 +24,22 @@ import (
 	"subidha360/backend/internal/user"
 )
 
-// Document kinds. A check needs both sides of the citizenship card;
-// certificates are optional extras.
+// Document kinds. A check needs both sides of the citizenship card and a
+// selfie holding the card, so an admin can match the face to the card.
+// Certificates and a police clearance report are optional extras.
 const (
 	DocCitizenshipFront = "citizenship_front"
 	DocCitizenshipBack  = "citizenship_back"
+	DocSelfie           = "selfie_with_card"
 	DocCertificate      = "certificate"
+	DocPoliceClearance  = "police_clearance"
 )
+
+// requiredDocs must all be present before a check can be sent.
+var requiredDocs = []string{DocCitizenshipFront, DocCitizenshipBack, DocSelfie}
+
+// photoOnlyDocs must be photos, because admins compare them with the person.
+var photoOnlyDocs = []string{DocCitizenshipFront, DocCitizenshipBack, DocSelfie}
 
 const (
 	maxFileBytes      = 5 << 20
@@ -119,7 +128,9 @@ func checkFile(data []byte, allowed []string) (string, error) {
 // the old one, and changes the documents behind any finished check, so that
 // check is cleared and must be submitted again.
 func (s *Service) AddDocument(ctx context.Context, userID, kind, label string, data []byte) (*Document, error) {
-	if kind != DocCitizenshipFront && kind != DocCitizenshipBack && kind != DocCertificate {
+	switch kind {
+	case DocCitizenshipFront, DocCitizenshipBack, DocSelfie, DocCertificate, DocPoliceClearance:
+	default:
 		return nil, apperr.BadRequest("invalid_kind", "unknown document kind")
 	}
 	label = strings.TrimSpace(label)
@@ -127,8 +138,7 @@ func (s *Service) AddDocument(ctx context.Context, userID, kind, label string, d
 		return nil, apperr.BadRequest("invalid_label", "keep the name under 80 characters")
 	}
 	allowed := documentTypes
-	if kind != DocCertificate {
-		// A photo of the card is what admins compare with the person.
+	if slices.Contains(photoOnlyDocs, kind) {
 		allowed = imageTypes
 	}
 	fileType, err := checkFile(data, allowed)
@@ -228,23 +238,37 @@ func (s *Service) DeleteDocument(ctx context.Context, userID, id string) error {
 	})
 }
 
-// SubmitCheck sends a provider's documents to admins. Both sides of the
-// citizenship card are required.
-func (s *Service) SubmitCheck(ctx context.Context, userID string) error {
+// SubmitCheck sends a provider's documents and card details to admins. Both
+// sides of the citizenship card and a selfie with the card are required. A
+// card number already approved on another account is refused.
+func (s *Service) SubmitCheck(ctx context.Context, userID string, in IdentityInput) error {
+	identity, err := in.clean(s.now())
+	if err != nil {
+		return err
+	}
 	return mongodb.Tx(ctx, s.client, func(ctx context.Context) error {
 		if _, err := s.providerFor(ctx, userID); err != nil {
 			return err
 		}
-		for _, kind := range []string{DocCitizenshipFront, DocCitizenshipBack} {
+		for _, kind := range requiredDocs {
 			n, err := s.docs.CountDocuments(ctx, bson.M{"user_id": userID, "kind": kind})
 			if err != nil {
 				return fmt.Errorf("count documents: %w", err)
 			}
 			if n == 0 {
-				return apperr.BadRequest("documents_missing", "add photos of both sides of your citizenship card first")
+				return apperr.BadRequest("documents_missing", "add both sides of your citizenship card and a selfie holding it first")
 			}
 		}
-		return s.users.SubmitCheck(ctx, userID, s.now())
+		matches, err := s.users.IdentityMatches(ctx, identity.NumberKey, userID)
+		if err != nil {
+			return err
+		}
+		for _, m := range matches {
+			if m.CheckStatus == user.CheckApproved {
+				return apperr.Conflict("citizenship_in_use", "this citizenship number is already verified on another account. Contact support if this is your card")
+			}
+		}
+		return s.users.SubmitCheck(ctx, userID, s.now(), identity)
 	})
 }
 

@@ -85,10 +85,18 @@ func (s *Service) Place(ctx context.Context, providerID, jobID string, in PlaceI
 		CreatedAt:     time.Now().UTC(),
 	}
 	err := mongodb.Tx(ctx, s.client, func(ctx context.Context) error {
+		// A provider who lost their badge may still be listed on older jobs.
+		p, err := s.users.Get(ctx, providerID)
+		if err != nil {
+			return err
+		}
+		if !p.IsVerified {
+			return apperr.Forbidden("verification_required", "complete your identity check before bidding. Customers let providers into their homes, so we check everyone first")
+		}
 		if err := s.jobs.RecordBid(ctx, jobID, providerID); err != nil {
 			return err
 		}
-		_, err := s.bids.InsertOne(ctx, b)
+		_, err = s.bids.InsertOne(ctx, b)
 		if mongo.IsDuplicateKeyError(err) {
 			return apperr.Conflict("bid_exists", "you have already bid on this job")
 		}

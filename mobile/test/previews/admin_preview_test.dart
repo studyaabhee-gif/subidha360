@@ -646,11 +646,32 @@ final checkPersonJson = {
   'verification': {
     'status': 'PENDING',
     'submitted_at': _ago(const Duration(hours: 3)),
+    'identity': {
+      'full_name': 'Ram Bahadur Thapa',
+      'citizenship_number': '27-01-75-12345',
+      'date_of_birth': '2050-04-05',
+      'district': 'Kathmandu',
+    },
   },
+  'check_items': ['face_matches', 'details_match', 'card_genuine', 'adult'],
+  'identity_matches': [
+    {
+      'id': 'u9',
+      'name': 'R. B. Thapa',
+      'phone': '+9779801112233',
+      'check_status': 'REJECTED',
+    },
+  ],
   'documents': [
     {
       'id': 'd1',
       'kind': 'citizenship_front',
+      'type': 'image/jpeg',
+      'created_at': _ago(const Duration(hours: 4)),
+    },
+    {
+      'id': 'd4',
+      'kind': 'selfie_with_card',
       'type': 'image/jpeg',
       'created_at': _ago(const Duration(hours: 4)),
     },

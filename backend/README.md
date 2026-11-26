@@ -23,8 +23,10 @@ Unit tests need nothing extra. Integration tests in `internal/app` run only when
 
 ```powershell
 $env:TEST_MONGO_URI = "mongodb://localhost:27017/?replicaSet=rs0"
-go test ./...
+go test ./... -timeout 30m
 ```
+
+Each integration test creates its own database, so against a hosted cluster such as Atlas the suite takes over 10 minutes, Go's default limit. Hence `-timeout 30m`.
 
 To check that `MONGO_URI` supports everything the app needs (replica set, indexes, transactions, geo searches), run this. It uses a temporary database and drops it afterwards:
 
@@ -67,7 +69,8 @@ Send `Authorization: Bearer <access_token>` on everything except the first three
 | `PUT /v1/me/online` | Toggle receiving broadcasts |
 | `GET /v1/wallet` | Balance and recent transactions |
 | `POST /v1/dev/wallet/top-up` | Add test funds (development only) |
-| `POST /v1/jobs` | Create a job and broadcast it |
+| `POST /v1/jobs` | Create a job and broadcast it. With `book_now: true` and a `service_id` that has a fixed price, the price is paid into escrow at once and the job takes no bids |
+| `POST /v1/jobs/{id}/take` | A verified provider the job was sent to takes a Book now job; the first one wins |
 | `GET /v1/jobs` | Jobs you created |
 | `GET /v1/jobs/feed` | Open jobs broadcast to you |
 | `GET /v1/jobs/{id}` | One job |
@@ -235,6 +238,8 @@ These fill gaps in the spec. The timings and commission are configurable (see `.
 | Dispute raised | Auto-release stops; the money waits for an admin, with no time limit |
 | Cancelling after a confirmation | Refused; the remaining route is a dispute |
 | Bids but no selection | `EXPIRED` 24 hours after the first bid; no money moves, no penalty review |
+| Book now job nobody takes | `EXPIRED` when the escalation window ends; the payment returns to the seeker |
+| Book now job cancelled before a provider takes it | Full refund to the seeker |
 
 ## Notifications
 

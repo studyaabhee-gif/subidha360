@@ -68,6 +68,10 @@ type Job struct {
 	AutoReleaseAt *time.Time `bson:"auto_release_at,omitempty" json:"auto_release_at,omitempty"`
 	// ServiceID links to the catalogue entry, when the job came from one.
 	ServiceID string `bson:"service_id,omitempty" json:"service_id,omitempty"`
+	// FixedPrice marks a "Book now" job: the seeker paid this price into escrow
+	// when booking, and the first eligible provider to take it gets the job.
+	// Such jobs take no bids.
+	FixedPrice int64 `bson:"fixed_price,omitempty" json:"fixed_price_paisa,omitempty"`
 	// PreferredDate (YYYY-MM-DD) and PreferredSlot are when the seeker wants the
 	// work done. Both empty means as soon as possible.
 	PreferredDate string     `bson:"preferred_date,omitempty" json:"preferred_date,omitempty"`
@@ -184,6 +188,8 @@ type CreateInput struct {
 	PreferredSlot string
 	// PreferredProviderID asks a known provider directly, such as a favourite.
 	PreferredProviderID string
+	// BookNow books the service at its fixed price instead of asking for bids.
+	BookNow bool
 }
 
 // validateSchedule accepts an empty schedule, meaning as soon as possible. The
@@ -211,6 +217,12 @@ func (s *Service) Create(ctx context.Context, seekerID string, in CreateInput) (
 	}
 	if in.ServiceID != "" && !catalog.ValidService(in.CategoryID, in.ServiceID) {
 		return nil, apperr.BadRequest("invalid_service", "that service is not in this category")
+	}
+	var price int64
+	if in.BookNow {
+		if price = catalog.FixedPrice(in.CategoryID, in.ServiceID); price == 0 {
+			return nil, apperr.BadRequest("no_fixed_price", "this service has no fixed price; ask for bids instead")
+		}
 	}
 	if err := validateSchedule(in.PreferredDate, in.PreferredSlot, time.Now()); err != nil {
 		return nil, err
@@ -249,12 +261,21 @@ func (s *Service) Create(ctx context.Context, seekerID string, in CreateInput) (
 		JobLocation:         point,
 		EligibleProviderIDs: providers,
 		WindowEndsAt:        now.Add(s.opts.BidWindow),
+		FixedPrice:          price,
+		EscrowAmount:        price,
 		CreatedAt:           now,
 		UpdatedAt:           now,
 	}
 	err = mongodb.Tx(ctx, s.client, func(ctx context.Context) error {
 		if _, err := s.jobs.InsertOne(ctx, j); err != nil {
 			return fmt.Errorf("insert job: %w", err)
+		}
+		// A Book now job is paid up front, so a provider who takes it knows
+		// the money is there. Too little balance cancels the whole booking.
+		if price > 0 {
+			if err := s.ledger.HoldEscrow(ctx, seekerID, j.ID, price); err != nil {
+				return err
+			}
 		}
 		return s.noteBroadcast(ctx, j, providers)
 	})
@@ -464,7 +485,10 @@ func (s *Service) RecordBid(ctx context.Context, jobID, providerID string) error
 	now := time.Now().UTC()
 	var j Job
 	err := s.jobs.FindOneAndUpdate(ctx,
-		bson.M{"_id": jobID, "eligible_provider_ids": providerID, "status": bson.M{"$in": OpenStatuses}},
+		bson.M{
+			"_id": jobID, "eligible_provider_ids": providerID, "status": bson.M{"$in": OpenStatuses},
+			"fixed_price": bson.M{"$not": bson.M{"$gt": 0}},
+		},
 		bson.M{
 			"$inc": bson.M{"bid_count": 1},
 			"$set": bson.M{"updated_at": now},
@@ -473,6 +497,9 @@ func (s *Service) RecordBid(ctx context.Context, jobID, providerID string) error
 		},
 	).Decode(&j)
 	if errors.Is(err, mongo.ErrNoDocuments) {
+		if open, _ := s.load(ctx, jobID); open != nil && open.FixedPrice > 0 {
+			return apperr.Conflict("fixed_price_job", "this job has a fixed price; take it instead of bidding")
+		}
 		return apperr.Conflict("job_not_biddable", "this job is not open to your bids")
 	}
 	if err != nil {
@@ -493,6 +520,41 @@ func (s *Service) Accept(ctx context.Context, jobID, seekerID, bidID, providerID
 	}
 	j := &Job{ID: jobID}
 	return s.notify.Enqueue(ctx, criticalNote(providerID, j, noteBidAccepted, "You won the job", "Your bid was accepted and the payment is secured. Open the app for details."))
+}
+
+// Take gives a Book now job to the first verified provider who claims it. The
+// payment is already in escrow, so nothing else moves.
+func (s *Service) Take(ctx context.Context, providerID, id string) (*Job, error) {
+	err := mongodb.Tx(ctx, s.client, func(ctx context.Context) error {
+		j, err := s.Get(ctx, providerID, id)
+		if err != nil {
+			return err
+		}
+		if j.FixedPrice == 0 {
+			return apperr.BadRequest("bid_required", "this job takes bids; send a bid instead")
+		}
+		p, err := s.users.Get(ctx, providerID)
+		if err != nil {
+			return err
+		}
+		if !p.IsVerified {
+			return apperr.Forbidden("verification_required", "complete your identity check before taking jobs. Customers let providers into their homes, so we check everyone first")
+		}
+		err = s.transition(ctx, bson.M{"_id": id, "eligible_provider_ids": providerID, "fixed_price": bson.M{"$gt": 0}},
+			OpenStatuses, StatusAccepted, bson.M{"provider_id": providerID})
+		if errors.Is(err, errConflict) {
+			return apperr.Conflict("job_taken", "another provider has already taken this job, or it was closed")
+		}
+		if err != nil {
+			return err
+		}
+		return s.notify.Enqueue(ctx, criticalNote(j.SeekerID, j, noteJobTaken, "A provider is booked",
+			"A verified provider took your job. Open the app to see who is coming."))
+	})
+	if err != nil {
+		return nil, err
+	}
+	return s.load(ctx, id)
 }
 
 // Start marks work as begun. Only the assigned provider can do this.
@@ -613,7 +675,8 @@ func (s *Service) Cancel(ctx context.Context, userID, id, reason string) (*Job, 
 		if err := s.transition(ctx, bson.M{"_id": id}, []Status{j.Status}, StatusCancelled, set); err != nil {
 			return err
 		}
-		if j.Status == StatusAccepted || (midWork && !hold) {
+		paidUpFront := j.FixedPrice > 0 && slices.Contains(OpenStatuses, j.Status)
+		if j.Status == StatusAccepted || (midWork && !hold) || paidUpFront {
 			if err := s.ledger.RefundEscrow(ctx, j.SeekerID, id, j.EscrowAmount); err != nil {
 				return err
 			}
@@ -859,6 +922,9 @@ func (s *Service) advanceBidWindows(ctx context.Context, now time.Time) error {
 			return s.escalate(ctx, j, now)
 		}),
 		s.eachJob(ctx, expired(StatusEscalating), func(ctx context.Context, j *Job) error {
+			if j.FixedPrice > 0 {
+				return s.expireUntaken(ctx, j)
+			}
 			err := s.transition(ctx, bson.M{"_id": j.ID, "bid_count": 0}, []Status{StatusEscalating}, StatusManualFallback, nil)
 			if err != nil {
 				return err
@@ -867,6 +933,19 @@ func (s *Service) advanceBidWindows(ctx context.Context, now time.Time) error {
 				"No providers have bid on your job. Browse the directory to find one yourself."))
 		}),
 	)
+}
+
+// expireUntaken closes a Book now job nobody took, and returns the payment.
+func (s *Service) expireUntaken(ctx context.Context, j *Job) error {
+	err := s.transition(ctx, bson.M{"_id": j.ID, "bid_count": 0}, []Status{StatusEscalating}, StatusExpired, nil)
+	if err != nil {
+		return err
+	}
+	if err := s.ledger.RefundEscrow(ctx, j.SeekerID, j.ID, j.EscrowAmount); err != nil {
+		return err
+	}
+	return s.notify.Enqueue(ctx, criticalNote(j.SeekerID, j, noteJobExpired, "No provider free",
+		"No provider was free to take your job, so it has closed and your payment is back in your wallet. You can ask for bids instead."))
 }
 
 func (s *Service) escalate(ctx context.Context, j *Job, now time.Time) error {

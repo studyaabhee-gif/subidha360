@@ -20,6 +20,9 @@ abstract class CatalogService with _$CatalogService {
     @Default(<String>[]) List<String> includes,
     @Default(false) bool popular,
 
+    /// Set when the service can be booked at once, without bids.
+    @Default(0) int fixedPricePaisa,
+
     /// Nepali set by an admin. Built-in services have theirs in the app.
     @Default('') String nameNe,
     @Default('') String summaryNe,

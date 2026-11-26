@@ -66,6 +66,23 @@ type Verification struct {
 	// Reason is shown to the provider when a check is rejected.
 	Reason    string `bson:"reason,omitempty" json:"reason,omitempty"`
 	DecidedBy string `bson:"decided_by,omitempty" json:"-"`
+	// Identity is what the provider typed from their card, for admins to
+	// compare with the photos.
+	Identity *Identity `bson:"identity,omitempty" json:"identity,omitempty"`
+	// Checklist records what the approving admin confirmed.
+	Checklist []string `bson:"checklist,omitempty" json:"checklist,omitempty"`
+}
+
+// Identity is the citizenship card details a provider gives with their check.
+type Identity struct {
+	FullName          string `bson:"full_name" json:"full_name"`
+	CitizenshipNumber string `bson:"citizenship_number" json:"citizenship_number"`
+	// NumberKey is the card number reduced to letters and ASCII digits, so
+	// the same card typed two ways is still found.
+	NumberKey string `bson:"number_key" json:"-"`
+	// DateOfBirth is in Bikram Sambat, as printed on the card: YYYY-MM-DD.
+	DateOfBirth string `bson:"date_of_birth" json:"date_of_birth"`
+	District    string `bson:"district" json:"district"`
 }
 
 // Availability is a provider's weekly working slots and days off.
@@ -376,6 +393,9 @@ func (r *Repo) providerIDs(ctx context.Context, area bson.M, categoryID int, exc
 		"provider_profile.category_ids": categoryID,
 		"provider_profile.service_area": area,
 		"suspension":                    bson.M{"$exists": false},
+		// Providers go into customers' homes, so only those whose identity
+		// an admin has checked are offered jobs.
+		"is_verified": true,
 	}
 	for k, v := range when {
 		filter[k] = v
@@ -415,10 +435,10 @@ func (r *Repo) SetAvailability(ctx context.Context, id string, a *Availability) 
 }
 
 // SubmitCheck asks admins to check a provider's documents.
-func (r *Repo) SubmitCheck(ctx context.Context, id string, at time.Time) error {
+func (r *Repo) SubmitCheck(ctx context.Context, id string, at time.Time, identity *Identity) error {
 	res, err := r.users.UpdateOne(ctx,
 		bson.M{"_id": id, "has_provider_profile": true, "verification.status": bson.M{"$nin": bson.A{CheckPending, CheckApproved}}},
-		bson.M{"$set": bson.M{"verification": Verification{Status: CheckPending, SubmittedAt: at}}},
+		bson.M{"$set": bson.M{"verification": Verification{Status: CheckPending, SubmittedAt: at, Identity: identity}}},
 	)
 	if err != nil {
 		return fmt.Errorf("submit check: %w", err)
@@ -438,7 +458,7 @@ func (r *Repo) SubmitCheck(ctx context.Context, id string, at time.Time) error {
 
 // DecideCheck records an admin's decision on a waiting check. Approval also
 // grants the verified badge; rejection removes it.
-func (r *Repo) DecideCheck(ctx context.Context, id string, approved bool, reason, by string, at time.Time) error {
+func (r *Repo) DecideCheck(ctx context.Context, id string, approved bool, reason, by string, checklist []string, at time.Time) error {
 	status := CheckRejected
 	if approved {
 		status = CheckApproved
@@ -451,6 +471,7 @@ func (r *Repo) DecideCheck(ctx context.Context, id string, approved bool, reason
 			"verification.decided_at": at,
 			"verification.reason":     reason,
 			"verification.decided_by": by,
+			"verification.checklist":  checklist,
 			"is_verified":             approved,
 		}},
 	)
@@ -461,6 +482,39 @@ func (r *Repo) DecideCheck(ctx context.Context, id string, approved bool, reason
 		return apperr.Conflict("no_check_waiting", "this provider has no identity check waiting")
 	}
 	return nil
+}
+
+// IdentityMatch is another account that gave the same citizenship number.
+type IdentityMatch struct {
+	ID          string `bson:"_id" json:"id"`
+	Name        string `bson:"display_name" json:"name"`
+	Phone       string `bson:"phone_number" json:"phone"`
+	CheckStatus string `bson:"-" json:"check_status"`
+	Check       struct {
+		Status string `bson:"status"`
+	} `bson:"verification" json:"-"`
+}
+
+// IdentityMatches finds other accounts whose check used the same card number.
+func (r *Repo) IdentityMatches(ctx context.Context, numberKey, excludeID string) ([]IdentityMatch, error) {
+	if numberKey == "" {
+		return []IdentityMatch{}, nil
+	}
+	cur, err := r.users.Find(ctx,
+		bson.M{"verification.identity.number_key": numberKey, "_id": bson.M{"$ne": excludeID}},
+		options.Find().SetProjection(bson.M{"display_name": 1, "phone_number": 1, "verification.status": 1}).SetLimit(20),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("find identity matches: %w", err)
+	}
+	rows := []IdentityMatch{}
+	if err := cur.All(ctx, &rows); err != nil {
+		return nil, fmt.Errorf("read identity matches: %w", err)
+	}
+	for i := range rows {
+		rows[i].CheckStatus = rows[i].Check.Status
+	}
+	return rows, nil
 }
 
 // ResetCheck clears a finished check, because the documents behind it

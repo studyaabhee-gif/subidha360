@@ -37,7 +37,7 @@ class ProviderTools extends ConsumerWidget {
         _Link(
           icon: Icons.badge_outlined,
           title: tr('Identity check'),
-          subtitle: tr('Earn the Verified badge'),
+          subtitle: tr('Required before you are offered jobs'),
           trailing: checkLabel == null
               ? null
               : Pill(label: checkLabel, tone: checkTone),

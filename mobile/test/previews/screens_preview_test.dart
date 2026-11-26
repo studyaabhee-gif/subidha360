@@ -78,6 +78,7 @@ CatalogService svc(
   int from,
   int to, {
   bool popular = true,
+  int fixed = 0,
 }) => CatalogService(
   id: id,
   name: name,
@@ -88,6 +89,7 @@ CatalogService svc(
   symptoms: const ['tap dripping', 'mixer loose', 'water not stopping'],
   includes: const ['Finding the cause', 'Replacing seals', 'Testing for leaks'],
   popular: popular,
+  fixedPricePaisa: fixed,
 );
 
 final catalog = [
@@ -109,7 +111,7 @@ final catalog = [
     tagline: 'Wiring, lights and power faults',
     services: [
       svc('power-trip', 2, 'Power fault finding', 50000, 250000),
-      svc('fan-light', 2, 'Fan and light fitting', 30000, 150000),
+      svc('fan-light', 2, 'Fan and light fitting', 30000, 150000, fixed: 70000),
     ],
   ),
   CatalogCategory(
@@ -139,6 +141,7 @@ Job job(
   bool reviewed = false,
   String? date,
   String? slot,
+  int fixed = 0,
 }) => Job(
   id: id,
   seekerId: seekerId,
@@ -158,6 +161,7 @@ Job job(
   reviewed: reviewed,
   preferredDate: date,
   preferredSlot: slot,
+  fixedPricePaisa: fixed,
 );
 
 final myJobs = [
@@ -344,6 +348,12 @@ final scenes = [
     user: null,
     tall: true,
   ),
+  const Scene(
+    '04b_service_book_now',
+    ServiceDetailPage(serviceId: 'fan-light'),
+    user: null,
+    tall: true,
+  ),
   const Scene('05_guarantee', GuaranteePage(), user: null, tall: true),
   const Scene('06_become_provider', BecomeProviderPage(), user: null),
   const Scene('06b_credits', PhotoCreditsPage(), user: null),
@@ -361,6 +371,29 @@ final scenes = [
   const Scene(
     '13_create_from_service',
     CreateJobScreen(serviceId: 'tap-leak', date: '2026-11-09', slot: '10-12'),
+  ),
+  const Scene(
+    '13b_create_book_now',
+    CreateJobScreen(serviceId: 'fan-light', bookNow: true),
+    tall: true,
+  ),
+  Scene(
+    '14b_job_book_now_waiting',
+    const JobDetailScreen(jobId: 'a'),
+    detail: job('a', category: 2, escrow: 70000, fixed: 70000),
+  ),
+  Scene(
+    '16b_job_provider_book_now',
+    const JobDetailScreen(jobId: 'a'),
+    user: bothUser,
+    detail: job(
+      'a',
+      seekerId: 'other',
+      category: 2,
+      escrow: 70000,
+      fixed: 70000,
+      description: 'Fit a new ceiling fan in the bedroom',
+    ),
   ),
   Scene(
     '14_job_bids',

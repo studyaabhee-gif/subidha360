@@ -80,6 +80,7 @@ func EnsureIndexes(ctx context.Context, db *mongo.Database) error {
 	indexes := map[string][]mongo.IndexModel{
 		Users: {
 			{Keys: bson.D{{Key: "phone_number", Value: 1}}, Options: options.Index().SetUnique(true)},
+			{Keys: bson.D{{Key: "verification.identity.number_key", Value: 1}}, Options: options.Index().SetSparse(true)},
 			{Keys: bson.D{{Key: "created_at", Value: -1}}},
 			{Keys: bson.D{{Key: "provider_profile.service_area", Value: "2dsphere"}}},
 			{Keys: bson.D{{Key: "verification.status", Value: 1}}},

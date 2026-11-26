@@ -195,7 +195,7 @@ func TestPeopleSearchAndFilters(t *testing.T) {
 	admin := h.admin()
 	seeker := h.login()
 	h.must(200, "PUT", "/v1/me", seeker.access, map[string]string{"display_name": "Sita Sharma"})
-	provider := h.provider(ktmLat, ktmLng, 2000, plumbing)
+	provider := h.unverifiedProvider(ktmLat, ktmLng, 2000, plumbing)
 
 	ids := func(path string) map[string]bool {
 		out := map[string]bool{}

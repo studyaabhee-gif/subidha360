@@ -170,6 +170,24 @@ class GuidePrice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (service.fixedPricePaisa > 0) {
+      final brand = context.colors.primary;
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.bolt_rounded, size: 16, color: brand),
+          const SizedBox(width: 2),
+          Flexible(
+            child: Text(
+              tr('Book now · {0}', [service.fixedPricePaisa.asRupeesShort]),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.text.labelMedium!.copyWith(color: brand),
+            ),
+          ),
+        ],
+      );
+    }
     return Text.rich(
       TextSpan(
         style: context.text.bodySmall!.copyWith(color: context.palette.muted),

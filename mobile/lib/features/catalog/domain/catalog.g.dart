@@ -22,6 +22,7 @@ _CatalogService _$CatalogServiceFromJson(
       (json['includes'] as List<dynamic>?)?.map((e) => e as String).toList() ??
       const <String>[],
   popular: json['popular'] as bool? ?? false,
+  fixedPricePaisa: (json['fixed_price_paisa'] as num?)?.toInt() ?? 0,
   nameNe: json['name_ne'] as String? ?? '',
   summaryNe: json['summary_ne'] as String? ?? '',
 );
@@ -37,6 +38,7 @@ Map<String, dynamic> _$CatalogServiceToJson(_CatalogService instance) =>
       'symptoms': instance.symptoms,
       'includes': instance.includes,
       'popular': instance.popular,
+      'fixed_price_paisa': instance.fixedPricePaisa,
       'name_ne': instance.nameNe,
       'summary_ne': instance.summaryNe,
     };

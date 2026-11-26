@@ -174,6 +174,10 @@ class UserDetail {
     required this.checkReason,
     required this.checkSubmittedAt,
     required this.documents,
+    this.card,
+    this.checklist = const [],
+    this.checkItems = const [],
+    this.identityMatches = const [],
     required this.withdrawals,
     required this.availability,
     required this.risk,
@@ -185,7 +189,13 @@ class UserDetail {
     flags: ((j['flags'] as List?) ?? const []).cast<Json>(),
     checkReason: _str((j['verification'] as Json?)?['reason']),
     checkSubmittedAt: _date((j['verification'] as Json?)?['submitted_at']),
-    documents: _list(j['documents'], AdminDocument.fromJson),
+    card: CardInfo.fromJson((j['verification'] as Json?)?['identity'] as Json?),
+    checklist: ((j['verification'] as Json?)?['checklist'] as List? ?? const [])
+        .cast<String>(),
+    checkItems: ((j['check_items'] as List?) ?? const []).cast<String>(),
+    identityMatches: _list(j['identity_matches'], IdentityMatch.fromJson),
+    documents: _list(j['documents'], AdminDocument.fromJson)
+      ..sort((a, b) => a.order.compareTo(b.order)),
     withdrawals: _list(j['withdrawals'], WithdrawalRow.fromJson),
     availability: j['availability'] as Json?,
     user: UserRow.fromJson(j['user'] as Json),
@@ -211,6 +221,18 @@ class UserDetail {
   final String checkReason;
   final DateTime? checkSubmittedAt;
   final List<AdminDocument> documents;
+
+  /// The card details sent with the check.
+  final CardInfo? card;
+
+  /// What the approving admin confirmed.
+  final List<String> checklist;
+
+  /// What an admin must confirm to approve.
+  final List<String> checkItems;
+
+  /// Other accounts that gave the same citizenship number.
+  final List<IdentityMatch> identityMatches;
   final List<WithdrawalRow> withdrawals;
   final Json? availability;
 
@@ -780,8 +802,65 @@ class AdminDocument {
   String get title => switch (kind) {
     'citizenship_front' => 'Citizenship card, front',
     'citizenship_back' => 'Citizenship card, back',
+    'selfie_with_card' => 'Selfie holding the card',
+    'police_clearance' => 'Police clearance report',
     _ => label.isEmpty ? 'Certificate' : 'Certificate: $label',
   };
+
+  /// Card sides and the selfie come first, in the order admins compare them.
+  int get order => switch (kind) {
+    'citizenship_front' => 0,
+    'selfie_with_card' => 1,
+    'citizenship_back' => 2,
+    'police_clearance' => 3,
+    _ => 4,
+  };
+}
+
+/// What a provider typed from their citizenship card.
+class CardInfo {
+  const CardInfo({
+    required this.fullName,
+    required this.number,
+    required this.dateOfBirth,
+    required this.district,
+  });
+
+  static CardInfo? fromJson(Json? j) => j == null
+      ? null
+      : CardInfo(
+          fullName: _str(j['full_name']),
+          number: _str(j['citizenship_number']),
+          dateOfBirth: _str(j['date_of_birth']),
+          district: _str(j['district']),
+        );
+
+  final String fullName;
+  final String number;
+  final String dateOfBirth;
+  final String district;
+}
+
+/// Another account that gave the same citizenship number.
+class IdentityMatch {
+  const IdentityMatch({
+    required this.id,
+    required this.name,
+    required this.phone,
+    required this.status,
+  });
+
+  factory IdentityMatch.fromJson(Json j) => IdentityMatch(
+    id: _str(j['id']),
+    name: _str(j['name']),
+    phone: _str(j['phone']),
+    status: _str(j['check_status']),
+  );
+
+  final String id;
+  final String name;
+  final String phone;
+  final String status;
 }
 
 class WithdrawalRow {

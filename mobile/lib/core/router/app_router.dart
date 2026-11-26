@@ -161,6 +161,7 @@ GoRouter router(Ref ref) {
             slot: query['slot'],
             repeatJobId: query['repeat'],
             providerId: query['provider'],
+            bookNow: query['book'] == '1',
           );
         },
       ),

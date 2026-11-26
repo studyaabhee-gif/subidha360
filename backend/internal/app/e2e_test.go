@@ -195,7 +195,27 @@ func (h *harness) login() account {
 	}
 }
 
+// provider creates a provider whose identity an admin has already verified,
+// which every provider needs before they are offered jobs.
 func (h *harness) provider(lat, lng, meters float64, categories ...int) account {
+	h.t.Helper()
+	a := h.unverifiedProvider(lat, lng, meters, categories...)
+	h.markVerified(a)
+	return a
+}
+
+// markVerified sets the verified badge, as an admin approving a check would.
+func (h *harness) markVerified(a account) {
+	h.t.Helper()
+	_, err := h.db.Collection(mongodb.Users).UpdateOne(context.Background(),
+		bson.M{"_id": a.id}, bson.M{"$set": bson.M{"is_verified": true}})
+	if err != nil {
+		h.t.Fatal(err)
+	}
+}
+
+// unverifiedProvider creates a provider who has not passed an identity check.
+func (h *harness) unverifiedProvider(lat, lng, meters float64, categories ...int) account {
 	h.t.Helper()
 	a := h.login()
 	h.must(200, "PUT", "/v1/me/provider-profile", a.access, map[string]any{
@@ -515,6 +535,7 @@ func TestMatchingFiltersProviders(t *testing.T) {
 		"category_ids": []int{plumbing},
 		"polygon":      [][2]float64{{85.30, 27.70}, {85.35, 27.70}, {85.35, 27.74}, {85.30, 27.74}},
 	})
+	h.markVerified(polygon)
 
 	jobID := h.createJob(seeker, ktmLat, ktmLng, plumbing)
 

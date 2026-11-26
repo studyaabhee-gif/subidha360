@@ -23,6 +23,7 @@ func (s *Service) Routes(mux *http.ServeMux, a *auth.Service) {
 	mux.Handle("PUT /v1/jobs/{id}/tracking", a.Require(s.handleShareLocation))
 	mux.Handle("DELETE /v1/jobs/{id}/tracking", a.Require(s.handleStopSharing))
 	mux.Handle("GET /v1/jobs/{id}/tracking", a.Require(s.handleTracking))
+	mux.Handle("POST /v1/jobs/{id}/take", a.Require(s.handleTake))
 	mux.Handle("POST /v1/jobs/{id}/start", a.Require(s.handleStart))
 	mux.Handle("POST /v1/jobs/{id}/confirm", a.Require(s.handleConfirm))
 	mux.Handle("POST /v1/jobs/{id}/cancel", a.Require(s.handleCancel))
@@ -100,6 +101,7 @@ func (s *Service) handleCreate(w http.ResponseWriter, r *http.Request) {
 		PreferredDate       string  `json:"preferred_date"`
 		PreferredSlot       string  `json:"preferred_slot"`
 		PreferredProviderID string  `json:"preferred_provider_id"`
+		BookNow             bool    `json:"book_now"`
 	}
 	if err := httpx.Decode(w, r, &req); err != nil {
 		httpx.Error(w, err)
@@ -177,6 +179,15 @@ func (s *Service) handleCancel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	j, err := s.Cancel(r.Context(), auth.UserID(r.Context()), r.PathValue("id"), req.Reason)
+	if err != nil {
+		httpx.Error(w, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, j)
+}
+
+func (s *Service) handleTake(w http.ResponseWriter, r *http.Request) {
+	j, err := s.Take(r.Context(), auth.UserID(r.Context()), r.PathValue("id"))
 	if err != nil {
 		httpx.Error(w, err)
 		return

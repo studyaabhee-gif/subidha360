@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/l10n/tr.dart';
 import '../../../core/extensions/date_extensions.dart';
+import '../../../core/extensions/money_extensions.dart';
 import '../../../core/theme/app_theme.dart';
 import 'job.dart';
 
@@ -34,6 +35,17 @@ JobGuidance guidanceFor(
 JobGuidance _forSeeker(Job job, DateTime? now) {
   switch (job.status) {
     case JobStatus.broadcasting || JobStatus.escalating:
+      if (job.isFixedPrice) {
+        return JobGuidance(
+          tr('Finding a provider'),
+          tr(
+            'Verified providers near you have been told. The first one free '
+            'takes the job at the fixed price. Your payment is on hold.',
+          ),
+          Tone.info,
+          Icons.bolt_rounded,
+        );
+      }
       if (job.bidCount == 0) {
         return JobGuidance(
           tr('Finding providers'),
@@ -129,6 +141,16 @@ JobGuidance _forSeeker(Job job, DateTime? now) {
               Tone.neutral,
               Icons.block_rounded,
             );
+    case JobStatus.expired when job.isFixedPrice:
+      return JobGuidance(
+        tr('No provider was free'),
+        tr(
+          'Your payment is back in your wallet. Try another time, or ask '
+          'for bids instead.',
+        ),
+        Tone.neutral,
+        Icons.history_rounded,
+      );
     case JobStatus.expired:
       return JobGuidance(
         tr('Job closed'),
@@ -151,6 +173,18 @@ JobGuidance _forSeeker(Job job, DateTime? now) {
 JobGuidance _forProvider(Job job, {required bool hasBid, DateTime? now}) {
   switch (job.status) {
     case JobStatus.broadcasting || JobStatus.escalating:
+      if (job.isFixedPrice) {
+        return JobGuidance(
+          tr('Book now job'),
+          tr(
+            'The customer has already paid {0}. The first provider to take '
+            'it gets the job, so take it only if you can go at the time asked.',
+            [job.fixedPricePaisa.asRupees],
+          ),
+          Tone.brand,
+          Icons.bolt_rounded,
+        );
+      }
       return hasBid
           ? JobGuidance(
               tr('Bid sent'),

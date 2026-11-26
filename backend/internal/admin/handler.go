@@ -265,14 +265,15 @@ func (s *Service) handleDocuments(w http.ResponseWriter, r *http.Request) {
 
 func (s *Service) handleDecideCheck(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Approve bool   `json:"approve"`
-		Reason  string `json:"reason"`
+		Approve   bool     `json:"approve"`
+		Reason    string   `json:"reason"`
+		Checklist []string `json:"checklist"`
 	}
 	if err := httpx.Decode(w, r, &req); err != nil {
 		httpx.Error(w, err)
 		return
 	}
-	if err := s.DecideCheck(r.Context(), auth.UserID(r.Context()), r.PathValue("id"), req.Approve, req.Reason); err != nil {
+	if err := s.DecideCheck(r.Context(), auth.UserID(r.Context()), r.PathValue("id"), req.Approve, req.Reason, req.Checklist); err != nil {
 		httpx.Error(w, err)
 		return
 	}

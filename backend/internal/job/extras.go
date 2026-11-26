@@ -255,6 +255,9 @@ func (s *Service) checkPreferred(ctx context.Context, seekerID, providerID strin
 	if p.ProviderProfile == nil || !slices.Contains(p.ProviderProfile.CategoryIDs, categoryID) {
 		return invalid
 	}
+	if !p.IsVerified {
+		return apperr.BadRequest("provider_not_verified", "this provider has not passed an identity check yet, so they cannot be booked")
+	}
 	return nil
 }
 

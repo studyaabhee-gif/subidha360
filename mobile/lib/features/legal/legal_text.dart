@@ -6,7 +6,7 @@
 /// [termsVersion]: everyone agrees again at their next login.
 library;
 
-const termsVersion = '2026-11-13';
+const termsVersion = '2026-11-17';
 
 /// "{company}" is replaced with the registered company name, once an admin
 /// enters it, and "the company operating Subidha360" until then.
@@ -47,9 +47,11 @@ const terms = LegalDocument(
       'You log in with a code sent to your mobile number. Keep your phone and '
           'codes to yourself: you are responsible for what is done from your account.',
       'You must be at least 18 years old, and give your real name.',
-      'Providers must describe their skills honestly. The Verified badge means our '
-          'team checked a provider\'s citizenship card; it is not a guarantee of '
-          'their work.',
+      'Providers must describe their skills honestly. Before a provider is offered '
+          'any job, our team checks their citizenship card, a selfie of them holding '
+          'it, and the card details they give. A provider who passes shows the '
+          'Verified badge. This check confirms who they are; it is not a guarantee '
+          'of their work.',
     ]),
     LegalSection('Jobs, bids and prices', [
       'Customers describe a job and providers offer a price. Guide prices on the '
@@ -128,8 +130,10 @@ const privacy = LegalDocument(
           'approximate area; the exact place is shown to the provider you choose.',
       'Chat messages between customer and provider, and messages to our team.',
       'For providers: services, work area, working hours, photos of past work, '
-          'and, if you ask to be verified, photos of your citizenship card and '
-          'certificates.',
+          'and, for the identity check every provider needs before being offered '
+          'jobs, photos of your citizenship card, a selfie holding it, the name, '
+          'number, date of birth and issuing district on the card, and any '
+          'certificates or police report you add. Only our staff see these.',
       'While a provider has the job screen open on a booked job, their live '
           'location, so the customer can see them arrive. It is deleted when '
           'the job ends.',

@@ -101,6 +101,23 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
     }
   }
 
+  Future<void> _take(Job job) async {
+    final yes = await context.confirm(
+      title: tr('Take this job?'),
+      message: tr(
+        'The customer has paid {0}, held until the job is done. You get '
+        '{1} after the {2}% fee. Only take it if you can go at the time asked.',
+        [
+          job.fixedPricePaisa.asRupees,
+          providerTakeHome(job.fixedPricePaisa).asRupees,
+          commissionPercent,
+        ],
+      ),
+      action: tr('Take the job'),
+    );
+    if (yes) await _run(() => _jobs.take(job.id), tr('The job is yours'));
+  }
+
   Future<void> _confirm(Job job, {required bool seeker}) async {
     final yes = await context.confirm(
       title: seeker ? tr('Is the job finished?') : tr('Mark as finished?'),
@@ -296,7 +313,15 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
     final completed = job.status == JobStatus.completed;
 
     return [
-      if (!seeker && job.status.isOpen && !hasBid)
+      if (!seeker && job.status.isOpen && job.isFixedPrice)
+        FilledButton.icon(
+          onPressed: _busy ? null : () => _take(job),
+          icon: const Icon(Icons.bolt_rounded),
+          label: Text(
+            tr('Take job for {0}', [job.fixedPricePaisa.asRupeesShort]),
+          ),
+        ),
+      if (!seeker && job.status.isOpen && !job.isFixedPrice && !hasBid)
         FilledButton(
           onPressed: _busy ? null : () => _bid(job),
           child: Text(tr('Send a bid')),
@@ -447,7 +472,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
                 ),
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 150),
-                  child: Pill(label: job.status.label, tone: job.status.tone),
+                  child: Pill(label: job.statusLabel, tone: job.status.tone),
                 ),
               ],
             ),
@@ -507,13 +532,17 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
       ],
       if (job.escrowAmountPaisa > 0 && !context.isWide) ...[
         const SizedBox(height: AppTheme.gapMd),
-        _PriceCard(job: job, assigned: assigned),
+        _PriceCard(
+          job: job,
+          assigned: assigned || (!seeker && job.isFixedPrice),
+        ),
       ],
       if (job.providerId != null && (seeker || assigned) && seeker) ...[
         const SizedBox(height: AppTheme.gapMd),
         _AssignedProvider(providerId: job.providerId!),
       ],
-      if (job.status.isOpen || (hasBid && !seeker && !assigned)) ...[
+      if ((job.status.isOpen && !job.isFixedPrice) ||
+          (hasBid && !seeker && !assigned)) ...[
         const SizedBox(height: AppTheme.gapXl),
         _Bids(
           job: job,
@@ -589,7 +618,12 @@ class _PriceCard extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(tr('Agreed price'), style: context.text.titleSmall),
+                Text(
+                  job.isFixedPrice
+                      ? tr('Fixed price, paid')
+                      : tr('Agreed price'),
+                  style: context.text.titleSmall,
+                ),
                 if (assigned)
                   Text(
                     tr('You receive {0} after the {1}% fee', [
@@ -623,7 +657,12 @@ class _SidePanel extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (job.escrowAmountPaisa > 0) ...[
-          _PriceCard(job: job, assigned: job.isAssignedProvider(userId)),
+          _PriceCard(
+            job: job,
+            assigned:
+                job.isAssignedProvider(userId) ||
+                (!job.isSeeker(userId) && job.isFixedPrice),
+          ),
           const SizedBox(height: AppTheme.gapMd),
         ],
         for (final button in buttons) ...[

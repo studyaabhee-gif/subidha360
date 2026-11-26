@@ -78,6 +78,7 @@ _Job _$JobFromJson(Map<String, dynamic> json) => _Job(
   rescheduleCount: (json['reschedule_count'] as num?)?.toInt() ?? 0,
   reviewed: json['reviewed'] as bool? ?? false,
   escrowReviewRequired: json['escrow_review_required'] as bool? ?? false,
+  fixedPricePaisa: (json['fixed_price_paisa'] as num?)?.toInt() ?? 0,
 );
 
 Map<String, dynamic> _$JobToJson(_Job instance) => <String, dynamic>{
@@ -106,6 +107,7 @@ Map<String, dynamic> _$JobToJson(_Job instance) => <String, dynamic>{
   'reschedule_count': instance.rescheduleCount,
   'reviewed': instance.reviewed,
   'escrow_review_required': instance.escrowReviewRequired,
+  'fixed_price_paisa': instance.fixedPricePaisa,
 };
 
 const _$JobStatusEnumMap = {

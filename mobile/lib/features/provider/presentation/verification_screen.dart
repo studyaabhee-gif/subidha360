@@ -11,8 +11,9 @@ import '../data/provider_api.dart';
 import '../domain/provider_models.dart';
 import 'provider_widgets.dart';
 
-/// Lets a provider send their citizenship card, and any certificates, for an
-/// identity check. Passing it earns the Verified badge.
+/// Lets a provider send their citizenship card, a selfie holding it, the card
+/// details and any certificates for an identity check. Customers let
+/// providers into their homes, so only checked providers are offered jobs.
 class VerificationScreen extends ConsumerStatefulWidget {
   const VerificationScreen({super.key});
 
@@ -22,6 +23,40 @@ class VerificationScreen extends ConsumerStatefulWidget {
 
 class _VerificationScreenState extends ConsumerState<VerificationScreen> {
   var _busy = false;
+  final _name = TextEditingController();
+  final _number = TextEditingController();
+  final _dob = TextEditingController();
+  final _district = TextEditingController();
+  var _filled = false;
+
+  @override
+  void dispose() {
+    for (final c in [_name, _number, _dob, _district]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  /// Fills the form once from the last check, so a rejected provider only
+  /// fixes what was wrong.
+  void _prefill(MyProviderState s) {
+    if (_filled) return;
+    _filled = true;
+    _name.text = s.card.fullName.isEmpty ? s.name : s.card.fullName;
+    _number.text = s.card.number;
+    _dob.text = s.card.dateOfBirth;
+    _district.text = s.card.district;
+  }
+
+  CardDetails get _card => CardDetails(
+    fullName: _name.text.trim(),
+    number: _number.text.trim(),
+    dateOfBirth: _dob.text.trim(),
+    district: _district.text.trim(),
+  );
+
+  bool get _detailsFilled =>
+      [_name, _number, _dob, _district].every((c) => c.text.trim().isNotEmpty);
 
   void _refresh() {
     ref.invalidate(myProviderStateProvider);
@@ -79,9 +114,18 @@ class _VerificationScreenState extends ConsumerState<VerificationScreen> {
     await _run(() => ref.read(providerApiProvider).deleteDocument(doc.id));
   }
 
+  Future<void> _addPolice() async {
+    final bytes = await pickOnePhoto(context);
+    if (bytes == null) return;
+    await _run(
+      () =>
+          ref.read(providerApiProvider).addDocument(DocumentKind.police, bytes),
+    );
+  }
+
   Future<void> _submit() async {
     await _run(
-      () => ref.read(providerApiProvider).submitCheck(),
+      () => ref.read(providerApiProvider).submitCheck(_card),
       tr('Sent. We usually check documents within one working day.'),
     );
     // The profile shows the badge state, so refresh the signed-in user too.
@@ -106,24 +150,33 @@ class _VerificationScreenState extends ConsumerState<VerificationScreen> {
           value: docs,
           onRetry: _refresh,
           builder: (rows) {
-            final status = state.value?.checkStatus ?? '';
+            final s = state.value;
+            if (s != null) _prefill(s);
+            final status = s?.checkStatus ?? '';
             final locked = status == CheckStatus.pending;
+            final frozen = locked || status == CheckStatus.approved;
             ProviderDocument? find(String kind) =>
                 rows.where((d) => d.kind == kind).firstOrNull;
             final front = find(DocumentKind.front);
             final back = find(DocumentKind.back);
+            final selfie = find(DocumentKind.selfie);
+            final police = find(DocumentKind.police);
             final certificates = rows
                 .where((d) => d.kind == DocumentKind.certificate)
                 .toList();
             final canSubmit =
-                !locked &&
-                status != CheckStatus.approved &&
+                !frozen &&
                 front != null &&
-                back != null;
+                back != null &&
+                selfie != null &&
+                _detailsFilled;
+            final muted = context.text.bodySmall!.copyWith(
+              color: context.palette.muted,
+            );
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SectionTitle(tr('Citizenship card')),
+                SectionTitle(tr('1. Your citizenship card')),
                 Text(
                   tr(
                     'Take clear photos of both sides, with all four corners '
@@ -158,50 +211,113 @@ class _VerificationScreenState extends ConsumerState<VerificationScreen> {
                   ],
                 ),
                 const SizedBox(height: AppTheme.gapXl),
+                SectionTitle(tr('2. A selfie holding your card')),
+                Text(
+                  tr(
+                    'Hold the front of the card next to your face. Both must '
+                    'be clear, in good light, with nothing covering your face.',
+                  ),
+                  style: muted,
+                ),
+                const SizedBox(height: AppTheme.gapMd),
+                Center(
+                  child: SizedBox(
+                    width: 220,
+                    child: _CardSlot(
+                      label: tr('Selfie'),
+                      doc: selfie,
+                      aspectRatio: 1,
+                      icon: Icons.face_retouching_natural_rounded,
+                      onAdd: locked || _busy
+                          ? null
+                          : () => _addCard(DocumentKind.selfie),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppTheme.gapXl),
+                SectionTitle(tr('3. Details on your card')),
+                Text(
+                  tr(
+                    'Type them exactly as printed, so our team can check them '
+                    'against the photos.',
+                  ),
+                  style: muted,
+                ),
+                const SizedBox(height: AppTheme.gapMd),
+                TextField(
+                  controller: _name,
+                  enabled: !frozen,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: InputDecoration(labelText: tr('Full name')),
+                  onChanged: (_) => setState(() {}),
+                ),
+                const SizedBox(height: AppTheme.gapMd),
+                TextField(
+                  controller: _number,
+                  enabled: !frozen,
+                  decoration: InputDecoration(
+                    labelText: tr('Citizenship number'),
+                    hintText: '27-01-75-12345',
+                  ),
+                  onChanged: (_) => setState(() {}),
+                ),
+                const SizedBox(height: AppTheme.gapMd),
+                TextField(
+                  controller: _dob,
+                  enabled: !frozen,
+                  keyboardType: TextInputType.datetime,
+                  decoration: InputDecoration(
+                    labelText: tr('Date of birth (B.S.)'),
+                    hintText: '2050-04-15',
+                    helperText: tr('Year-month-day in Bikram Sambat'),
+                  ),
+                  onChanged: (_) => setState(() {}),
+                ),
+                const SizedBox(height: AppTheme.gapMd),
+                TextField(
+                  controller: _district,
+                  enabled: !frozen,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: InputDecoration(
+                    labelText: tr('District that issued the card'),
+                  ),
+                  onChanged: (_) => setState(() {}),
+                ),
+                const SizedBox(height: AppTheme.gapXl),
+                SectionTitle(tr('Police clearance report (optional)')),
+                Text(
+                  tr(
+                    'A character certificate from Nepal Police builds extra '
+                    'trust with customers.',
+                  ),
+                  style: muted,
+                ),
+                const SizedBox(height: AppTheme.gapSm),
+                if (police != null)
+                  _DocRow(
+                    doc: police,
+                    title: tr('Police clearance report'),
+                    onDelete: locked || _busy ? null : () => _delete(police),
+                  )
+                else if (!locked)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: _busy ? null : _addPolice,
+                      icon: const Icon(Icons.add_rounded),
+                      label: Text(tr('Add the report')),
+                    ),
+                  ),
+                const SizedBox(height: AppTheme.gapXl),
                 SectionTitle(
                   tr('Skill certificates (optional)'),
                   trailing: '${certificates.length}/5',
                 ),
                 for (final c in certificates)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AppTheme.gapSm),
-                    child: AppCard(
-                      padding: const EdgeInsets.all(AppTheme.gapMd),
-                      child: Row(
-                        children: [
-                          SizedBox.square(
-                            dimension: 52,
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(
-                                AppTheme.radiusSm,
-                              ),
-                              child: c.isImage
-                                  ? BytesImage(
-                                      bytes: ref.watch(
-                                        documentBytesProvider(c.id),
-                                      ),
-                                    )
-                                  : const IconTile(
-                                      icon: Icons.picture_as_pdf_outlined,
-                                    ),
-                            ),
-                          ),
-                          const SizedBox(width: AppTheme.gapMd),
-                          Expanded(
-                            child: Text(
-                              c.label.isEmpty ? tr('Certificate') : c.label,
-                              style: context.text.titleSmall,
-                            ),
-                          ),
-                          if (!locked)
-                            IconButton(
-                              tooltip: tr('Remove'),
-                              onPressed: _busy ? null : () => _delete(c),
-                              icon: const Icon(Icons.delete_outline_rounded),
-                            ),
-                        ],
-                      ),
-                    ),
+                  _DocRow(
+                    doc: c,
+                    title: c.label.isEmpty ? tr('Certificate') : c.label,
+                    onDelete: locked || _busy ? null : () => _delete(c),
                   ),
                 if (certificates.length < 5 && !locked)
                   Align(
@@ -222,6 +338,18 @@ class _VerificationScreenState extends ConsumerState<VerificationScreen> {
                   ),
                 ),
                 const SizedBox(height: AppTheme.gapXl),
+                if (!frozen && !canSubmit)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppTheme.gapSm),
+                    child: Text(
+                      tr(
+                        'Add both sides of the card, the selfie and all four '
+                        'details to send.',
+                      ),
+                      textAlign: TextAlign.center,
+                      style: muted,
+                    ),
+                  ),
                 if (status != CheckStatus.approved)
                   FilledButton(
                     onPressed: canSubmit && !_busy ? _submit : null,
@@ -253,8 +381,8 @@ class _StatusBanner extends StatelessWidget {
         icon: Icons.hourglass_top_rounded,
         title: tr('Being checked'),
         message: tr(
-          'We usually check documents within one working day. You can keep '
-          'bidding meanwhile.',
+          'We usually check documents within one working day. You start '
+          'getting jobs as soon as you are approved.',
         ),
       ),
       CheckStatus.approved => InfoBanner(
@@ -262,8 +390,8 @@ class _StatusBanner extends StatelessWidget {
         icon: Icons.verified_rounded,
         title: tr('You are verified'),
         message: tr(
-          'Customers see a Verified badge on your bids, and you can withdraw '
-          'your earnings.',
+          'You are offered jobs near you, customers see a Verified badge on '
+          'your bids, and you can withdraw your earnings.',
         ),
       ),
       CheckStatus.rejected => InfoBanner(
@@ -279,14 +407,61 @@ class _StatusBanner extends StatelessWidget {
         message: tr('Our team checked your identity in person.'),
       ),
       _ => InfoBanner(
+        tone: Tone.warning,
         icon: Icons.badge_outlined,
-        title: tr('Get the Verified badge'),
+        title: tr('Verify your identity to start getting jobs'),
         message: tr(
-          'Customers choose verified providers more often, and you need it '
-          'to withdraw your earnings.',
+          'Customers let providers into their homes, so we check everyone '
+          'before they are offered jobs. It takes a few minutes.',
         ),
       ),
     };
+  }
+}
+
+/// An uploaded optional document, such as a certificate.
+class _DocRow extends ConsumerWidget {
+  const _DocRow({
+    required this.doc,
+    required this.title,
+    required this.onDelete,
+  });
+
+  final ProviderDocument doc;
+  final String title;
+  final VoidCallback? onDelete;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppTheme.gapSm),
+      child: AppCard(
+        padding: const EdgeInsets.all(AppTheme.gapMd),
+        child: Row(
+          children: [
+            SizedBox.square(
+              dimension: 52,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                child: doc.isImage
+                    ? BytesImage(
+                        bytes: ref.watch(documentBytesProvider(doc.id)),
+                      )
+                    : const IconTile(icon: Icons.picture_as_pdf_outlined),
+              ),
+            ),
+            const SizedBox(width: AppTheme.gapMd),
+            Expanded(child: Text(title, style: context.text.titleSmall)),
+            if (onDelete != null)
+              IconButton(
+                tooltip: tr('Remove'),
+                onPressed: onDelete,
+                icon: const Icon(Icons.delete_outline_rounded),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -295,11 +470,15 @@ class _CardSlot extends ConsumerWidget {
     required this.label,
     required this.doc,
     required this.onAdd,
+    this.aspectRatio = 1.58,
+    this.icon = Icons.add_a_photo_outlined,
   });
 
   final String label;
   final ProviderDocument? doc;
   final VoidCallback? onAdd;
+  final double aspectRatio;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -314,7 +493,7 @@ class _CardSlot extends ConsumerWidget {
         child: InkWell(
           onTap: onAdd,
           child: AspectRatio(
-            aspectRatio: 1.58,
+            aspectRatio: aspectRatio,
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -324,10 +503,7 @@ class _CardSlot extends ConsumerWidget {
                   Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(
-                        Icons.add_a_photo_outlined,
-                        color: context.colors.onPrimaryContainer,
-                      ),
+                      Icon(icon, color: context.colors.onPrimaryContainer),
                       const SizedBox(height: AppTheme.gapXs),
                       Text(
                         label,

@@ -59,6 +59,7 @@ class MyProviderState {
     required this.checkReason,
     required this.availability,
     this.online = false,
+    this.card = const CardDetails(),
     this.name = '',
     this.bio = '',
   });
@@ -74,6 +75,7 @@ class MyProviderState {
       verified: j['is_verified'] == true,
       checkStatus: _str(v?['status']),
       checkReason: _str(v?['reason']),
+      card: CardDetails.fromJson(v?['identity'] as Json?),
       availability: j['availability'] == null
           ? null
           : Availability.fromJson(j['availability'] as Json),
@@ -86,6 +88,9 @@ class MyProviderState {
   final String checkReason;
   final Availability? availability;
 
+  /// The card details sent with the last check, to fill the form again.
+  final CardDetails card;
+
   /// Whether the provider is receiving job alerts.
   final bool online;
   final String name;
@@ -95,7 +100,40 @@ class MyProviderState {
 abstract final class DocumentKind {
   static const front = 'citizenship_front';
   static const back = 'citizenship_back';
+  static const selfie = 'selfie_with_card';
   static const certificate = 'certificate';
+  static const police = 'police_clearance';
+}
+
+/// The citizenship card details a provider types for their check.
+class CardDetails {
+  const CardDetails({
+    this.fullName = '',
+    this.number = '',
+    this.dateOfBirth = '',
+    this.district = '',
+  });
+
+  factory CardDetails.fromJson(Json? j) => CardDetails(
+    fullName: _str(j?['full_name']),
+    number: _str(j?['citizenship_number']),
+    dateOfBirth: _str(j?['date_of_birth']),
+    district: _str(j?['district']),
+  );
+
+  final String fullName;
+  final String number;
+
+  /// Bikram Sambat, as on the card: YYYY-MM-DD.
+  final String dateOfBirth;
+  final String district;
+
+  Json toJson() => {
+    'full_name': fullName,
+    'citizenship_number': number,
+    'date_of_birth': dateOfBirth,
+    'district': district,
+  };
 }
 
 class ProviderDocument {

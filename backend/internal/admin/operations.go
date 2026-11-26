@@ -211,6 +211,9 @@ func (s *Service) handleSaveService(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	detail := fmt.Sprintf("%s, Rs %d to %d", req.Name, req.GuideFrom/100, req.GuideTo/100)
+	if req.FixedPrice > 0 {
+		detail += fmt.Sprintf(", fixed Rs %d", req.FixedPrice/100)
+	}
 	if req.Hidden {
 		detail += ", hidden"
 	}

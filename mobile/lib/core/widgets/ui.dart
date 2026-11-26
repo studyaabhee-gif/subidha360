@@ -70,6 +70,7 @@ class AppCard extends StatelessWidget {
     required this.child,
     this.onTap,
     this.padding = const EdgeInsets.all(AppTheme.gapLg),
+    this.selected = false,
     super.key,
   });
 
@@ -77,14 +78,24 @@ class AppCard extends StatelessWidget {
   final VoidCallback? onTap;
   final EdgeInsets padding;
 
+  /// Marks the chosen card in a set of options.
+  final bool selected;
+
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(AppTheme.radiusLg);
     return Material(
-      color: context.colors.surface,
+      color: selected
+          ? Color.alphaBlend(
+              context.colors.primary.withValues(alpha: 0.06),
+              context.colors.surface,
+            )
+          : context.colors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: radius,
-        side: BorderSide(color: context.palette.line),
+        side: selected
+            ? BorderSide(color: context.colors.primary, width: 2)
+            : BorderSide(color: context.palette.line),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(

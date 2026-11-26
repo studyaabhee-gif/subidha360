@@ -100,7 +100,12 @@ func (s *Service) handleDeleteDocument(w http.ResponseWriter, r *http.Request) {
 
 func (s *Service) handleSubmit(w http.ResponseWriter, r *http.Request) {
 	id := auth.UserID(r.Context())
-	if err := s.SubmitCheck(r.Context(), id); err != nil {
+	var in IdentityInput
+	if err := httpx.Decode(w, r, &in); err != nil {
+		httpx.Error(w, err)
+		return
+	}
+	if err := s.SubmitCheck(r.Context(), id, in); err != nil {
 		httpx.Error(w, err)
 		return
 	}

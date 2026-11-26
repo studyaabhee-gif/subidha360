@@ -23,6 +23,7 @@ const (
 	noteEscrowResolved    = "escrow.resolved"
 	noteWarrantyClaim     = "warranty.claim"
 	noteJobRescheduled    = "job.rescheduled"
+	noteJobTaken          = "job.taken"
 )
 
 func note(userID string, j *Job, kind, title, body string) notify.Message {
@@ -48,6 +49,10 @@ func otherParty(j *Job, userID string) string {
 func (s *Service) noteBroadcast(ctx context.Context, j *Job, providers []string) error {
 	msgs := make([]notify.Message, len(providers))
 	for i, id := range providers {
+		if j.FixedPrice > 0 {
+			msgs[i] = note(id, j, noteJobBroadcast, "Book now job nearby", "A paid, fixed-price job matches your services. The first provider to take it gets it.")
+			continue
+		}
 		msgs[i] = note(id, j, noteJobBroadcast, "New job nearby", "A new job matches your services. Open the app to bid.")
 	}
 	return s.notify.Enqueue(ctx, msgs...)

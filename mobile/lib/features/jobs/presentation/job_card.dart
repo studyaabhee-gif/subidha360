@@ -75,9 +75,18 @@ class JobCard extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Pill(label: job.status.label, tone: job.status.tone),
+                  child: Wrap(
+                    spacing: AppTheme.gapXs,
+                    runSpacing: AppTheme.gapXs,
+                    children: [
+                      Pill(label: job.statusLabel, tone: job.status.tone),
+                      if (job.isFixedPrice && job.status.isOpen)
+                        Pill(
+                          label: tr('Book now'),
+                          tone: Tone.brand,
+                          icon: Icons.bolt_rounded,
+                        ),
+                    ],
                   ),
                 ),
                 const SizedBox(width: AppTheme.gapSm),

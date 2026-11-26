@@ -77,6 +77,10 @@ class ProviderDashboard extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: AppTheme.gapLg),
+          if (state != null && !state.verified) ...[
+            _VerifyFirst(state: state),
+            const SizedBox(height: AppTheme.gapMd),
+          ],
           _OnlineSwitch(state: state),
         ],
       ),
@@ -163,7 +167,9 @@ class ProviderDashboard extends ConsumerWidget {
           padded: feed.isEmpty,
           child: feed.isEmpty
               ? QuietNote(
-                  state?.online == false
+                  state != null && !state.verified
+                      ? tr('Jobs appear here once your identity is verified.')
+                      : state?.online == false
                       ? tr('You are offline, so no new jobs are sent to you.')
                       : tr('New jobs in your area appear here.'),
                   icon: Icons.travel_explore_rounded,
@@ -565,6 +571,62 @@ class _Reviews extends StatelessWidget {
                   ),
               ],
             ),
+    );
+  }
+}
+
+/// Tells an unverified provider why they get no jobs and what to do.
+class _VerifyFirst extends StatelessWidget {
+  const _VerifyFirst({required this.state});
+
+  final MyProviderState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final (title, message, action) = switch (state.checkStatus) {
+      CheckStatus.pending => (
+        tr('Your identity is being checked'),
+        tr(
+          'You start getting jobs as soon as our team approves it, usually within one working day.',
+        ),
+        tr('See my documents'),
+      ),
+      CheckStatus.rejected => (
+        tr('Your identity check needs fixing'),
+        state.checkReason.isEmpty
+            ? tr(
+                'Fix your documents and send them again to start getting jobs.',
+              )
+            : '${tr(state.checkReason)} ${tr('Fix this, then send again.')}',
+        tr('Fix and send again'),
+      ),
+      _ => (
+        tr('Verify your identity to start getting jobs'),
+        tr(
+          'Customers let providers into their homes, so we check everyone before they are offered jobs. It takes a few minutes.',
+        ),
+        tr('Verify now'),
+      ),
+    };
+    final tone = state.checkStatus == CheckStatus.pending
+        ? Tone.info
+        : Tone.warning;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InfoBanner(
+          tone: tone,
+          icon: Icons.badge_outlined,
+          title: title,
+          message: message,
+        ),
+        const SizedBox(height: AppTheme.gapSm),
+        FilledButton.icon(
+          onPressed: () => context.push('/provider/verify'),
+          icon: const Icon(Icons.verified_user_outlined),
+          label: Text(action),
+        ),
+      ],
     );
   }
 }

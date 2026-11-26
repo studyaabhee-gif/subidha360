@@ -16,7 +16,8 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$CatalogService {
 
- String get id; String get name; String get summary; int get categoryId; int get guideFromPaisa; int get guideToPaisa; List<String> get symptoms; List<String> get includes; bool get popular;/// Nepali set by an admin. Built-in services have theirs in the app.
+ String get id; String get name; String get summary; int get categoryId; int get guideFromPaisa; int get guideToPaisa; List<String> get symptoms; List<String> get includes; bool get popular;/// Set when the service can be booked at once, without bids.
+ int get fixedPricePaisa;/// Nepali set by an admin. Built-in services have theirs in the app.
  String get nameNe; String get summaryNe;
 /// Create a copy of CatalogService
 /// with the given fields replaced by the non-null parameter values.
@@ -31,20 +32,20 @@ $CatalogServiceCopyWith<CatalogService> get copyWith => _$CatalogServiceCopyWith
 @override
 bool operator ==(Object other) {
   final _this = this as CatalogService;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CatalogService&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.summary, _this.summary) || other.summary == _this.summary)&&(identical(other.categoryId, _this.categoryId) || other.categoryId == _this.categoryId)&&(identical(other.guideFromPaisa, _this.guideFromPaisa) || other.guideFromPaisa == _this.guideFromPaisa)&&(identical(other.guideToPaisa, _this.guideToPaisa) || other.guideToPaisa == _this.guideToPaisa)&&const DeepCollectionEquality().equals(other.symptoms, _this.symptoms)&&const DeepCollectionEquality().equals(other.includes, _this.includes)&&(identical(other.popular, _this.popular) || other.popular == _this.popular)&&(identical(other.nameNe, _this.nameNe) || other.nameNe == _this.nameNe)&&(identical(other.summaryNe, _this.summaryNe) || other.summaryNe == _this.summaryNe));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CatalogService&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.summary, _this.summary) || other.summary == _this.summary)&&(identical(other.categoryId, _this.categoryId) || other.categoryId == _this.categoryId)&&(identical(other.guideFromPaisa, _this.guideFromPaisa) || other.guideFromPaisa == _this.guideFromPaisa)&&(identical(other.guideToPaisa, _this.guideToPaisa) || other.guideToPaisa == _this.guideToPaisa)&&const DeepCollectionEquality().equals(other.symptoms, _this.symptoms)&&const DeepCollectionEquality().equals(other.includes, _this.includes)&&(identical(other.popular, _this.popular) || other.popular == _this.popular)&&(identical(other.fixedPricePaisa, _this.fixedPricePaisa) || other.fixedPricePaisa == _this.fixedPricePaisa)&&(identical(other.nameNe, _this.nameNe) || other.nameNe == _this.nameNe)&&(identical(other.summaryNe, _this.summaryNe) || other.summaryNe == _this.summaryNe));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as CatalogService;
-  return Object.hash(runtimeType,_this.id,_this.name,_this.summary,_this.categoryId,_this.guideFromPaisa,_this.guideToPaisa,const DeepCollectionEquality().hash(_this.symptoms),const DeepCollectionEquality().hash(_this.includes),_this.popular,_this.nameNe,_this.summaryNe);
+  return Object.hash(runtimeType,_this.id,_this.name,_this.summary,_this.categoryId,_this.guideFromPaisa,_this.guideToPaisa,const DeepCollectionEquality().hash(_this.symptoms),const DeepCollectionEquality().hash(_this.includes),_this.popular,_this.fixedPricePaisa,_this.nameNe,_this.summaryNe);
 }
 
 @override
 String toString() {
   final _this = this as CatalogService;
-  return 'CatalogService(id: ${_this.id}, name: ${_this.name}, summary: ${_this.summary}, categoryId: ${_this.categoryId}, guideFromPaisa: ${_this.guideFromPaisa}, guideToPaisa: ${_this.guideToPaisa}, symptoms: ${_this.symptoms}, includes: ${_this.includes}, popular: ${_this.popular}, nameNe: ${_this.nameNe}, summaryNe: ${_this.summaryNe})';
+  return 'CatalogService(id: ${_this.id}, name: ${_this.name}, summary: ${_this.summary}, categoryId: ${_this.categoryId}, guideFromPaisa: ${_this.guideFromPaisa}, guideToPaisa: ${_this.guideToPaisa}, symptoms: ${_this.symptoms}, includes: ${_this.includes}, popular: ${_this.popular}, fixedPricePaisa: ${_this.fixedPricePaisa}, nameNe: ${_this.nameNe}, summaryNe: ${_this.summaryNe})';
 }
 
 
@@ -55,7 +56,7 @@ abstract mixin class $CatalogServiceCopyWith<$Res>  {
   factory $CatalogServiceCopyWith(CatalogService value, $Res Function(CatalogService) _then) = _$CatalogServiceCopyWithImpl;
 @useResult
 $Res call({
- String id, String name, String summary, int categoryId, int guideFromPaisa, int guideToPaisa, List<String> symptoms, List<String> includes, bool popular, String nameNe, String summaryNe
+ String id, String name, String summary, int categoryId, int guideFromPaisa, int guideToPaisa, List<String> symptoms, List<String> includes, bool popular, int fixedPricePaisa, String nameNe, String summaryNe
 });
 
 
@@ -72,7 +73,7 @@ class _$CatalogServiceCopyWithImpl<$Res>
 
 /// Create a copy of CatalogService
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? summary = null,Object? categoryId = null,Object? guideFromPaisa = null,Object? guideToPaisa = null,Object? symptoms = null,Object? includes = null,Object? popular = null,Object? nameNe = null,Object? summaryNe = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? summary = null,Object? categoryId = null,Object? guideFromPaisa = null,Object? guideToPaisa = null,Object? symptoms = null,Object? includes = null,Object? popular = null,Object? fixedPricePaisa = null,Object? nameNe = null,Object? summaryNe = null,}) {
   return _then(CatalogService(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -83,7 +84,8 @@ as int,guideToPaisa: null == guideToPaisa ? _self.guideToPaisa : guideToPaisa //
 as int,symptoms: null == symptoms ? _self.symptoms : symptoms // ignore: cast_nullable_to_non_nullable
 as List<String>,includes: null == includes ? _self.includes : includes // ignore: cast_nullable_to_non_nullable
 as List<String>,popular: null == popular ? _self.popular : popular // ignore: cast_nullable_to_non_nullable
-as bool,nameNe: null == nameNe ? _self.nameNe : nameNe // ignore: cast_nullable_to_non_nullable
+as bool,fixedPricePaisa: null == fixedPricePaisa ? _self.fixedPricePaisa : fixedPricePaisa // ignore: cast_nullable_to_non_nullable
+as int,nameNe: null == nameNe ? _self.nameNe : nameNe // ignore: cast_nullable_to_non_nullable
 as String,summaryNe: null == summaryNe ? _self.summaryNe : summaryNe // ignore: cast_nullable_to_non_nullable
 as String,
   ));
@@ -170,10 +172,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String name,  String summary,  int categoryId,  int guideFromPaisa,  int guideToPaisa,  List<String> symptoms,  List<String> includes,  bool popular,  String nameNe,  String summaryNe)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String name,  String summary,  int categoryId,  int guideFromPaisa,  int guideToPaisa,  List<String> symptoms,  List<String> includes,  bool popular,  int fixedPricePaisa,  String nameNe,  String summaryNe)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _CatalogService() when $default != null:
-return $default(_that.id,_that.name,_that.summary,_that.categoryId,_that.guideFromPaisa,_that.guideToPaisa,_that.symptoms,_that.includes,_that.popular,_that.nameNe,_that.summaryNe);case _:
+return $default(_that.id,_that.name,_that.summary,_that.categoryId,_that.guideFromPaisa,_that.guideToPaisa,_that.symptoms,_that.includes,_that.popular,_that.fixedPricePaisa,_that.nameNe,_that.summaryNe);case _:
   return orElse();
 
 }
@@ -191,10 +193,10 @@ return $default(_that.id,_that.name,_that.summary,_that.categoryId,_that.guideFr
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String name,  String summary,  int categoryId,  int guideFromPaisa,  int guideToPaisa,  List<String> symptoms,  List<String> includes,  bool popular,  String nameNe,  String summaryNe)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String name,  String summary,  int categoryId,  int guideFromPaisa,  int guideToPaisa,  List<String> symptoms,  List<String> includes,  bool popular,  int fixedPricePaisa,  String nameNe,  String summaryNe)  $default,) {final _that = this;
 switch (_that) {
 case _CatalogService():
-return $default(_that.id,_that.name,_that.summary,_that.categoryId,_that.guideFromPaisa,_that.guideToPaisa,_that.symptoms,_that.includes,_that.popular,_that.nameNe,_that.summaryNe);case _:
+return $default(_that.id,_that.name,_that.summary,_that.categoryId,_that.guideFromPaisa,_that.guideToPaisa,_that.symptoms,_that.includes,_that.popular,_that.fixedPricePaisa,_that.nameNe,_that.summaryNe);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -211,10 +213,10 @@ return $default(_that.id,_that.name,_that.summary,_that.categoryId,_that.guideFr
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String name,  String summary,  int categoryId,  int guideFromPaisa,  int guideToPaisa,  List<String> symptoms,  List<String> includes,  bool popular,  String nameNe,  String summaryNe)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String name,  String summary,  int categoryId,  int guideFromPaisa,  int guideToPaisa,  List<String> symptoms,  List<String> includes,  bool popular,  int fixedPricePaisa,  String nameNe,  String summaryNe)?  $default,) {final _that = this;
 switch (_that) {
 case _CatalogService() when $default != null:
-return $default(_that.id,_that.name,_that.summary,_that.categoryId,_that.guideFromPaisa,_that.guideToPaisa,_that.symptoms,_that.includes,_that.popular,_that.nameNe,_that.summaryNe);case _:
+return $default(_that.id,_that.name,_that.summary,_that.categoryId,_that.guideFromPaisa,_that.guideToPaisa,_that.symptoms,_that.includes,_that.popular,_that.fixedPricePaisa,_that.nameNe,_that.summaryNe);case _:
   return null;
 
 }
@@ -226,7 +228,7 @@ return $default(_that.id,_that.name,_that.summary,_that.categoryId,_that.guideFr
 @JsonSerializable()
 
 class _CatalogService extends CatalogService {
-  const _CatalogService({required this.id, required this.name, required this.summary, required this.categoryId, required this.guideFromPaisa, required this.guideToPaisa,  List<String> symptoms = const <String>[],  List<String> includes = const <String>[], this.popular = false, this.nameNe = '', this.summaryNe = ''}): _symptoms = symptoms,_includes = includes,super._();
+  const _CatalogService({required this.id, required this.name, required this.summary, required this.categoryId, required this.guideFromPaisa, required this.guideToPaisa,  List<String> symptoms = const <String>[],  List<String> includes = const <String>[], this.popular = false, this.fixedPricePaisa = 0, this.nameNe = '', this.summaryNe = ''}): _symptoms = symptoms,_includes = includes,super._();
   factory _CatalogService.fromJson(Map<String, dynamic> json) => _$CatalogServiceFromJson(json);
 
 @override final  String id;
@@ -250,6 +252,8 @@ class _CatalogService extends CatalogService {
 }
 
 @override@JsonKey() final  bool popular;
+/// Set when the service can be booked at once, without bids.
+@override@JsonKey() final  int fixedPricePaisa;
 /// Nepali set by an admin. Built-in services have theirs in the app.
 @override@JsonKey() final  String nameNe;
 @override@JsonKey() final  String summaryNe;
@@ -267,18 +271,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CatalogService&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.summary, summary) || other.summary == summary)&&(identical(other.categoryId, categoryId) || other.categoryId == categoryId)&&(identical(other.guideFromPaisa, guideFromPaisa) || other.guideFromPaisa == guideFromPaisa)&&(identical(other.guideToPaisa, guideToPaisa) || other.guideToPaisa == guideToPaisa)&&const DeepCollectionEquality().equals(other.symptoms, _symptoms)&&const DeepCollectionEquality().equals(other.includes, _includes)&&(identical(other.popular, popular) || other.popular == popular)&&(identical(other.nameNe, nameNe) || other.nameNe == nameNe)&&(identical(other.summaryNe, summaryNe) || other.summaryNe == summaryNe));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CatalogService&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.summary, summary) || other.summary == summary)&&(identical(other.categoryId, categoryId) || other.categoryId == categoryId)&&(identical(other.guideFromPaisa, guideFromPaisa) || other.guideFromPaisa == guideFromPaisa)&&(identical(other.guideToPaisa, guideToPaisa) || other.guideToPaisa == guideToPaisa)&&const DeepCollectionEquality().equals(other.symptoms, _symptoms)&&const DeepCollectionEquality().equals(other.includes, _includes)&&(identical(other.popular, popular) || other.popular == popular)&&(identical(other.fixedPricePaisa, fixedPricePaisa) || other.fixedPricePaisa == fixedPricePaisa)&&(identical(other.nameNe, nameNe) || other.nameNe == nameNe)&&(identical(other.summaryNe, summaryNe) || other.summaryNe == summaryNe));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,name,summary,categoryId,guideFromPaisa,guideToPaisa,const DeepCollectionEquality().hash(_symptoms),const DeepCollectionEquality().hash(_includes),popular,nameNe,summaryNe);
+    return Object.hash(runtimeType,id,name,summary,categoryId,guideFromPaisa,guideToPaisa,const DeepCollectionEquality().hash(_symptoms),const DeepCollectionEquality().hash(_includes),popular,fixedPricePaisa,nameNe,summaryNe);
 }
 
 @override
 String toString() {
-    return 'CatalogService(id: $id, name: $name, summary: $summary, categoryId: $categoryId, guideFromPaisa: $guideFromPaisa, guideToPaisa: $guideToPaisa, symptoms: $symptoms, includes: $includes, popular: $popular, nameNe: $nameNe, summaryNe: $summaryNe)';
+    return 'CatalogService(id: $id, name: $name, summary: $summary, categoryId: $categoryId, guideFromPaisa: $guideFromPaisa, guideToPaisa: $guideToPaisa, symptoms: $symptoms, includes: $includes, popular: $popular, fixedPricePaisa: $fixedPricePaisa, nameNe: $nameNe, summaryNe: $summaryNe)';
 }
 
 
@@ -289,7 +293,7 @@ abstract mixin class _$CatalogServiceCopyWith<$Res> implements $CatalogServiceCo
   factory _$CatalogServiceCopyWith(_CatalogService value, $Res Function(_CatalogService) _then) = __$CatalogServiceCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String name, String summary, int categoryId, int guideFromPaisa, int guideToPaisa, List<String> symptoms, List<String> includes, bool popular, String nameNe, String summaryNe
+ String id, String name, String summary, int categoryId, int guideFromPaisa, int guideToPaisa, List<String> symptoms, List<String> includes, bool popular, int fixedPricePaisa, String nameNe, String summaryNe
 });
 
 
@@ -306,7 +310,7 @@ class __$CatalogServiceCopyWithImpl<$Res>
 
 /// Create a copy of CatalogService
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? summary = null,Object? categoryId = null,Object? guideFromPaisa = null,Object? guideToPaisa = null,Object? symptoms = null,Object? includes = null,Object? popular = null,Object? nameNe = null,Object? summaryNe = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? summary = null,Object? categoryId = null,Object? guideFromPaisa = null,Object? guideToPaisa = null,Object? symptoms = null,Object? includes = null,Object? popular = null,Object? fixedPricePaisa = null,Object? nameNe = null,Object? summaryNe = null,}) {
   return _then(_CatalogService(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -317,7 +321,8 @@ as int,guideToPaisa: null == guideToPaisa ? _self.guideToPaisa : guideToPaisa //
 as int,symptoms: null == symptoms ? _self._symptoms : symptoms // ignore: cast_nullable_to_non_nullable
 as List<String>,includes: null == includes ? _self._includes : includes // ignore: cast_nullable_to_non_nullable
 as List<String>,popular: null == popular ? _self.popular : popular // ignore: cast_nullable_to_non_nullable
-as bool,nameNe: null == nameNe ? _self.nameNe : nameNe // ignore: cast_nullable_to_non_nullable
+as bool,fixedPricePaisa: null == fixedPricePaisa ? _self.fixedPricePaisa : fixedPricePaisa // ignore: cast_nullable_to_non_nullable
+as int,nameNe: null == nameNe ? _self.nameNe : nameNe // ignore: cast_nullable_to_non_nullable
 as String,summaryNe: null == summaryNe ? _self.summaryNe : summaryNe // ignore: cast_nullable_to_non_nullable
 as String,
   ));

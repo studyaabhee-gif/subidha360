@@ -114,12 +114,26 @@ abstract class Job with _$Job {
     @Default(0) int rescheduleCount,
     @Default(false) bool reviewed,
     @Default(false) bool escrowReviewRequired,
+
+    /// Set on a Book now job: paid up front, taken by the first provider.
+    @Default(0) int fixedPricePaisa,
   }) = _Job;
 
   factory Job.fromJson(Map<String, dynamic> json) => _$JobFromJson(json);
 
   bool isSeeker(String userId) => seekerId == userId;
   bool isAssignedProvider(String userId) => providerId == userId;
+
+  /// A Book now job: a provider takes it at the fixed price instead of bidding.
+  bool get isFixedPrice => fixedPricePaisa > 0;
+
+  /// The status as people should read it. An open Book now job is not
+  /// waiting for bids, but for a provider to take it.
+  String get statusLabel => isFixedPrice && status.isOpen
+      ? tr('Finding a provider')
+      : isFixedPrice && status == JobStatus.expired
+      ? tr('No provider free')
+      : status.label;
 
   /// The API's limit on moving a job.
   static const maxReschedules = 3;

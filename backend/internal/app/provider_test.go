@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"maps"
 	"testing"
 	"time"
 
@@ -29,6 +30,95 @@ func (h *harness) upload(a account, path string, data []byte, want int) map[stri
 	return m
 }
 
+// identityDetails are valid card details for an identity check.
+var identityDetails = map[string]any{
+	"full_name":          "  Ram  Bahadur Thapa ",
+	"citizenship_number": "27-01-75-12345",
+	"date_of_birth":      "2050/4/5",
+	"district":           "Kathmandu",
+}
+
+// allChecks is every item an admin must confirm to approve a check.
+var allChecks = []string{"face_matches", "details_match", "card_genuine", "adult"}
+
+// sendCheck uploads the required documents and sends a check with details.
+func (h *harness) sendCheck(p account, details map[string]any) {
+	h.t.Helper()
+	for _, kind := range []string{"citizenship_front", "citizenship_back", "selfie_with_card"} {
+		h.upload(p, "/v1/me/documents?kind="+kind, pngBytes, 201)
+	}
+	h.must(200, "POST", "/v1/me/verification", p.access, details)
+}
+
+func TestOneCardCannotVerifyTwoAccounts(t *testing.T) {
+	h := newHarness(t)
+	admin := h.admin()
+	first := h.unverifiedProvider(ktmLat, ktmLng, 2000, plumbing)
+	second := h.unverifiedProvider(ktmLat, ktmLng, 2000, plumbing)
+	h.sendCheck(first, identityDetails)
+
+	// The same number typed differently, in Devanagari digits, is the same card.
+	same := maps.Clone(identityDetails)
+	same["citizenship_number"] = "२७/०१/७५/१२३४५"
+	h.sendCheck(second, same)
+	detail := h.must(200, "GET", "/v1/admin/users/"+second.id, admin.access, nil)
+	matches := detail["identity_matches"].([]any)
+	if len(matches) != 1 || matches[0].(map[string]any)["id"] != first.id {
+		t.Fatalf("identity matches = %v", matches)
+	}
+	if n := len(detail["check_items"].([]any)); n != len(allChecks) {
+		t.Fatalf("check items = %d", n)
+	}
+
+	h.must(200, "POST", "/v1/admin/users/"+first.id+"/verification", admin.access, map[string]any{"approve": true, "checklist": allChecks})
+	status, body := h.call("POST", "/v1/admin/users/"+second.id+"/verification", admin.access, map[string]any{"approve": true, "checklist": allChecks})
+	if status != 409 || errorCode(body) != "citizenship_in_use" {
+		t.Fatalf("second approval with the same card = %d %s", status, body)
+	}
+
+	// Once a card is verified, nobody else can even send it.
+	third := h.unverifiedProvider(ktmLat, ktmLng, 2000, plumbing)
+	for _, kind := range []string{"citizenship_front", "citizenship_back", "selfie_with_card"} {
+		h.upload(third, "/v1/me/documents?kind="+kind, pngBytes, 201)
+	}
+	status, body = h.call("POST", "/v1/me/verification", third.access, identityDetails)
+	if status != 409 || errorCode(body) != "citizenship_in_use" {
+		t.Fatalf("submit of a verified card = %d %s", status, body)
+	}
+}
+
+func TestOnlyVerifiedProvidersGetJobs(t *testing.T) {
+	h := newHarness(t)
+	admin := h.admin()
+	seeker := h.login()
+	unverified := h.unverifiedProvider(ktmLat, ktmLng, 2000, plumbing)
+	verified := h.provider(ktmLat, ktmLng, 2000, plumbing)
+	jobID := h.createJob(seeker, ktmLat, ktmLng, plumbing)
+
+	if feed := items(h.must(200, "GET", "/v1/jobs/feed", unverified.access, nil)); len(feed) != 0 {
+		t.Fatalf("unverified provider was offered %d jobs", len(feed))
+	}
+	if feed := items(h.must(200, "GET", "/v1/jobs/feed", verified.access, nil)); len(feed) != 1 {
+		t.Fatalf("verified provider was offered %d jobs", len(feed))
+	}
+
+	// Losing the badge stops bids even on jobs offered earlier.
+	h.must(204, "PUT", "/v1/admin/providers/"+verified.id+"/verified", admin.access, map[string]any{"verified": false, "note": "Card under review"})
+	status, body := h.call("POST", "/v1/jobs/"+jobID+"/bids", verified.access, map[string]int64{"amount_paisa": 50000})
+	if status != 403 || errorCode(body) != "verification_required" {
+		t.Fatalf("bid without verification = %d %s", status, body)
+	}
+
+	// A customer cannot book an unverified provider directly either.
+	status, body = h.call("POST", "/v1/jobs", seeker.access, map[string]any{
+		"category_id": plumbing, "description": "Leaking tap", "address": "Baneshwor",
+		"lat": ktmLat, "lng": ktmLng, "preferred_provider_id": unverified.id,
+	})
+	if status != 400 || errorCode(body) != "provider_not_verified" {
+		t.Fatalf("direct booking of an unverified provider = %d %s", status, body)
+	}
+}
+
 func (h *harness) checkStatus(a account) string {
 	h.t.Helper()
 	v, _ := h.must(200, "GET", "/v1/me", a.access, nil)["verification"].(map[string]any)
@@ -45,31 +135,61 @@ func TestIdentityCheck(t *testing.T) {
 	h := newHarness(t)
 	admin := h.admin()
 	seeker := h.login()
-	p := h.provider(ktmLat, ktmLng, 2000, plumbing)
+	p := h.unverifiedProvider(ktmLat, ktmLng, 2000, plumbing)
 
 	h.upload(seeker, "/v1/me/documents?kind=citizenship_front", pngBytes, 409)
 	h.upload(p, "/v1/me/documents?kind=passport", pngBytes, 400)
-	// The card must be a photo; certificates may be PDFs.
+	// The card and the selfie must be photos; certificates may be PDFs.
 	h.upload(p, "/v1/me/documents?kind=citizenship_front", pdfBytes, 400)
+	h.upload(p, "/v1/me/documents?kind=selfie_with_card", pdfBytes, 400)
 	h.upload(p, "/v1/me/documents?kind=certificate&label=CTEVT+plumbing", pdfBytes, 201)
+	h.upload(p, "/v1/me/documents?kind=police_clearance", pdfBytes, 201)
 
 	front := h.upload(p, "/v1/me/documents?kind=citizenship_front", pngBytes, 201)["id"].(string)
-	h.must(400, "POST", "/v1/me/verification", p.access, nil)
+	h.must(400, "POST", "/v1/me/verification", p.access, identityDetails)
 	h.upload(p, "/v1/me/documents?kind=citizenship_back", pngBytes, 201)
 	// A second front replaces the first.
 	front2 := h.upload(p, "/v1/me/documents?kind=citizenship_front", pngBytes, 201)["id"].(string)
-	if n := len(h.must(200, "GET", "/v1/me/documents", p.access, nil)["items"].([]any)); n != 3 {
-		t.Fatalf("documents = %d, want 3", n)
+	if n := len(h.must(200, "GET", "/v1/me/documents", p.access, nil)["items"].([]any)); n != 4 {
+		t.Fatalf("documents = %d, want 4", n)
 	}
 	if status, _, _ := h.raw("GET", "/v1/me/documents/"+front, p.access, nil); status != 404 {
 		t.Fatalf("replaced document still served: %d", status)
 	}
+	// Without a selfie holding the card, nobody can match the face to it.
+	status, body := h.call("POST", "/v1/me/verification", p.access, identityDetails)
+	if status != 400 || errorCode(body) != "documents_missing" {
+		t.Fatalf("submit without selfie = %d %s", status, body)
+	}
+	h.upload(p, "/v1/me/documents?kind=selfie_with_card", pngBytes, 201)
 
-	h.must(200, "POST", "/v1/me/verification", p.access, nil)
+	// The card details are checked before anything is sent.
+	for _, bad := range []struct {
+		field, value, code string
+	}{
+		{"full_name", "R", "invalid_full_name"},
+		{"citizenship_number", "--", "invalid_citizenship_number"},
+		{"district", "", "invalid_district"},
+		{"date_of_birth", "1995-04-15", "invalid_date_of_birth"},
+		{"date_of_birth", "2081-01-01", "too_young"},
+	} {
+		in := maps.Clone(identityDetails)
+		in[bad.field] = bad.value
+		status, body := h.call("POST", "/v1/me/verification", p.access, in)
+		if status != 400 || errorCode(body) != bad.code {
+			t.Fatalf("%s=%q: %d %s, want %s", bad.field, bad.value, status, body, bad.code)
+		}
+	}
+
+	h.must(200, "POST", "/v1/me/verification", p.access, identityDetails)
 	if h.checkStatus(p) != "PENDING" {
 		t.Fatal("check not pending")
 	}
-	h.must(409, "POST", "/v1/me/verification", p.access, nil)
+	v := h.must(200, "GET", "/v1/me", p.access, nil)["verification"].(map[string]any)["identity"].(map[string]any)
+	if v["full_name"] != "Ram Bahadur Thapa" || v["date_of_birth"] != "2050-04-05" || v["number_key"] != nil {
+		t.Fatalf("identity stored as %v", v)
+	}
+	h.must(409, "POST", "/v1/me/verification", p.access, identityDetails)
 	h.upload(p, "/v1/me/documents?kind=citizenship_back", pngBytes, 409)
 
 	// Documents are private to the owner and admins.
@@ -77,9 +197,9 @@ func TestIdentityCheck(t *testing.T) {
 		t.Fatalf("another user read a document: %d", status)
 	}
 	h.must(403, "GET", "/v1/admin/documents/"+front2, seeker.access, nil)
-	status, body, header := h.raw("GET", "/v1/admin/documents/"+front2, admin.access, nil)
-	if status != 200 || !bytes.Equal(body, pngBytes) || header.Get("Content-Type") != "image/png" {
-		t.Fatalf("admin document read = %d %s", status, header.Get("Content-Type"))
+	docStatus, docBody, header := h.raw("GET", "/v1/admin/documents/"+front2, admin.access, nil)
+	if docStatus != 200 || !bytes.Equal(docBody, pngBytes) || header.Get("Content-Type") != "image/png" {
+		t.Fatalf("admin document read = %d %s", docStatus, header.Get("Content-Type"))
 	}
 	if got := items(h.must(200, "GET", "/v1/admin/users?filter=checks", admin.access, nil)); len(got) != 1 || got[0]["id"] != p.id {
 		t.Fatalf("checks queue = %v", got)
@@ -90,10 +210,16 @@ func TestIdentityCheck(t *testing.T) {
 	if h.checkStatus(p) != "REJECTED" || h.isVerified(p.id, seeker) {
 		t.Fatal("rejection not recorded")
 	}
-	h.must(409, "POST", "/v1/admin/users/"+p.id+"/verification", admin.access, map[string]any{"approve": true})
+	h.must(409, "POST", "/v1/admin/users/"+p.id+"/verification", admin.access, map[string]any{"approve": true, "checklist": allChecks})
 
-	h.must(200, "POST", "/v1/me/verification", p.access, nil)
-	h.must(200, "POST", "/v1/admin/users/"+p.id+"/verification", admin.access, map[string]any{"approve": true})
+	h.must(200, "POST", "/v1/me/verification", p.access, identityDetails)
+	// Approval needs every checklist item ticked.
+	partial := map[string]any{"approve": true, "checklist": allChecks[:3]}
+	status, body = h.call("POST", "/v1/admin/users/"+p.id+"/verification", admin.access, partial)
+	if status != 400 || errorCode(body) != "checklist_incomplete" {
+		t.Fatalf("approve with a partial checklist = %d %s", status, body)
+	}
+	h.must(200, "POST", "/v1/admin/users/"+p.id+"/verification", admin.access, map[string]any{"approve": true, "checklist": allChecks})
 	if h.checkStatus(p) != "APPROVED" || !h.isVerified(p.id, seeker) {
 		t.Fatal("approval did not verify")
 	}
@@ -121,6 +247,8 @@ func TestWithdrawals(t *testing.T) {
 	h.wantBalance(wallet.UserAccount(p.id), 45000)
 	esewa := map[string]string{"method": "esewa", "wallet_id": "9812345678", "account_name": "Ram Thapa"}
 
+	// Winning the job needed a badge; without one, nothing can be withdrawn.
+	h.must(204, "PUT", "/v1/admin/providers/"+p.id+"/verified", admin.access, map[string]bool{"verified": false})
 	status, body := h.call("POST", "/v1/me/withdrawals", p.access, map[string]any{"amount_paisa": 20000, "destination": esewa})
 	if status != 403 || errorCode(body) != "verification_required" {
 		t.Fatalf("unverified withdrawal = %d %v", status, body)

@@ -28,6 +28,7 @@ class CreateJobScreen extends ConsumerStatefulWidget {
     this.slot,
     this.repeatJobId,
     this.providerId,
+    this.bookNow = false,
     super.key,
   });
 
@@ -41,6 +42,9 @@ class CreateJobScreen extends ConsumerStatefulWidget {
 
   /// A provider to ask directly, such as a favourite.
   final String? providerId;
+
+  /// Start with Book now chosen, for a service with a fixed price.
+  final bool bookNow;
 
   @override
   ConsumerState<CreateJobScreen> createState() => _CreateJobScreenState();
@@ -56,6 +60,7 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
   late String? _slot = widget.slot;
   late String? _serviceId = widget.serviceId;
   late String? _providerId = widget.providerId;
+  late bool _bookNow = widget.bookNow;
   var _photos = <Uint8List>[];
   var _categoryMissing = false;
   var _locationMissing = false;
@@ -113,6 +118,7 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
 
   Future<void> _submit(CatalogService? service) async {
     final category = service?.categoryId ?? _category;
+    final bookNow = _bookNow && (service?.fixedPricePaisa ?? 0) > 0;
     setState(() {
       _categoryMissing = category == null;
       _locationMissing = !_location.hasValue;
@@ -134,6 +140,7 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
             preferredDate: _date,
             preferredSlot: _slot,
             preferredProviderId: _providerId,
+            bookNow: bookNow,
           );
       await _uploadPhotos(job.id);
       ref.invalidate(myJobsProvider);
@@ -157,6 +164,16 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
     final categories = asked == null
         ? serviceCategories
         : serviceCategories.where((c) => asked.categoryIds.contains(c.id));
+    final fixedPrice = service?.fixedPricePaisa ?? 0;
+    final bookNow = _bookNow && fixedPrice > 0;
+    final String action;
+    if (_busy) {
+      action = bookNow ? tr('Booking...') : tr('Posting...');
+    } else {
+      action = bookNow
+          ? tr('Book now and pay {0}', [fixedPrice.asRupeesShort])
+          : tr('Post job and get bids');
+    }
 
     return Scaffold(
       appBar: AppBar(title: Text(tr('Post a job'))),
@@ -168,9 +185,7 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
             children: [
               FilledButton(
                 onPressed: _busy ? null : () => _submit(service),
-                child: Text(
-                  _busy ? tr('Posting...') : tr('Post job and get bids'),
-                ),
+                child: Text(action),
               ),
             ],
           ),
@@ -212,9 +227,17 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
                   ),
                   const SizedBox(height: AppTheme.gapXl),
                 ],
-                if (service != null)
-                  _ChosenService(service: service)
-                else ...[
+                if (service != null) ...[
+                  _ChosenService(service: service),
+                  if (fixedPrice > 0) ...[
+                    const SizedBox(height: AppTheme.gapMd),
+                    _PricingChoice(
+                      price: fixedPrice,
+                      bookNow: bookNow,
+                      onChanged: (value) => setState(() => _bookNow = value),
+                    ),
+                  ],
+                ] else ...[
                   SectionTitle(tr('Which service?')),
                   LayoutBuilder(
                     builder: (context, constraints) => GridView.count(
@@ -312,15 +335,28 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
                       : null,
                 ),
                 const SizedBox(height: AppTheme.gapLg),
-                InfoBanner(
-                  title: tr('Free to post'),
-                  message: tr(
-                    "You'll only pay when you accept a bid, and the payment "
-                    'stays on hold until the job is done.',
+                if (bookNow)
+                  InfoBanner(
+                    title: tr('Paid now, held safely'),
+                    message: tr(
+                      '{0} leaves your wallet when you book and stays on hold '
+                      'until the job is done. If no provider is free, or you '
+                      'cancel before one takes it, you get it all back.',
+                      [fixedPrice.asRupeesShort],
+                    ),
+                    tone: Tone.brand,
+                    icon: Icons.lock_outline_rounded,
+                  )
+                else
+                  InfoBanner(
+                    title: tr('Free to post'),
+                    message: tr(
+                      "You'll only pay when you accept a bid, and the payment "
+                      'stays on hold until the job is done.',
+                    ),
+                    tone: Tone.brand,
+                    icon: Icons.verified_user_outlined,
                   ),
-                  tone: Tone.brand,
-                  icon: Icons.verified_user_outlined,
-                ),
               ],
             ),
           ),
@@ -358,6 +394,91 @@ class _ChosenService extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Book at the fixed price now, or ask for bids as usual.
+class _PricingChoice extends StatelessWidget {
+  const _PricingChoice({
+    required this.price,
+    required this.bookNow,
+    required this.onChanged,
+  });
+
+  final int price;
+  final bool bookNow;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget option({
+      required bool value,
+      required IconData icon,
+      required String title,
+      required String subtitle,
+    }) {
+      final selected = bookNow == value;
+      return Expanded(
+        child: Semantics(
+          selected: selected,
+          button: true,
+          child: AppCard(
+            onTap: () => onChanged(value),
+            selected: selected,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(icon, size: 20, color: context.colors.primary),
+                    const Spacer(),
+                    Icon(
+                      selected
+                          ? Icons.radio_button_checked_rounded
+                          : Icons.radio_button_off_rounded,
+                      size: 20,
+                      color: selected
+                          ? context.colors.primary
+                          : context.palette.muted,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppTheme.gapSm),
+                Text(title, style: context.text.titleSmall),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: context.text.bodySmall!.copyWith(
+                    color: context.palette.muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          option(
+            value: true,
+            icon: Icons.bolt_rounded,
+            title: tr('Book now · {0}', [price.asRupeesShort]),
+            subtitle: tr('Fixed price. The first free provider takes it.'),
+          ),
+          const SizedBox(width: AppTheme.gapSm),
+          option(
+            value: false,
+            icon: Icons.gavel_rounded,
+            title: tr('Get bids'),
+            subtitle: tr('Compare prices from several providers.'),
           ),
         ],
       ),

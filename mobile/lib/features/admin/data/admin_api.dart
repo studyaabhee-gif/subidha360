@@ -123,10 +123,11 @@ class AdminApi {
     String userId, {
     required bool approve,
     String reason = '',
+    List<String> checklist = const [],
   }) => apiCall(() async {
     await _dio.post<void>(
       '/v1/admin/users/$userId/verification',
-      data: {'approve': approve, 'reason': reason},
+      data: {'approve': approve, 'reason': reason, 'checklist': checklist},
     );
   });
 

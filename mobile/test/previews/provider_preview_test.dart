@@ -56,6 +56,12 @@ class FakeProviderApi implements ProviderApi {
         'status': status,
         'reason': reason,
         'submitted_at': _ago(const Duration(hours: 3)),
+        'identity': {
+          'full_name': 'Ram Bahadur Thapa',
+          'citizenship_number': '27-01-75-12345',
+          'date_of_birth': '2050-04-05',
+          'district': 'Kathmandu',
+        },
       },
     'availability': {
       'weekly': {
@@ -75,6 +81,8 @@ class FakeProviderApi implements ProviderApi {
     for (final (id, kind, label, type) in [
       ('d1', 'citizenship_front', '', 'image/jpeg'),
       ('d2', 'citizenship_back', '', 'image/jpeg'),
+      ('d4', 'selfie_with_card', '', 'image/jpeg'),
+      ('d5', 'police_clearance', '', 'application/pdf'),
       ('d3', 'certificate', 'CTEVT plumbing level 1', 'image/jpeg'),
     ])
       ProviderDocument.fromJson({
@@ -181,10 +189,16 @@ typedef ToolScene = ({
 
 final scenes = <ToolScene>[
   (
+    name: 'verify-new',
+    child: const VerificationScreen(),
+    api: FakeProviderApi(status: ''),
+    tall: 2300,
+  ),
+  (
     name: 'verify-pending',
     child: const VerificationScreen(),
     api: FakeProviderApi(),
-    tall: 1500,
+    tall: 2300,
   ),
   (
     name: 'verify-rejected',
@@ -193,7 +207,7 @@ final scenes = <ToolScene>[
       status: 'REJECTED',
       reason: 'The back of the card is cut off.',
     ),
-    tall: 1500,
+    tall: 2300,
   ),
   (
     name: 'earnings',
@@ -211,7 +225,7 @@ final scenes = <ToolScene>[
     name: 'availability',
     child: const AvailabilityScreen(),
     api: FakeProviderApi(),
-    tall: 1500,
+    tall: 2300,
   ),
   (
     name: 'gallery',
@@ -223,7 +237,7 @@ final scenes = <ToolScene>[
     name: 'profile-tools',
     child: const Scaffold(body: ProfileTab()),
     api: FakeProviderApi(status: 'APPROVED'),
-    tall: 1500,
+    tall: 2300,
   ),
 ];
 

@@ -8,6 +8,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/async_list.dart';
 import '../../../core/widgets/ui.dart';
 import '../../home/presentation/dashboard_widgets.dart';
+import '../../provider/data/provider_api.dart';
 import '../domain/job.dart';
 import '../domain/job_guidance.dart';
 import '../providers/job_providers.dart';
@@ -150,9 +151,37 @@ class _JobFeedTabState extends ConsumerState<JobFeedTab> {
       selected: {_view},
       onSelectionChanged: (value) => setState(() => _view = value.first),
     );
-    final header = widget.only == null
-        ? [tabs, const SizedBox(height: AppTheme.gapLg)]
-        : const <Widget>[];
+    final unverified =
+        ref.watch(myProviderStateProvider).value?.verified == false;
+    final header = [
+      if (widget.only == null) ...[
+        tabs,
+        const SizedBox(height: AppTheme.gapLg),
+      ],
+      // Customers let providers into their homes, so jobs only reach
+      // providers whose identity has been checked.
+      if (unverified && _view == ProviderView.open) ...[
+        InfoBanner(
+          tone: Tone.warning,
+          icon: Icons.badge_outlined,
+          title: tr('Verify your identity to start getting jobs'),
+          message: tr(
+            'Customers let providers into their homes, so we check everyone '
+            'before they are offered jobs. It takes a few minutes.',
+          ),
+        ),
+        const SizedBox(height: AppTheme.gapSm),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton.icon(
+            onPressed: () => context.push('/provider/verify'),
+            icon: const Icon(Icons.verified_user_outlined),
+            label: Text(tr('Verify now')),
+          ),
+        ),
+        const SizedBox(height: AppTheme.gapLg),
+      ],
+    ];
 
     return switch (_view) {
       ProviderView.open => AsyncListPage<Job>(

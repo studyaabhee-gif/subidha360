@@ -138,6 +138,7 @@ class EditableService {
     required this.nameNe,
     required this.summaryNe,
     required this.hidden,
+    this.fixedPricePaisa = 0,
   });
 
   factory EditableService.fromJson(Json j) => EditableService(
@@ -153,6 +154,7 @@ class EditableService {
     nameNe: j['name_ne'] as String? ?? '',
     summaryNe: j['summary_ne'] as String? ?? '',
     hidden: j['hidden'] == true,
+    fixedPricePaisa: (j['fixed_price_paisa'] as num?)?.toInt() ?? 0,
   );
 
   final String id;
@@ -168,6 +170,9 @@ class EditableService {
   String summaryNe;
   bool hidden;
 
+  /// Lets customers book at once without bids. Zero means bids only.
+  int fixedPricePaisa;
+
   Json toJson() => {
     'category_id': categoryId,
     'name': name,
@@ -180,6 +185,7 @@ class EditableService {
     'name_ne': nameNe,
     'summary_ne': summaryNe,
     'hidden': hidden,
+    'fixed_price_paisa': fixedPricePaisa,
   };
 }
 

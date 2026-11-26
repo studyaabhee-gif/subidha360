@@ -48,8 +48,8 @@ class ProviderApi {
     await _dio.delete<void>('/v1/me/documents/$id');
   });
 
-  Future<void> submitCheck() => apiCall(() async {
-    await _dio.post<void>('/v1/me/verification');
+  Future<void> submitCheck(CardDetails card) => apiCall(() async {
+    await _dio.post<void>('/v1/me/verification', data: card.toJson());
   });
 
   Future<Earnings> earnings() => apiCall(() async {
