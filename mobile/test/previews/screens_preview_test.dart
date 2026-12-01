@@ -25,7 +25,10 @@ import 'package:subidha360/features/home/presentation/home_screen.dart';
 import 'package:subidha360/features/info/presentation/info_pages.dart';
 import 'package:subidha360/features/jobs/domain/bid.dart';
 import 'package:subidha360/features/jobs/domain/job.dart';
+import 'package:subidha360/features/jobs/domain/past_work.dart';
 import 'package:subidha360/features/jobs/domain/provider_profile.dart';
+import 'package:subidha360/features/jobs/presentation/favorites_screen.dart';
+import 'package:subidha360/features/jobs/presentation/safety_widgets.dart';
 import 'package:subidha360/features/jobs/presentation/bid_sheet.dart';
 import 'package:subidha360/core/realtime/realtime.dart';
 import 'package:subidha360/features/chat/domain/chat_models.dart';
@@ -63,6 +66,10 @@ const seekerUser = User(
   phoneNumber: '+9779812345678',
   hasProviderProfile: false,
   displayName: 'Sita Gurung',
+  emergencyContact: EmergencyContact(
+    name: 'Gita Gurung',
+    phone: '+9779801112233',
+  ),
 );
 const bothUser = User(
   id: 'me',
@@ -293,6 +300,7 @@ final chatWithRam = Conversation(
   other: const ChatPerson(id: 'p', name: 'Ram Thapa'),
   canSend: true,
   unread: 2,
+  otherOnline: true,
   otherReadAt: ago(const Duration(minutes: 20)),
   lastMessage: ChatPreview(
     senderId: 'p',
@@ -386,7 +394,30 @@ final chats = [
       at: ago(const Duration(days: 3)),
     ),
   ),
+  Conversation(
+    id: 'c4',
+    direct: true,
+    other: const ChatPerson(id: 'p1', name: 'Ram Shrestha'),
+    canSend: true,
+    lastMessage: ChatPreview(
+      senderId: 'p1',
+      text: 'Yes, Tuesday morning works for me.',
+      at: ago(const Duration(days: 1)),
+    ),
+  ),
 ];
+
+/// Saved providers, and the work one of them has done before.
+const savedProviders = [ramProfile, newProfile];
+final pastWork = {
+  'p1': PastWork(
+    providerId: 'p1',
+    lastJobId: 'c',
+    categoryId: 1,
+    completedAt: DateTime(2026, 11, 3),
+    jobs: 2,
+  ),
+};
 
 /// A chat with fixed messages and no server.
 class FakeChat extends ChatController {
@@ -542,8 +573,34 @@ final scenes = [
       warrantyEnds: now.add(const Duration(days: 29)),
     ),
   ),
+  // Hired: the customer holds the start code, and SOS is in the top bar.
+  Scene(
+    '17b_job_hired',
+    const JobDetailScreen(jobId: 'a'),
+    detail: job(
+      'a',
+      status: JobStatus.accepted,
+      escrow: 150000,
+      providerId: 'p',
+    ),
+  ),
+  // The provider at the door, about to enter the code.
+  Scene(
+    '17c_job_provider_hired',
+    const JobDetailScreen(jobId: 'a'),
+    user: bothUser,
+    role: UiRole.provider,
+    detail: job(
+      'a',
+      seekerId: 'other',
+      status: JobStatus.accepted,
+      escrow: 150000,
+      providerId: 'me',
+    ),
+  ),
   const Scene('18_chat', ChatScreen(conversationId: 'c1')),
   const Scene('18b_chats', ChatsScreen()),
+  const Scene('18c_saved', FavoritesScreen()),
   const Scene('19_wallet', HomeScreen(initialTab: 2)),
   const Scene('20_inbox', HomeScreen(initialTab: 3)),
   const Scene('21_profile', HomeScreen(initialTab: 4)),
@@ -668,6 +725,9 @@ Future<void> pumpScene(
           ),
         ),
         inboxProvider.overrideWith((_) async => inbox),
+        favoritesProvider.overrideWith((_) async => savedProviders),
+        startCodeProvider('a').overrideWith((_) async => '4827'),
+        pastWorkProvider.overrideWith((_) async => pastWork),
       ],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,

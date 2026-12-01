@@ -147,12 +147,22 @@ class ChatController extends _$ChatController {
           event.data['message'] as Map<String, dynamic>,
         );
         final fromOther = message.senderId != _me;
+        // Someone who sends a new message has seen everything before it, as
+        // the server also records.
+        final readAt = now.conversation.otherReadAt;
+        final seenNow =
+            fromOther &&
+            event.type == 'chat.message' &&
+            (readAt == null || readAt.isBefore(message.createdAt));
         _set(
           now.copyWith(
             messages: _merge(now.messages, [message]),
             otherTyping: fromOther && event.type == 'chat.message'
                 ? false
                 : now.otherTyping,
+            conversation: seenNow
+                ? now.conversation.copyWith(otherReadAt: message.createdAt)
+                : now.conversation,
           ),
         );
         if (fromOther) _markReadSoon();

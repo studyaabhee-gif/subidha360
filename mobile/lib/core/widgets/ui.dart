@@ -252,6 +252,47 @@ class SectionTitle extends StatelessWidget {
   }
 }
 
+/// A row of filters that scrolls sideways instead of wrapping onto more lines.
+class FilterRow extends StatelessWidget {
+  const FilterRow({
+    required this.labels,
+    required this.selected,
+    required this.onSelected,
+    super.key,
+  });
+
+  final List<String> labels;
+  final int selected;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 36,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: labels.length,
+        separatorBuilder: (_, _) => const SizedBox(width: AppTheme.gapSm),
+        itemBuilder: (_, i) {
+          final on = i == selected;
+          return ChoiceChip(
+            label: Text(labels[i]),
+            selected: on,
+            onSelected: (_) => onSelected(i),
+            labelStyle: context.text.labelMedium!.copyWith(
+              color: on ? context.colors.onPrimaryContainer : null,
+            ),
+            side: BorderSide(
+              color: on ? context.colors.primary : context.palette.line,
+            ),
+            visualDensity: VisualDensity.compact,
+          );
+        },
+      ),
+    );
+  }
+}
+
 class EmptyState extends StatelessWidget {
   const EmptyState({
     required this.icon,

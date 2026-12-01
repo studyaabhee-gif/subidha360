@@ -7,6 +7,9 @@ import '../domain/chat_models.dart';
 
 /// What a chat is about, such as "Plumbing · Leaking tap".
 String chatTitle(Conversation c, List<CatalogCategory>? catalog) {
+  if (c.direct) {
+    return c.iAmProvider ? tr('Direct message') : tr('Saved provider');
+  }
   final category = categoryOf(c.categoryId).name;
   final service = c.serviceId.isEmpty
       ? null
@@ -50,8 +53,32 @@ String closedText(String reason) => switch (reason) {
     'You blocked this person. Unblock them to send messages.',
   ),
   ClosedReason.unavailable => tr("You can't send messages in this chat."),
+  ClosedReason.notSaved => tr(
+    'You removed this provider from your saved list. Save them again to '
+    'send messages.',
+  ),
   _ => tr('This job has finished, so messaging is closed.'),
 };
+
+/// First messages offered in an empty chat.
+List<String> starterMessages({required bool provider, required bool direct}) =>
+    provider
+    ? [
+        tr('Hello! I can help with this job.'),
+        tr('When would suit you for a visit?'),
+        tr('Could you send a photo of the problem?'),
+      ]
+    : direct
+    ? [
+        tr('Hello! Are you free this week?'),
+        tr('I have another job for you.'),
+        tr('Could you give me a price?'),
+      ]
+    : [
+        tr('Hello! When can you come?'),
+        tr('Is the price final, with parts?'),
+        tr('Do you need anything from me?'),
+      ];
 
 /// One-tap replies that fit each side of a job.
 List<String> quickReplies({required bool provider}) => provider

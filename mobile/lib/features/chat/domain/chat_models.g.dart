@@ -111,7 +111,8 @@ Map<String, dynamic> _$ChatPersonToJson(_ChatPerson instance) =>
 _Conversation _$ConversationFromJson(Map<String, dynamic> json) =>
     _Conversation(
       id: json['id'] as String,
-      jobId: json['job_id'] as String,
+      jobId: json['job_id'] as String? ?? '',
+      direct: json['direct'] as bool? ?? false,
       categoryId: (json['category_id'] as num?)?.toInt() ?? 0,
       serviceId: json['service_id'] as String? ?? '',
       jobStatus:
@@ -134,12 +135,14 @@ _Conversation _$ConversationFromJson(Map<String, dynamic> json) =>
       canSend: json['can_send'] as bool? ?? false,
       closedReason: json['closed_reason'] as String? ?? '',
       blocked: json['blocked'] as bool? ?? false,
+      otherOnline: json['other_online'] as bool? ?? false,
     );
 
 Map<String, dynamic> _$ConversationToJson(_Conversation instance) =>
     <String, dynamic>{
       'id': instance.id,
       'job_id': instance.jobId,
+      'direct': instance.direct,
       'category_id': instance.categoryId,
       'service_id': instance.serviceId,
       'job_status': _$JobStatusEnumMap[instance.jobStatus]!,
@@ -152,6 +155,7 @@ Map<String, dynamic> _$ConversationToJson(_Conversation instance) =>
       'can_send': instance.canSend,
       'closed_reason': instance.closedReason,
       'blocked': instance.blocked,
+      'other_online': instance.otherOnline,
     };
 
 const _$JobStatusEnumMap = {

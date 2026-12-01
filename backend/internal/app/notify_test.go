@@ -109,7 +109,7 @@ func TestLifecycleNotifiesEachParty(t *testing.T) {
 	jobID := h.createJob(seeker, ktmLat, ktmLng, plumbing)
 	bidID := h.bid(provider, jobID, 50000)
 	h.must(200, "POST", "/v1/jobs/"+jobID+"/bids/"+bidID+"/accept", seeker.access, nil)
-	h.must(200, "POST", "/v1/jobs/"+jobID+"/start", provider.access, nil)
+	h.startWork(seeker, provider, jobID)
 	h.must(200, "POST", "/v1/jobs/"+jobID+"/confirm", provider.access, nil)
 	h.must(200, "POST", "/v1/jobs/"+jobID+"/confirm", seeker.access, nil)
 	h.deliver(0)

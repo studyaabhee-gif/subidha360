@@ -7,7 +7,6 @@ import '../../../core/extensions/date_extensions.dart';
 import '../../../core/extensions/money_extensions.dart';
 import '../../../core/l10n/tr.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/schedule_picker.dart';
 import '../../../core/widgets/ui.dart';
 import '../../auth/providers/auth_controller.dart';
@@ -91,7 +90,6 @@ class ProviderDashboard extends ConsumerWidget {
           children: [
             StatBox(
               icon: Icons.account_balance_wallet_outlined,
-              tone: Tone.success,
               label: tr('Ready to withdraw'),
               value: earnings == null
                   ? '…'
@@ -108,7 +106,6 @@ class ProviderDashboard extends ConsumerWidget {
             ),
             StatBox(
               icon: Icons.star_outline_rounded,
-              tone: Tone.warning,
               label: profile == null
                   ? tr('Your rating')
                   : profile.hasRating
@@ -122,25 +119,22 @@ class ProviderDashboard extends ConsumerWidget {
             ),
             StatBox(
               icon: Icons.task_alt_rounded,
-              tone: Tone.info,
               label: tr('Jobs paid'),
               value: earnings == null ? '…' : '${earnings.jobsPaid}',
               onTap: () => context.push('/provider/earnings'),
             ),
           ],
         ),
-        DashSection(
-          title: tr('Needs your attention'),
-          padded: todo.isEmpty,
-          child: todo.isEmpty
-              ? QuietNote(tr('Nothing needs you right now.'))
-              : Column(
-                  children: [
-                    for (final j in todo) ActionRow(job: j, seeker: false),
-                    const SizedBox(height: AppTheme.gapSm),
-                  ],
-                ),
-        ),
+        if (todo.isNotEmpty)
+          DashSection(
+            title: tr('Needs your attention'),
+            child: Column(
+              children: [
+                for (final j in todo) ActionRow(job: j, seeker: false),
+                const SizedBox(height: AppTheme.gapSm),
+              ],
+            ),
+          ),
         DashSection(
           title: live.isEmpty
               ? tr('Upcoming work')
@@ -183,7 +177,6 @@ class ProviderDashboard extends ConsumerWidget {
                   ],
                 ),
         ),
-        RecentActivity(onSeeAll: () => onOpenTab(3)),
       ],
       side: [
         _Checklist(
@@ -320,7 +313,7 @@ class _FeedLine extends StatelessWidget {
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: AppTheme.gapLg),
       onTap: () => context.push('/jobs/${job.id}'),
-      leading: PhotoThumb(category.photo, size: 48),
+      leading: IconTile(icon: category.icon, size: 44),
       title: Text(
         job.description,
         maxLines: 1,

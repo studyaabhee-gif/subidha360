@@ -42,6 +42,14 @@ class ChatRepository {
         return Conversation.fromJson(response.data!);
       });
 
+  /// Opens the customer's direct chat with a provider they saved.
+  Future<Conversation> startDirect(String providerId) => apiCall(() async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/v1/me/favorites/$providerId/chat',
+    );
+    return Conversation.fromJson(response.data!);
+  });
+
   Future<Conversation> conversation(String id) => apiCall(() async {
     final response = await _dio.get<Map<String, dynamic>>('/v1/chats/$id');
     return Conversation.fromJson(response.data!);

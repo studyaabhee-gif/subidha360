@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../../core/providers/core_providers.dart';
+import '../../../core/realtime/realtime.dart';
 import '../domain/admin_models.dart';
 
 final adminApiProvider = Provider<AdminApi>(
@@ -182,9 +183,11 @@ typedef JobQuery = ({String q, String status, int page});
 typedef PaymentQuery = ({String type, String q, int page});
 typedef ReportRange = ({String from, String to});
 
-final overviewProvider = FutureProvider.autoDispose<Overview>(
-  (ref) => ref.watch(adminApiProvider).overview(),
-);
+final overviewProvider = FutureProvider.autoDispose<Overview>((ref) {
+  // An SOS must show up at once.
+  reloadOnLive(ref, (e) => e.type == 'safety.sos');
+  return ref.watch(adminApiProvider).overview();
+});
 
 final adminUsersProvider = FutureProvider.autoDispose
     .family<PageOf<UserRow>, UserQuery>(

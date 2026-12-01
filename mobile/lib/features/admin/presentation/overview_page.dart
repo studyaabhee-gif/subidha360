@@ -165,7 +165,19 @@ class _Attention extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final oldest = o.oldestCheckSince;
+    final waitHours = oldest == null
+        ? 0
+        : DateTime.now().difference(oldest.toLocal()).inHours;
     final items = [
+      // Someone may be in danger: always first.
+      (
+        o.sos,
+        'SOS alerts',
+        'Someone asked for help during a job. Call them now.',
+        Icons.sos_rounded,
+        '/admin/safety?status=OPEN',
+      ),
       (
         o.disputes,
         'Disputes',
@@ -197,7 +209,11 @@ class _Attention extends StatelessWidget {
       (
         o.identityChecks,
         'Identity checks waiting',
-        'Compare the citizenship card with the provider, then approve or reject.',
+        oldest == null
+            ? 'Compare the citizenship card with the provider, then approve or reject.'
+            : waitHours >= 24
+            ? 'The oldest has waited ${waitLabel(oldest)}, over one working day. Decide it first.'
+            : 'The oldest has waited ${waitLabel(oldest)}. Aim to decide each within one working day.',
         Icons.badge_outlined,
         '/admin/people?filter=checks',
       ),

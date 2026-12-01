@@ -109,7 +109,7 @@ func (s *Service) Delete(ctx context.Context, id string) error {
 			},
 			"$unset": bson.M{
 				"provider_profile": "", "availability": "", "verification": "",
-				"favorite_provider_ids": "", "terms_version": "", "terms_accepted_at": "",
+				"favorite_provider_ids": "", "emergency_contact": "", "terms_version": "", "terms_accepted_at": "",
 			},
 		})
 		if err != nil {

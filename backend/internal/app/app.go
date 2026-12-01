@@ -94,6 +94,7 @@ func New(ctx context.Context, d Deps) (*App, error) {
 	reviews := review.NewService(d.Mongo, db, jobs, users, notifications)
 	safe := safety.NewService(db, jobs)
 	hub := realtime.New(d.Redis, users, socketOrigins(cfg))
+	safe.EnableSOS(users, d.SMS, hub)
 	translator := d.Translator
 	if translator == nil {
 		translator = translate.Off{}

@@ -13,6 +13,7 @@ func (s *Service) Routes(mux *http.ServeMux, a *auth.Service) {
 	mux.Handle("GET /v1/jobs", a.Require(s.handleList))
 	mux.Handle("GET /v1/jobs/feed", a.Require(s.handleFeed))
 	mux.Handle("GET /v1/jobs/assigned", a.Require(s.handleAssigned))
+	mux.Handle("GET /v1/me/past-work", a.Require(s.handlePastWork))
 	mux.Handle("POST /v1/jobs/{id}/warranty-claim", a.Require(s.handleClaim))
 	mux.Handle("GET /v1/admin/warranty-claims", a.RequireAdmin(s.handleClaims))
 	mux.Handle("GET /v1/jobs/{id}", a.Require(s.handleGet))
@@ -25,6 +26,9 @@ func (s *Service) Routes(mux *http.ServeMux, a *auth.Service) {
 	mux.Handle("GET /v1/jobs/{id}/tracking", a.Require(s.handleTracking))
 	mux.Handle("POST /v1/jobs/{id}/take", a.Require(s.handleTake))
 	mux.Handle("POST /v1/jobs/{id}/start", a.Require(s.handleStart))
+	// The customer's door code, which the provider enters to start work.
+	mux.Handle("GET /v1/jobs/{id}/start-code", a.Require(s.handleStartCode(false)))
+	mux.Handle("POST /v1/jobs/{id}/start-code", a.Require(s.handleStartCode(true)))
 	mux.Handle("POST /v1/jobs/{id}/confirm", a.Require(s.handleConfirm))
 	mux.Handle("POST /v1/jobs/{id}/cancel", a.Require(s.handleCancel))
 	mux.Handle("POST /v1/jobs/{id}/dispute", a.Require(s.handleDispute))
@@ -149,7 +153,17 @@ func (s *Service) handleGet(w http.ResponseWriter, r *http.Request) {
 func (s *Service) handleStart(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	userID := auth.UserID(r.Context())
-	if err := s.Start(r.Context(), userID, id); err != nil {
+	var req struct {
+		// Code is the customer's 4-digit start code.
+		Code string `json:"code"`
+	}
+	if r.ContentLength != 0 {
+		if err := httpx.Decode(w, r, &req); err != nil {
+			httpx.Error(w, err)
+			return
+		}
+	}
+	if err := s.Start(r.Context(), userID, id, req.Code); err != nil {
 		httpx.Error(w, err)
 		return
 	}

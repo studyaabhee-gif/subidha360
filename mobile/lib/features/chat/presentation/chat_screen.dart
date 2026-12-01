@@ -10,13 +10,16 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/extensions/context_extensions.dart';
 import '../../../core/extensions/date_extensions.dart';
-import '../../home/presentation/dashboard_widgets.dart' show initials;
 import '../../../core/l10n/tr.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/ui.dart';
 import '../../auth/providers/auth_controller.dart';
 import '../../catalog/data/catalog_repository.dart';
+import '../../jobs/data/job_repository.dart';
+import '../../jobs/domain/categories.dart';
+import '../../jobs/domain/job.dart';
+import '../../jobs/providers/job_providers.dart';
 import '../../support/presentation/support_screens.dart';
 import '../data/chat_repository.dart';
 import '../domain/chat_models.dart';
@@ -24,6 +27,7 @@ import '../providers/chat_providers.dart';
 import 'call.dart';
 import 'chat_media.dart';
 import 'chat_text.dart';
+import 'chat_widgets.dart';
 
 part 'chat_screen.g.dart';
 
@@ -95,16 +99,14 @@ class ChatScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        titleSpacing: 0,
+        // Sit next to the back arrow, or keep off the edge without one.
+        titleSpacing: ModalRoute.of(context)?.impliesAppBarDismissal ?? false
+            ? 0
+            : AppTheme.gapLg,
         title: Row(
           children: [
-            CircleAvatar(
-              radius: 18,
-              backgroundColor: context.colors.primaryContainer,
-              foregroundColor: context.colors.onPrimaryContainer,
-              child: Text(initials(chatName(c))),
-            ),
-            const SizedBox(width: AppTheme.gapSm),
+            PersonAvatar(name: chatName(c), size: 38, online: c.otherOnline),
+            const SizedBox(width: AppTheme.gapMd),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -113,20 +115,44 @@ class ChatScreen extends ConsumerWidget {
                     chatName(c),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: context.text.titleMedium,
+                    style: context.text.titleMedium!.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                  Text(
-                    chat.otherTyping ? tr('typing…') : chatTitle(c, catalog),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: chat.otherTyping
-                        ? muted.copyWith(color: context.colors.primary)
-                        : muted,
+                  // Typing beats online, which beats what the chat is about.
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 180),
+                    child: Text(
+                      chat.otherTyping
+                          ? tr('typing…')
+                          : c.otherOnline
+                          ? tr('Online')
+                          : c.iAmProvider
+                          ? tr('Customer')
+                          : tr('Provider'),
+                      key: ValueKey('${chat.otherTyping}${c.otherOnline}'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: muted.copyWith(
+                        color: chat.otherTyping
+                            ? context.colors.primary
+                            : c.otherOnline
+                            ? const Color(0xFF16A34A)
+                            : null,
+                        fontWeight: chat.otherTyping || c.otherOnline
+                            ? FontWeight.w600
+                            : null,
+                      ),
+                    ),
                   ),
                 ],
               ),
             ),
           ],
+        ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(57),
+          child: _ContextBar(conversation: c, title: chatTitle(c, catalog)),
         ),
         actions: [
           if (c.canSend)
@@ -148,6 +174,115 @@ class ChatScreen extends ConsumerWidget {
                 _Composer(conversation: c)
               else
                 _ClosedNotice(conversation: c),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// What the chat is about, pinned under the header: the job and its status,
+/// or for a saved provider, a quick way to book them.
+class _ContextBar extends StatelessWidget {
+  const _ContextBar({required this.conversation, required this.title});
+
+  final Conversation conversation;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = conversation;
+    final status = c.direct || c.jobStatus == JobStatus.unknown
+        ? null
+        : c.jobStatus.label;
+    final VoidCallback? open = c.direct
+        ? (c.iAmProvider
+              ? null
+              : () => context.push('/jobs/new?provider=${c.other.id}'))
+        : () => context.push('/jobs/${c.jobId}');
+    return Container(
+      decoration: BoxDecoration(
+        color: context.colors.surface,
+        border: Border(
+          top: BorderSide(color: context.palette.line),
+          bottom: BorderSide(color: context.palette.line),
+        ),
+      ),
+      child: InkWell(
+        onTap: c.direct ? null : open,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppTheme.gapLg,
+            AppTheme.gapSm,
+            AppTheme.gapSm,
+            AppTheme.gapSm,
+          ),
+          child: Row(
+            children: [
+              IconTile(
+                icon: c.direct
+                    ? Icons.bookmark_rounded
+                    : categoryOf(c.categoryId).icon,
+                size: 36,
+              ),
+              const SizedBox(width: AppTheme.gapMd),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.text.titleSmall,
+                    ),
+                    Text(
+                      c.direct
+                          ? (c.iAmProvider
+                                ? tr('This customer saved you')
+                                : tr('Message or book them any time'))
+                          : status ?? '',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.text.bodySmall!.copyWith(
+                        color: context.palette.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (c.direct && open != null)
+                FilledButton.tonal(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 36),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  onPressed: open,
+                  child: Text(tr('New job')),
+                )
+              else if (!c.direct)
+                Padding(
+                  padding: const EdgeInsets.only(right: AppTheme.gapSm),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        tr('View job'),
+                        style: context.text.labelMedium!.copyWith(
+                          color: context.colors.primary,
+                        ),
+                      ),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 18,
+                        color: context.colors.primary,
+                      ),
+                    ],
+                  ),
+                ),
             ],
           ),
         ),
@@ -190,6 +325,21 @@ class _ClosedNotice extends ConsumerWidget {
                       if (context.mounted) context.showError(e);
                     }),
                 child: Text(tr('Unblock')),
+              ),
+            if (c.closedReason == ClosedReason.notSaved)
+              TextButton(
+                onPressed: () async {
+                  try {
+                    await ref
+                        .read(jobRepositoryProvider)
+                        .addFavorite(c.other.id);
+                    ref.invalidate(favoritesProvider);
+                    ref.invalidate(chatControllerProvider(c.id));
+                  } catch (e) {
+                    if (context.mounted) context.showError(e);
+                  }
+                },
+                child: Text(tr('Save again')),
               ),
           ],
         ),
@@ -255,13 +405,14 @@ class _ChatMenu extends ConsumerWidget {
       tooltip: tr('More'),
       onSelected: (choice) => _choose(context, ref, choice),
       itemBuilder: (_) => [
-        PopupMenuItem(
-          value: _MenuChoice.job,
-          child: ListTile(
-            leading: const Icon(Icons.work_outline_rounded),
-            title: Text(tr('View job')),
+        if (!c.direct)
+          PopupMenuItem(
+            value: _MenuChoice.job,
+            child: ListTile(
+              leading: const Icon(Icons.work_outline_rounded),
+              title: Text(tr('View job')),
+            ),
           ),
-        ),
         PopupMenuItem(
           value: _MenuChoice.mute,
           child: ListTile(
@@ -280,13 +431,16 @@ class _ChatMenu extends ConsumerWidget {
             title: Text(c.blocked ? tr('Unblock') : tr('Block')),
           ),
         ),
-        PopupMenuItem(
-          value: _MenuChoice.report,
-          child: ListTile(
-            leading: const Icon(Icons.flag_outlined),
-            title: Text(tr('Report a problem')),
+        // A direct chat has no job to report; single messages can still be
+        // reported from their own menu.
+        if (!c.direct)
+          PopupMenuItem(
+            value: _MenuChoice.report,
+            child: ListTile(
+              leading: const Icon(Icons.flag_outlined),
+              title: Text(tr('Report a problem')),
+            ),
           ),
-        ),
       ],
     );
   }
@@ -296,8 +450,11 @@ class _ChatMenu extends ConsumerWidget {
 sealed class _Row {}
 
 class _MessageRow extends _Row {
-  _MessageRow(this.message);
+  _MessageRow(this.message, {this.lastInRun = true});
   final ChatMessage message;
+
+  /// The last of a run of messages from one person.
+  final bool lastInRun;
 }
 
 class _DayRow extends _Row {
@@ -305,53 +462,86 @@ class _DayRow extends _Row {
   final DateTime day;
 }
 
-class _MessageList extends ConsumerWidget {
+class _MessageList extends ConsumerStatefulWidget {
   const _MessageList({required this.chat});
 
   final ChatState chat;
 
+  @override
+  ConsumerState<_MessageList> createState() => _MessageListState();
+}
+
+class _MessageListState extends ConsumerState<_MessageList> {
+  final _scroll = ScrollController();
+  var _awayFromLatest = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(() {
+      // The list is reversed, so 0 is the newest message.
+      final away = _scroll.hasClients && _scroll.offset > 480;
+      if (away != _awayFromLatest) setState(() => _awayFromLatest = away);
+    });
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
   List<_Row> _rows() {
     final rows = <_Row>[];
+    final messages = widget.chat.messages;
     DateTime? day;
-    for (final m in chat.messages) {
+    for (var i = 0; i < messages.length; i++) {
+      final m = messages[i];
       if (day == null || !m.createdAt.isSameDayAs(day)) {
         day = m.createdAt;
         rows.add(_DayRow(day));
       }
-      rows.add(_MessageRow(m));
+      // Messages sent close together by one person read as one run, with
+      // the tail only on the last.
+      final next = i + 1 < messages.length ? messages[i + 1] : null;
+      final last =
+          next == null ||
+          next.senderId != m.senderId ||
+          next.kind == MessageKind.call ||
+          m.kind == MessageKind.call ||
+          !next.createdAt.isSameDayAs(m.createdAt) ||
+          next.createdAt.difference(m.createdAt) > const Duration(minutes: 5);
+      rows.add(_MessageRow(m, lastInRun: last));
     }
     return rows.reversed.toList();
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    final chat = widget.chat;
     final c = chat.conversation;
+    final controller = ref.read(chatControllerProvider(c.id).notifier);
     if (chat.messages.isEmpty) {
-      return Center(
-        child: EmptyState(
-          icon: Icons.chat_bubble_outline_rounded,
-          title: tr('No messages yet'),
-          message: c.iAmProvider
-              ? tr('Ask about the job, or say when you can come.')
-              : tr('Share gate codes, directions or arrival times.'),
-        ),
+      return _Starters(
+        conversation: c,
+        onPick: (text) => controller.sendText(text).ignore(),
       );
     }
     final rows = _rows();
     final me = ref.watch(authControllerProvider).value?.id;
-    final controller = ref.read(chatControllerProvider(c.id).notifier);
-    return NotificationListener<ScrollNotification>(
+    final list = NotificationListener<ScrollNotification>(
       onNotification: (n) {
-        // The list is reversed, so older messages lie past the end.
+        // Older messages lie past the end of the reversed list.
         if (chat.hasMore && n.metrics.extentAfter < 400) {
           controller.loadOlder().ignore();
         }
         return false;
       },
       child: ListView.builder(
+        controller: _scroll,
         reverse: true,
         padding: const EdgeInsets.fromLTRB(
-          AppTheme.gapLg,
+          AppTheme.gapMd,
           AppTheme.gapSm,
           AppTheme.gapLg,
           AppTheme.gapLg,
@@ -359,37 +549,251 @@ class _MessageList extends ConsumerWidget {
         itemCount: rows.length + (chat.otherTyping ? 1 : 0) + 1,
         itemBuilder: (context, i) {
           if (chat.otherTyping) {
-            if (i == 0) return const _TypingDots();
+            if (i == 0) {
+              return _Incoming(name: chatName(c), child: const _TypingDots());
+            }
             i--;
           }
           if (i == rows.length) {
-            return Padding(
-              padding: const EdgeInsets.all(AppTheme.gapMd),
-              child: Center(
-                child: chat.hasMore
-                    ? const SizedBox.square(
+            return chat.hasMore
+                ? const Padding(
+                    padding: EdgeInsets.all(AppTheme.gapMd),
+                    child: Center(
+                      child: SizedBox.square(
                         dimension: 22,
                         child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Text(
-                        tr('Start of your chat'),
-                        style: context.text.labelSmall!.copyWith(
-                          color: context.palette.muted,
-                        ),
                       ),
-              ),
-            );
+                    ),
+                  )
+                : const _SafetyNote();
           }
           return switch (rows[i]) {
             _DayRow(:final day) => _DayLabel(day: day),
-            _MessageRow(:final message) => _Bubble(
-              message: message,
-              mine: message.senderId == me,
-              conversation: c,
-              translation: chat.translations[message.id],
+            _MessageRow(:final message, :final lastInRun) => _Arrive(
+              // The client id stays the same from sending to sent, so the
+              // bubble is not animated twice.
+              key: ValueKey(message.clientId ?? message.id),
+              fresh:
+                  DateTime.now().toUtc().difference(message.createdAt) <
+                  const Duration(seconds: 6),
+              child: _withAvatar(
+                mine: message.senderId == me,
+                show: lastInRun,
+                call: message.kind == MessageKind.call,
+                name: chatName(c),
+                bubble: _Bubble(
+                  message: message,
+                  lastInRun: lastInRun,
+                  mine: message.senderId == me,
+                  conversation: c,
+                  translation: chat.translations[message.id],
+                ),
+              ),
             ),
           };
         },
+      ),
+    );
+    return Stack(
+      children: [
+        list,
+        Positioned(
+          right: AppTheme.gapLg,
+          bottom: AppTheme.gapLg,
+          child: AnimatedScale(
+            scale: _awayFromLatest ? 1 : 0,
+            duration: const Duration(milliseconds: 160),
+            child: Material(
+              color: context.colors.surface,
+              shape: const CircleBorder(),
+              elevation: 3,
+              shadowColor: Colors.black26,
+              child: IconButton(
+                tooltip: tr('Latest messages'),
+                onPressed: () => _scroll.animateTo(
+                  0,
+                  duration: const Duration(milliseconds: 300),
+                  curve: Curves.easeOutCubic,
+                ),
+                icon: Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  color: context.colors.primary,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Incoming messages get the sender's avatar beside the last of a run, and
+  /// space for it beside the rest, so a run lines up.
+  Widget _withAvatar({
+    required bool mine,
+    required bool show,
+    required bool call,
+    required String name,
+    required Widget bubble,
+  }) {
+    if (mine || call) return bubble;
+    return _Incoming(name: name, showAvatar: show, child: bubble);
+  }
+}
+
+/// An incoming row: a small avatar column, then the message.
+class _Incoming extends StatelessWidget {
+  const _Incoming({
+    required this.name,
+    required this.child,
+    this.showAvatar = true,
+  });
+
+  final String name;
+  final Widget child;
+  final bool showAvatar;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppTheme.gapMd),
+          child: SizedBox(
+            width: 28,
+            child: showAvatar ? PersonAvatar(name: name, size: 28) : null,
+          ),
+        ),
+        const SizedBox(width: AppTheme.gapSm),
+        Expanded(child: child),
+      ],
+    );
+  }
+}
+
+/// New messages slide up into place; older ones appear as they are.
+class _Arrive extends StatelessWidget {
+  const _Arrive({required this.fresh, required this.child, super.key});
+
+  final bool fresh;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!fresh) return child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
+      builder: (context, t, child) => Opacity(
+        opacity: t,
+        child: Transform.translate(
+          offset: Offset(0, 14 * (1 - t)),
+          child: child,
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// At the top of every chat: why numbers are hidden.
+class _SafetyNote extends StatelessWidget {
+  const _SafetyNote();
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = context.palette.tone(Tone.warning);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppTheme.gapXl,
+        AppTheme.gapMd,
+        AppTheme.gapXl,
+        AppTheme.gapSm,
+      ),
+      child: Container(
+        padding: const EdgeInsets.all(AppTheme.gapMd),
+        decoration: BoxDecoration(
+          color: tone.background,
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.lock_outline_rounded, size: 16, color: tone.foreground),
+            const SizedBox(width: AppTheme.gapSm),
+            Expanded(
+              child: Text(
+                tr(
+                  'Phone numbers and emails are hidden in chat to keep you '
+                  'both safe. Use the call button to talk.',
+                ),
+                style: context.text.bodySmall!.copyWith(color: tone.foreground),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// An empty chat: a friendly start, with ready-made first messages.
+class _Starters extends StatelessWidget {
+  const _Starters({required this.conversation, required this.onPick});
+
+  final Conversation conversation;
+  final ValueChanged<String> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = conversation;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppTheme.gapXl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            PersonAvatar(name: chatName(c), size: 72, online: c.otherOnline),
+            const SizedBox(height: AppTheme.gapMd),
+            Text(
+              tr('Say hello to {0}', [chatName(c)]),
+              textAlign: TextAlign.center,
+              style: context.text.titleLarge,
+            ),
+            const SizedBox(height: AppTheme.gapXs),
+            Text(
+              c.iAmProvider
+                  ? tr('Ask about the job, or say when you can come.')
+                  : tr('Share gate codes, directions or arrival times.'),
+              textAlign: TextAlign.center,
+              style: context.text.bodyMedium!.copyWith(
+                color: context.palette.muted,
+              ),
+            ),
+            if (c.canSend) ...[
+              const SizedBox(height: AppTheme.gapLg),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: AppTheme.gapSm,
+                runSpacing: AppTheme.gapSm,
+                children: [
+                  for (final text in starterMessages(
+                    provider: c.iAmProvider,
+                    direct: c.direct,
+                  ))
+                    ActionChip(
+                      label: Text(text),
+                      onPressed: () => onPick(text),
+                    ),
+                ],
+              ),
+            ],
+            const SizedBox(height: AppTheme.gapLg),
+            const _SafetyNote(),
+          ],
+        ),
       ),
     );
   }
@@ -408,38 +812,113 @@ class _DayLabel extends StatelessWidget {
         : day.isYesterdayOf(now)
         ? tr('Yesterday')
         : day.shortDate;
+    Widget line() => Expanded(child: Divider(color: context.palette.line));
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppTheme.gapMd),
-      child: Center(
-        child: Pill(label: label, tone: Tone.neutral),
+      padding: const EdgeInsets.symmetric(
+        vertical: AppTheme.gapMd,
+        horizontal: AppTheme.gapXl,
+      ),
+      child: Row(
+        children: [
+          line(),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppTheme.gapMd),
+            child: Text(
+              label,
+              style: context.text.labelSmall!.copyWith(
+                color: context.palette.muted,
+                letterSpacing: 0.3,
+              ),
+            ),
+          ),
+          line(),
+        ],
       ),
     );
   }
 }
 
-class _TypingDots extends StatelessWidget {
+/// Incoming bubbles sit on a soft shadow rather than an outline.
+List<BoxShadow> _bubbleShadow(BuildContext context) => [
+  BoxShadow(
+    color: Colors.black.withValues(alpha: 0.06),
+    blurRadius: 2,
+    offset: const Offset(0, 1),
+  ),
+];
+
+/// Bubble corners: round, except a small tail on the sender's side at the
+/// end of a run.
+BorderRadius _bubbleRadius({required bool mine, required bool tail}) {
+  const big = Radius.circular(18);
+  const small = Radius.circular(6);
+  return BorderRadius.only(
+    topLeft: big,
+    topRight: big,
+    bottomLeft: !mine && tail ? small : big,
+    bottomRight: mine && tail ? small : big,
+  );
+}
+
+class _TypingDots extends StatefulWidget {
   const _TypingDots();
+
+  @override
+  State<_TypingDots> createState() => _TypingDotsState();
+}
+
+class _TypingDotsState extends State<_TypingDots>
+    with SingleTickerProviderStateMixin {
+  late final _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return Align(
       alignment: Alignment.centerLeft,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: AppTheme.gapSm),
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppTheme.gapMd,
-          vertical: AppTheme.gapSm,
-        ),
-        decoration: BoxDecoration(
-          color: context.colors.surface,
-          border: Border.all(color: context.palette.line),
-          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-        ),
-        child: Text(
-          tr('typing…'),
-          style: context.text.bodySmall!.copyWith(
-            color: context.palette.muted,
-            fontStyle: FontStyle.italic,
+      child: Semantics(
+        label: tr('typing…'),
+        child: Container(
+          margin: const EdgeInsets.only(bottom: AppTheme.gapSm),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: context.colors.surface,
+            boxShadow: _bubbleShadow(context),
+            borderRadius: _bubbleRadius(mine: false, tail: true),
+          ),
+          child: AnimatedBuilder(
+            animation: _pulse,
+            builder: (context, _) => Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < 3; i++) ...[
+                  if (i > 0) const SizedBox(width: 4),
+                  Opacity(
+                    opacity:
+                        0.3 +
+                        0.7 *
+                            (1 - ((_pulse.value * 3 - i) % 3 - 0.5).abs() * 2)
+                                .clamp(0.0, 1.0),
+                    child: Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        color: context.palette.muted,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
       ),
@@ -459,10 +938,12 @@ class _Bubble extends ConsumerWidget {
     required this.mine,
     required this.conversation,
     required this.translation,
+    this.lastInRun = true,
   });
 
   final ChatMessage message;
   final bool mine;
+  final bool lastInRun;
   final Conversation conversation;
   final String? translation;
 
@@ -480,6 +961,11 @@ class _Bubble extends ConsumerWidget {
     final seen =
         conversation.otherReadAt != null &&
         !conversation.otherReadAt!.isBefore(m.createdAt);
+    // Photos and maps fill the bubble edge to edge.
+    final media =
+        !m.deleted &&
+        (m.kind == MessageKind.photo ||
+            (m.kind == MessageKind.location && m.location != null));
     final body = m.deleted
         ? Text(
             mine
@@ -502,9 +988,17 @@ class _Bubble extends ConsumerWidget {
               if (m.kind == MessageKind.location && m.location != null)
                 LocationCard(point: m.location!, color: foreground),
               if (m.body.isNotEmpty)
-                Text(
-                  translation ?? m.body,
-                  style: context.text.bodyMedium!.copyWith(color: foreground),
+                Padding(
+                  padding: media
+                      ? const EdgeInsets.fromLTRB(8, 6, 8, 0)
+                      : EdgeInsets.zero,
+                  child: Text(
+                    translation ?? m.body,
+                    style: context.text.bodyLarge!.copyWith(
+                      color: foreground,
+                      height: 1.38,
+                    ),
+                  ),
                 ),
               if (translation != null)
                 GestureDetector(
@@ -535,17 +1029,24 @@ class _Bubble extends ConsumerWidget {
             : null,
         child: Container(
           constraints: BoxConstraints(
-            maxWidth: (MediaQuery.sizeOf(context).width * 0.78).clamp(0, 520),
+            maxWidth: (MediaQuery.sizeOf(context).width * 0.76).clamp(0, 480),
           ),
-          margin: const EdgeInsets.only(bottom: AppTheme.gapSm),
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppTheme.gapMd + 2,
-            vertical: AppTheme.gapSm + 2,
-          ),
+          margin: EdgeInsets.only(bottom: lastInRun ? AppTheme.gapMd : 3),
+          padding: media
+              ? const EdgeInsets.all(4)
+              : const EdgeInsets.fromLTRB(14, 9, 12, 7),
           decoration: BoxDecoration(
             color: mine ? colors.primary : colors.surface,
-            border: mine ? null : Border.all(color: context.palette.line),
-            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+            // A gentle top-to-bottom shade gives sent messages some depth.
+            gradient: mine
+                ? const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF2B7BEA), Color(0xFF1259C3)],
+                  )
+                : null,
+            boxShadow: mine ? null : _bubbleShadow(context),
+            borderRadius: _bubbleRadius(mine: mine, tail: lastInRun),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.end,
@@ -553,39 +1054,45 @@ class _Bubble extends ConsumerWidget {
             children: [
               body,
               const SizedBox(height: 2),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (m.masked && !m.deleted) ...[
-                    Tooltip(
-                      message: tr('Phone numbers and emails are hidden'),
-                      child: Icon(
-                        Icons.shield_outlined,
-                        size: 13,
+              Padding(
+                padding: media
+                    ? const EdgeInsets.fromLTRB(8, 0, 8, 4)
+                    : EdgeInsets.zero,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (m.masked && !m.deleted) ...[
+                      Tooltip(
+                        message: tr('Phone numbers and emails are hidden'),
+                        child: Icon(
+                          Icons.shield_outlined,
+                          size: 13,
+                          color: faint,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                    ],
+                    if (m.editedAt != null && !m.deleted) ...[
+                      Text(
+                        tr('Edited'),
+                        style: context.text.labelSmall!.copyWith(color: faint),
+                      ),
+                      const SizedBox(width: 4),
+                    ],
+                    Text(
+                      _clock(m.createdAt),
+                      style: context.text.labelSmall!.copyWith(
                         color: faint,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
-                    const SizedBox(width: 4),
+                    if (mine) ...[
+                      const SizedBox(width: 3),
+                      _Tick(state: m.state, seen: seen, color: faint),
+                    ],
                   ],
-                  if (m.editedAt != null && !m.deleted) ...[
-                    Text(
-                      tr('Edited'),
-                      style: context.text.labelSmall!.copyWith(color: faint),
-                    ),
-                    const SizedBox(width: 4),
-                  ],
-                  Text(
-                    _clock(m.createdAt),
-                    style: context.text.labelSmall!.copyWith(
-                      color: faint,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  if (mine) ...[
-                    const SizedBox(width: 4),
-                    _Tick(state: m.state, seen: seen, color: faint),
-                  ],
-                ],
+                ),
               ),
               if (m.state == SendState.failed)
                 Text(
@@ -740,7 +1247,7 @@ class _Tick extends StatelessWidget {
       label: label,
       child: Icon(
         icon,
-        size: 15,
+        size: 14,
         color: seen && state == SendState.sent
             ? const Color(0xFF7FD3FF)
             : color,
@@ -768,8 +1275,7 @@ class _CallRow extends StatelessWidget {
             vertical: AppTheme.gapXs + 2,
           ),
           decoration: BoxDecoration(
-            color: context.colors.surface,
-            border: Border.all(color: context.palette.line),
+            color: context.palette.tone(Tone.neutral).background,
             borderRadius: BorderRadius.circular(99),
           ),
           child: Row(
@@ -777,7 +1283,7 @@ class _CallRow extends StatelessWidget {
             children: [
               Icon(
                 missed ? Icons.call_missed_rounded : Icons.call_rounded,
-                size: 16,
+                size: 14,
                 color: missed && !mine
                     ? context.colors.error
                     : context.palette.muted,
@@ -785,7 +1291,9 @@ class _CallRow extends StatelessWidget {
               const SizedBox(width: AppTheme.gapXs),
               Text(
                 '${callLine(call, mine: mine)} · ${_clock(message.createdAt)}',
-                style: context.text.labelMedium,
+                style: context.text.labelSmall!.copyWith(
+                  color: context.palette.muted,
+                ),
               ),
             ],
           ),
@@ -852,28 +1360,70 @@ class _ComposerState extends ConsumerState<_Composer> {
     final choice = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
-      builder: (sheet) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
-              title: Text(tr('Photo from gallery')),
-              onTap: () => Navigator.pop(sheet, 'gallery'),
+      builder: (sheet) {
+        Widget option(String key, IconData icon, String label, Color color) =>
+            Expanded(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                onTap: () => Navigator.pop(sheet, key),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: AppTheme.gapMd),
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 56,
+                        height: 56,
+                        decoration: BoxDecoration(
+                          color: color.withValues(alpha: 0.12),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(icon, color: color, size: 26),
+                      ),
+                      const SizedBox(height: AppTheme.gapSm),
+                      Text(
+                        label,
+                        textAlign: TextAlign.center,
+                        style: context.text.labelMedium,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppTheme.gapLg,
+              0,
+              AppTheme.gapLg,
+              AppTheme.gapLg,
             ),
-            ListTile(
-              leading: const Icon(Icons.photo_camera_outlined),
-              title: Text(tr('Take a photo')),
-              onTap: () => Navigator.pop(sheet, 'camera'),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                option(
+                  'gallery',
+                  Icons.photo_library_rounded,
+                  tr('Photo from gallery'),
+                  const Color(0xFF7C3AED),
+                ),
+                option(
+                  'camera',
+                  Icons.photo_camera_rounded,
+                  tr('Take a photo'),
+                  const Color(0xFFDB2777),
+                ),
+                option(
+                  'location',
+                  Icons.location_on_rounded,
+                  tr('Share my location'),
+                  const Color(0xFF059669),
+                ),
+              ],
             ),
-            ListTile(
-              leading: const Icon(Icons.my_location_rounded),
-              title: Text(tr('Share my location')),
-              onTap: () => Navigator.pop(sheet, 'location'),
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
     switch (choice) {
       case 'gallery' || 'camera':
@@ -980,6 +1530,11 @@ class _ComposerState extends ConsumerState<_Composer> {
     await _run(() => _chat.sendVoice(bytes, ms));
   }
 
+  OutlineInputBorder _pill(Color color) => OutlineInputBorder(
+    borderRadius: BorderRadius.circular(24),
+    borderSide: BorderSide(color: color),
+  );
+
   @override
   Widget build(BuildContext context) {
     final c = widget.conversation;
@@ -992,13 +1547,13 @@ class _ComposerState extends ConsumerState<_Composer> {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.all(AppTheme.gapSm),
+          padding: const EdgeInsets.fromLTRB(4, 8, 10, 8),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               if (_showReplies)
                 SizedBox(
-                  height: 44,
+                  height: 48,
                   child: ListView(
                     scrollDirection: Axis.horizontal,
                     children: [
@@ -1046,19 +1601,13 @@ class _ComposerState extends ConsumerState<_Composer> {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     IconButton(
-                      tooltip: tr('Quick replies'),
-                      isSelected: _showReplies,
-                      onPressed: () =>
-                          setState(() => _showReplies = !_showReplies),
-                      icon: const Icon(Icons.bolt_outlined),
-                      selectedIcon: const Icon(Icons.bolt_rounded),
-                    ),
-                    IconButton(
                       tooltip: tr('Send a photo or location'),
                       onPressed: _busy ? null : _attach,
-                      icon: const Icon(Icons.add_circle_outline_rounded),
+                      color: context.palette.muted,
+                      icon: const Icon(Icons.add_rounded, size: 26),
                     ),
                     Expanded(
+                      // A rounded field with quick replies tucked inside.
                       child: TextField(
                         controller: _input,
                         focusNode: _focus,
@@ -1066,9 +1615,35 @@ class _ComposerState extends ConsumerState<_Composer> {
                         maxLines: 5,
                         maxLength: 1000,
                         textCapitalization: TextCapitalization.sentences,
+                        style: context.text.bodyLarge,
                         decoration: InputDecoration(
                           hintText: tr('Write a message'),
                           counterText: '',
+                          isDense: true,
+                          filled: true,
+                          fillColor: context.palette.page,
+                          contentPadding: const EdgeInsets.fromLTRB(
+                            16,
+                            11,
+                            4,
+                            11,
+                          ),
+                          border: _pill(Colors.transparent),
+                          enabledBorder: _pill(Colors.transparent),
+                          focusedBorder: _pill(context.palette.line),
+                          suffixIcon: IconButton(
+                            tooltip: tr('Quick replies'),
+                            isSelected: _showReplies,
+                            color: context.palette.muted,
+                            onPressed: () =>
+                                setState(() => _showReplies = !_showReplies),
+                            icon: const Icon(Icons.bolt_outlined, size: 22),
+                            selectedIcon: Icon(
+                              Icons.bolt_rounded,
+                              size: 22,
+                              color: context.colors.primary,
+                            ),
+                          ),
                         ),
                         onChanged: (_) {
                           setState(() {});
@@ -1078,18 +1653,25 @@ class _ComposerState extends ConsumerState<_Composer> {
                       ),
                     ),
                     const SizedBox(width: AppTheme.gapSm),
-                    if (_input.text.trim().isEmpty)
-                      IconButton.filledTonal(
-                        tooltip: tr('Record a voice message'),
-                        onPressed: _startRecording,
-                        icon: const Icon(Icons.mic_none_rounded),
-                      )
-                    else
-                      IconButton.filled(
-                        tooltip: tr('Send'),
-                        onPressed: _sendText,
-                        icon: const Icon(Icons.send_rounded),
+                    // One round button: microphone while empty, send once
+                    // there is text.
+                    IconButton.filled(
+                      tooltip: _input.text.trim().isEmpty
+                          ? tr('Record a voice message')
+                          : tr('Send'),
+                      onPressed: _input.text.trim().isEmpty
+                          ? _startRecording
+                          : _sendText,
+                      style: IconButton.styleFrom(
+                        fixedSize: const Size(46, 46),
                       ),
+                      icon: Icon(
+                        _input.text.trim().isEmpty
+                            ? Icons.mic_rounded
+                            : Icons.send_rounded,
+                        size: 22,
+                      ),
+                    ),
                   ],
                 ),
             ],

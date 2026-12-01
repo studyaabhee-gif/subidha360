@@ -184,7 +184,7 @@ final class ChatControllerProvider
   }
 }
 
-String _$chatControllerHash() => r'd8d8b8e78eee320471244122ff54c1719aa3ed4e';
+String _$chatControllerHash() => r'2826a6338b0955a86859f6f58e327fa639085ad2';
 
 /// One open conversation: its messages, kept current by live events.
 

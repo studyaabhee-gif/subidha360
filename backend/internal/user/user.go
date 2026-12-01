@@ -39,6 +39,8 @@ type User struct {
 	Suspension      *Suspension      `bson:"suspension,omitempty" json:"suspension,omitempty"`
 	ProviderProfile *ProviderProfile `bson:"provider_profile,omitempty" json:"provider_profile,omitempty"`
 	// These sit outside ProviderProfile so editing a profile cannot reset them.
+	// EmergencyContact is texted when this person presses SOS during a job.
+	EmergencyContact *EmergencyContact `bson:"emergency_contact,omitempty" json:"emergency_contact,omitempty"`
 	// FavoriteProviderIDs are providers this user wants to hire again.
 	FavoriteProviderIDs []string `bson:"favorite_provider_ids,omitempty" json:"favorite_provider_ids,omitempty"`
 	// BlockedIDs are people this user blocked. BlockPeers holds everyone on
@@ -236,6 +238,28 @@ func (r *Repo) SetProviderProfile(ctx context.Context, id string, p ProviderProf
 }
 
 // SetDisplayName changes the name others see.
+// EmergencyContact is someone to tell when a person asks for help.
+type EmergencyContact struct {
+	Name  string `bson:"name" json:"name"`
+	Phone string `bson:"phone" json:"phone"`
+}
+
+// SetEmergencyContact saves the contact, or removes it when nil.
+func (r *Repo) SetEmergencyContact(ctx context.Context, id string, c *EmergencyContact) error {
+	update := bson.M{"$unset": bson.M{"emergency_contact": ""}}
+	if c != nil {
+		update = bson.M{"$set": bson.M{"emergency_contact": c}}
+	}
+	res, err := r.users.UpdateOne(ctx, bson.M{"_id": id}, update)
+	if err != nil {
+		return fmt.Errorf("set emergency contact: %w", err)
+	}
+	if res.MatchedCount == 0 {
+		return apperr.NotFound("user_not_found", "user not found")
+	}
+	return nil
+}
+
 func (r *Repo) SetDisplayName(ctx context.Context, id, name string) error {
 	res, err := r.users.UpdateOne(ctx, bson.M{"_id": id}, bson.M{"$set": bson.M{"display_name": name}})
 	if err != nil {
@@ -361,14 +385,21 @@ func (r *Repo) Block(ctx context.Context, id, otherID string) error {
 	}
 	res, err := r.users.UpdateOne(ctx, bson.M{
 		"_id": id, fmt.Sprintf("blocked_ids.%d", maxBlocks-1): bson.M{"$exists": false},
-	}, bson.M{"$addToSet": bson.M{"blocked_ids": otherID, "block_peers": otherID}})
+	}, bson.M{
+		"$addToSet": bson.M{"blocked_ids": otherID, "block_peers": otherID},
+		// Someone blocked is no longer saved, on either side.
+		"$pull": bson.M{"favorite_provider_ids": otherID},
+	})
 	if err != nil {
 		return fmt.Errorf("block: %w", err)
 	}
 	if res.MatchedCount == 0 {
 		return apperr.Conflict("too_many_blocks", "unblock someone before blocking another person")
 	}
-	if _, err := r.users.UpdateOne(ctx, bson.M{"_id": otherID}, bson.M{"$addToSet": bson.M{"block_peers": id}}); err != nil {
+	if _, err := r.users.UpdateOne(ctx, bson.M{"_id": otherID}, bson.M{
+		"$addToSet": bson.M{"block_peers": id},
+		"$pull":     bson.M{"favorite_provider_ids": id},
+	}); err != nil {
 		return fmt.Errorf("block peer: %w", err)
 	}
 	return nil

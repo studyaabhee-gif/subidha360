@@ -3,22 +3,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/extensions/context_extensions.dart';
-import '../../../core/extensions/date_extensions.dart';
 import '../../../core/extensions/money_extensions.dart';
 import '../../../core/l10n/tr.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/photo.dart';
-import '../../../core/widgets/schedule_picker.dart';
 import '../../../core/widgets/ui.dart';
 import '../../auth/providers/auth_controller.dart';
+import '../../chat/presentation/chat_widgets.dart';
 import '../../chat/presentation/chats_screen.dart';
 import '../../jobs/domain/categories.dart';
 import '../../jobs/domain/job.dart';
 import '../../jobs/domain/job_guidance.dart';
+import '../../jobs/presentation/favorites_screen.dart';
+import '../../jobs/presentation/provider_summary.dart';
 import '../../jobs/providers/job_providers.dart';
 import '../../notifications/data/notification_repository.dart';
 import '../../wallet/data/wallet_repository.dart';
-import '../../wallet/domain/wallet.dart';
 import 'dashboard_widgets.dart';
 
 /// Jobs where the customer has something to do now.
@@ -45,17 +45,6 @@ class SeekerDashboard extends ConsumerWidget {
         .where((j) => j.status == JobStatus.completed && !j.reviewed)
         .take(3)
         .toList();
-    final upcoming =
-        active
-            .where(
-              (j) =>
-                  j.status == JobStatus.accepted ||
-                  j.status == JobStatus.inProgress,
-            )
-            .toList()
-          ..sort(
-            (a, b) => (a.preferredDate ?? '').compareTo(b.preferredDate ?? ''),
-          );
     final bookAgain = <int, Job>{};
     for (final j in jobs.where((j) => j.status == JobStatus.completed)) {
       bookAgain.putIfAbsent(j.categoryId, () => j);
@@ -71,6 +60,7 @@ class SeekerDashboard extends ConsumerWidget {
       onRefresh: () async {
         ref.invalidate(walletProvider);
         ref.invalidate(favoritesProvider);
+        ref.invalidate(pastWorkProvider);
         ref.invalidate(inboxProvider);
         ref.invalidate(myJobsProvider);
         await ref.read(myJobsProvider.future);
@@ -86,23 +76,21 @@ class SeekerDashboard extends ConsumerWidget {
               value: loaded ? '${active.length}' : '…',
               onTap: () => onOpenTab(1),
             ),
+            // One colour for all four: they are figures, not warnings.
             StatBox(
               icon: Icons.sell_outlined,
-              tone: Tone.info,
               label: tr('Bids to compare'),
               value: loaded ? '$bidsWaiting' : '…',
               onTap: () => onOpenTab(1),
             ),
             StatBox(
               icon: Icons.lock_outline_rounded,
-              tone: Tone.warning,
               label: tr('Held for jobs'),
               value: loaded ? onHold.asRupeesShort : '…',
               onTap: () => onOpenTab(2),
             ),
             StatBox(
               icon: Icons.task_alt_rounded,
-              tone: Tone.success,
               label: tr('Jobs done'),
               value: loaded ? '${completed.length}' : '…',
               onTap: () => onOpenTab(1),
@@ -110,40 +98,39 @@ class SeekerDashboard extends ConsumerWidget {
           ],
         ),
         if (active.isEmpty) const _Services(),
-        DashSection(
-          title: tr('Needs your attention'),
-          padded: todo.isEmpty && toReview.isEmpty,
-          child: todo.isEmpty && toReview.isEmpty
-              ? QuietNote(tr('Nothing needs you right now.'))
-              : Column(
-                  children: [
-                    for (final j in todo) ActionRow(job: j, seeker: true),
-                    for (final j in toReview)
-                      ListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: AppTheme.gapLg,
-                        ),
-                        onTap: () => context.push('/jobs/${j.id}'),
-                        leading: const IconTile(
-                          icon: Icons.star_outline_rounded,
-                          tone: Tone.warning,
-                          size: 42,
-                        ),
-                        title: Text(
-                          tr('Rate your provider'),
-                          style: context.text.titleSmall,
-                        ),
-                        subtitle: Text(
-                          j.description,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        trailing: const Icon(Icons.chevron_right_rounded),
-                      ),
-                    const SizedBox(height: AppTheme.gapSm),
-                  ],
-                ),
-        ),
+        // Shown only when there is something to do.
+        if (todo.isNotEmpty || toReview.isNotEmpty)
+          DashSection(
+            title: tr('Needs your attention'),
+            child: Column(
+              children: [
+                for (final j in todo) ActionRow(job: j, seeker: true),
+                for (final j in toReview)
+                  ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: AppTheme.gapLg,
+                    ),
+                    onTap: () => context.push('/jobs/${j.id}'),
+                    leading: const IconTile(
+                      icon: Icons.star_outline_rounded,
+                      tone: Tone.warning,
+                      size: 42,
+                    ),
+                    title: Text(
+                      tr('Rate your provider'),
+                      style: context.text.titleSmall,
+                    ),
+                    subtitle: Text(
+                      j.description,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                  ),
+                const SizedBox(height: AppTheme.gapSm),
+              ],
+            ),
+          ),
         DashSection(
           title: active.isEmpty
               ? tr('Your jobs')
@@ -169,7 +156,6 @@ class SeekerDashboard extends ConsumerWidget {
                 ),
         ),
         if (active.isNotEmpty) const _Services(),
-        RecentActivity(onSeeAll: () => onOpenTab(3)),
         if (bookAgain.isNotEmpty)
           DashSection(
             title: tr('Book again'),
@@ -188,56 +174,9 @@ class SeekerDashboard extends ConsumerWidget {
           ),
       ],
       side: [
+        // Activity and payments have their own tabs, and visit times are on
+        // each job card, so the home page keeps to what needs acting on.
         _WalletCard(onOpen: () => onOpenTab(2)),
-        _RecentPayments(onSeeAll: () => onOpenTab(2)),
-        DashSection(
-          title: tr('Upcoming visits'),
-          child: upcoming.isEmpty
-              ? QuietNote(
-                  tr('Booked visits will show here.'),
-                  icon: Icons.event_outlined,
-                )
-              : Column(
-                  children: [
-                    for (final j in upcoming.take(3))
-                      InkWell(
-                        onTap: () => context.push('/jobs/${j.id}'),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 6),
-                          child: Row(
-                            children: [
-                              const IconTile(
-                                icon: Icons.event_available_outlined,
-                                size: 38,
-                              ),
-                              const SizedBox(width: AppTheme.gapMd),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      scheduleLabel(
-                                        j.preferredDate,
-                                        j.preferredSlot,
-                                      ),
-                                      style: context.text.titleSmall,
-                                    ),
-                                    Text(
-                                      categoryOf(j.categoryId).name,
-                                      style: context.text.bodySmall!.copyWith(
-                                        color: context.palette.muted,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-        ),
         const _Favourites(),
         if (loaded && completed.isEmpty)
           DashSection(
@@ -387,76 +326,6 @@ class _Services extends StatelessWidget {
   }
 }
 
-/// The last few wallet movements, so nobody has to open the wallet to check
-/// a payment went through.
-class _RecentPayments extends ConsumerWidget {
-  const _RecentPayments({required this.onSeeAll});
-
-  final VoidCallback onSeeAll;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final items = ref.watch(walletProvider).value?.transactions ?? const [];
-    final muted = context.text.bodySmall!.copyWith(
-      color: context.palette.muted,
-    );
-    return DashSection(
-      title: tr('Recent payments'),
-      action: items.isEmpty ? null : tr('See all'),
-      onAction: onSeeAll,
-      child: items.isEmpty
-          ? QuietNote(
-              tr('Money you add, pay and get back shows here.'),
-              icon: Icons.receipt_long_outlined,
-            )
-          : Column(
-              children: [
-                for (final t in items.take(4))
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Row(
-                      children: [
-                        IconTile(
-                          icon: t.amountPaisa >= 0
-                              ? Icons.south_west_rounded
-                              : Icons.north_east_rounded,
-                          tone: t.amountPaisa >= 0
-                              ? Tone.success
-                              : Tone.neutral,
-                          size: 34,
-                        ),
-                        const SizedBox(width: AppTheme.gapMd),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                tr(
-                                  transactionLabels[t.transactionType] ??
-                                      t.transactionType,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: context.text.bodyMedium,
-                              ),
-                              Text(t.createdAt.timeAgo(), style: muted),
-                            ],
-                          ),
-                        ),
-                        Text(
-                          '${t.amountPaisa >= 0 ? '+' : '−'}'
-                          '${t.amountPaisa.abs().asRupeesShort}',
-                          style: context.text.titleSmall,
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-    );
-  }
-}
-
 class _WalletCard extends ConsumerWidget {
   const _WalletCard({required this.onOpen});
 
@@ -521,30 +390,44 @@ class _Favourites extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final rows = ref.watch(favoritesProvider).value ?? const [];
+    final past = ref.watch(pastWorkProvider).value ?? const {};
     return DashSection(
-      title: tr('Favourite providers'),
+      title: tr('Saved providers'),
       action: rows.isEmpty ? null : tr('See all'),
       onAction: () => context.push('/favorites'),
       child: rows.isEmpty
           ? QuietNote(
-              tr('Tap the heart on a provider you liked to book them again.'),
-              icon: Icons.favorite_border_rounded,
+              tr(
+                'Tap the bookmark on a provider you liked to message them '
+                'or book them again.',
+              ),
+              icon: Icons.bookmark_border_rounded,
             )
           : Column(
               children: [
                 for (final p in rows.take(3))
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: CircleAvatar(
-                      backgroundColor: context.colors.primaryContainer,
-                      foregroundColor: context.colors.onPrimaryContainer,
-                      child: Text(initials(p.name)),
-                    ),
+                    onTap: () => showProviderSheet(context, p.id),
+                    leading: PersonAvatar(name: p.name, size: 40),
                     title: Text(p.name, style: context.text.titleSmall),
-                    trailing: TextButton(
-                      onPressed: () =>
-                          context.push('/jobs/new?provider=${p.id}'),
-                      child: Text(tr('Book')),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: tr('Message'),
+                          onPressed: () =>
+                              messageSavedProvider(context, ref, p.id),
+                          icon: const Icon(Icons.chat_bubble_outline_rounded),
+                        ),
+                        TextButton(
+                          onPressed: () =>
+                              context.push(bookAgainPath(p.id, past[p.id])),
+                          child: Text(
+                            past[p.id] == null ? tr('Book') : tr('Book again'),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
               ],

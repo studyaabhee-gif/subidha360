@@ -211,12 +211,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           IconButton(
             tooltip: tr('Services'),
             onPressed: () => context.push('/services'),
-            icon: const Icon(Icons.grid_view_rounded),
+            icon: const Icon(Icons.search_rounded),
           ),
           IconButton(
             tooltip: tr('Help and support'),
             onPressed: () => context.push('/help'),
-            icon: const Icon(Icons.support_agent_outlined),
+            icon: const Icon(Icons.help_outline_rounded),
           ),
           const SizedBox(width: AppTheme.gapXs),
         ],

@@ -13,6 +13,11 @@ _User _$UserFromJson(Map<String, dynamic> json) => _User(
   displayName: json['display_name'] as String? ?? '',
   isVerified: json['is_verified'] as bool? ?? false,
   isAdmin: json['is_admin'] as bool? ?? false,
+  emergencyContact: json['emergency_contact'] == null
+      ? null
+      : EmergencyContact.fromJson(
+          json['emergency_contact'] as Map<String, dynamic>,
+        ),
 );
 
 Map<String, dynamic> _$UserToJson(_User instance) => <String, dynamic>{
@@ -22,4 +27,14 @@ Map<String, dynamic> _$UserToJson(_User instance) => <String, dynamic>{
   'display_name': instance.displayName,
   'is_verified': instance.isVerified,
   'is_admin': instance.isAdmin,
+  'emergency_contact': instance.emergencyContact?.toJson(),
 };
+
+_EmergencyContact _$EmergencyContactFromJson(Map<String, dynamic> json) =>
+    _EmergencyContact(
+      name: json['name'] as String,
+      phone: json['phone'] as String,
+    );
+
+Map<String, dynamic> _$EmergencyContactToJson(_EmergencyContact instance) =>
+    <String, dynamic>{'name': instance.name, 'phone': instance.phone};

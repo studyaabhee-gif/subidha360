@@ -155,7 +155,7 @@ func TestAverageRatingAcrossJobs(t *testing.T) {
 	h.topUp(seeker, 50000)
 	second := h.createJob(seeker, ktmLat, ktmLng, plumbing)
 	h.must(200, "POST", "/v1/jobs/"+second+"/bids/"+h.bid(provider, second, 50000)+"/accept", seeker.access, nil)
-	h.must(200, "POST", "/v1/jobs/"+second+"/start", provider.access, nil)
+	h.startWork(seeker, provider, second)
 	h.must(200, "POST", "/v1/jobs/"+second+"/confirm", provider.access, nil)
 	h.must(200, "POST", "/v1/jobs/"+second+"/confirm", seeker.access, nil)
 	h.must(201, "POST", "/v1/jobs/"+second+"/review", seeker.access, review(2))

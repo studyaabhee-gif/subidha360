@@ -10,6 +10,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/ui.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../auth/providers/auth_controller.dart';
+import '../../jobs/presentation/safety_widgets.dart';
 import '../../provider/presentation/provider_tools.dart';
 import '../data/account_api.dart';
 import 'dashboard_widgets.dart';
@@ -153,14 +154,26 @@ class ProfileTab extends ConsumerWidget {
               subtitle: name.isEmpty ? tr('Not set') : name,
               onTap: () => _editName(context, ref),
             ),
+            _Row(
+              icon: Icons.contact_emergency_outlined,
+              title: tr('Emergency contact'),
+              subtitle:
+                  ref
+                      .watch(authControllerProvider)
+                      .value
+                      ?.emergencyContact
+                      ?.name ??
+                  tr('Texted if you press SOS during a job'),
+              onTap: () => showEmergencyContactSheet(context),
+            ),
           ],
         ),
         _Group(
           title: tr('Your activity'),
           rows: [
             _Row(
-              icon: Icons.favorite_border_rounded,
-              title: tr('Favourite providers'),
+              icon: Icons.bookmark_border_rounded,
+              title: tr('Saved providers'),
               onTap: () => context.push('/favorites'),
             ),
             if (canProvide)

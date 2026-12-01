@@ -83,6 +83,11 @@ type Job struct {
 	WarrantyEndsAt *time.Time     `bson:"warranty_ends_at,omitempty" json:"warranty_ends_at,omitempty"`
 	WarrantyClaim  *WarrantyClaim `bson:"warranty_claim,omitempty" json:"warranty_claim,omitempty"`
 	Reviewed       bool           `bson:"reviewed" json:"reviewed"`
+	// StartCode is the door code the customer gives the provider, who must
+	// enter it to start work. It is never sent in a job; the customer asks
+	// for it separately.
+	StartCode      string `bson:"start_code,omitempty" json:"-"`
+	StartCodeTries int    `bson:"start_code_tries,omitempty" json:"-"`
 	// ReleaseReminderSentAt stops the auto-release reminder being sent twice.
 	ReleaseReminderSentAt *time.Time `bson:"release_reminder_sent_at,omitempty" json:"-"`
 	// EscrowReviewRequired marks a job the seeker cancelled mid-work: its escrow
@@ -590,7 +595,10 @@ func (s *Service) Take(ctx context.Context, providerID, id string) (*Job, error)
 }
 
 // Start marks work as begun. Only the assigned provider can do this.
-func (s *Service) Start(ctx context.Context, providerID, id string) error {
+func (s *Service) Start(ctx context.Context, providerID, id, code string) error {
+	if err := s.checkStartCode(ctx, providerID, id, code); err != nil {
+		return err
+	}
 	return mongodb.Tx(ctx, s.client, func(ctx context.Context) error {
 		err := s.transition(ctx, bson.M{"_id": id, "provider_id": providerID},
 			[]Status{StatusAccepted}, StatusInProgress, nil)

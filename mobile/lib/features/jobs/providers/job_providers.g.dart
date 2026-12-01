@@ -381,6 +381,52 @@ final class FavoritesProvider
 
 String _$favoritesHash() => r'bd2f4e9b8f424c07a79277a4f08120c0452cf5a7';
 
+/// Past work keyed by provider id.
+
+@ProviderFor(pastWork)
+final pastWorkProvider = PastWorkProvider._();
+
+/// Past work keyed by provider id.
+
+final class PastWorkProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<Map<String, PastWork>>,
+          Map<String, PastWork>,
+          FutureOr<Map<String, PastWork>>
+        >
+    with
+        $FutureModifier<Map<String, PastWork>>,
+        $FutureProvider<Map<String, PastWork>> {
+  /// Past work keyed by provider id.
+  PastWorkProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'pastWorkProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$pastWorkHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<Map<String, PastWork>> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<Map<String, PastWork>> create(Ref ref) {
+    return pastWork(ref);
+  }
+}
+
+String _$pastWorkHash() => r'62b92e3bdcdb739a35759defecd9b169eb92fb08';
+
 @ProviderFor(providerDetail)
 final providerDetailProvider = ProviderDetailFamily._();
 

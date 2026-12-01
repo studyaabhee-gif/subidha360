@@ -329,7 +329,7 @@ func TestFullLifecycleSettlesEscrow(t *testing.T) {
 	h.wantBalance(wallet.UserAccount(seeker.id), 50000)
 	h.wantBalance(wallet.EscrowAccount(jobID), 50000)
 
-	h.must(200, "POST", "/v1/jobs/"+jobID+"/start", provider.access, nil)
+	h.startWork(seeker, provider, jobID)
 
 	m := h.must(200, "POST", "/v1/jobs/"+jobID+"/confirm", seeker.access, nil)
 	if m["status"] != "IN_PROGRESS" {
@@ -437,7 +437,7 @@ func TestConcurrentConfirmationsSettleOnce(t *testing.T) {
 	h.topUp(seeker, 50000)
 	jobID := h.createJob(seeker, ktmLat, ktmLng, plumbing)
 	h.must(200, "POST", "/v1/jobs/"+jobID+"/bids/"+h.bid(provider, jobID, 50000)+"/accept", seeker.access, nil)
-	h.must(200, "POST", "/v1/jobs/"+jobID+"/start", provider.access, nil)
+	h.startWork(seeker, provider, jobID)
 
 	var wg sync.WaitGroup
 	for _, a := range []account{seeker, provider} {
@@ -495,7 +495,7 @@ func TestCancelDuringWorkKeepsEscrowForReview(t *testing.T) {
 	h.topUp(seeker, 50000)
 	jobID := h.createJob(seeker, ktmLat, ktmLng, plumbing)
 	h.must(200, "POST", "/v1/jobs/"+jobID+"/bids/"+h.bid(provider, jobID, 50000)+"/accept", seeker.access, nil)
-	h.must(200, "POST", "/v1/jobs/"+jobID+"/start", provider.access, nil)
+	h.startWork(seeker, provider, jobID)
 
 	m := h.must(200, "POST", "/v1/jobs/"+jobID+"/cancel", seeker.access, map[string]string{"reason": "Dispute"})
 

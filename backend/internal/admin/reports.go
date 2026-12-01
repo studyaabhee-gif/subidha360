@@ -9,6 +9,7 @@ import (
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"subidha360/backend/internal/apperr"
 	"subidha360/backend/internal/catalog"
@@ -447,9 +448,14 @@ type Overview struct {
 		Unmatched           int64 `json:"unmatched_jobs"`
 		UnverifiedProviders int64 `json:"unverified_providers"`
 		IdentityChecks      int64 `json:"identity_checks"`
-		Withdrawals         int64 `json:"withdrawals"`
-		Support             int64 `json:"support"`
-		Flags               int64 `json:"flags"`
+		// OldestCheckSince is when the longest-waiting identity check was
+		// sent. The aim is to decide every check within one working day.
+		OldestCheckSince *time.Time `json:"oldest_check_since,omitempty"`
+		// SOS counts help requests no admin has reviewed yet.
+		SOS         int64 `json:"sos"`
+		Withdrawals int64 `json:"withdrawals"`
+		Support     int64 `json:"support"`
+		Flags       int64 `json:"flags"`
 	} `json:"attention"`
 	Money  *Money `json:"money"`
 	Last30 Day    `json:"last_30_days"`
@@ -477,6 +483,7 @@ func (s *Service) Overview(ctx context.Context) (*Overview, error) {
 		{s.withdrawals, bson.M{"status": payout.StatusPending}, &o.Attention.Withdrawals},
 		{s.threads, bson.M{"status": "OPEN", "unread_by_staff": true}, &o.Attention.Support},
 		{s.flags, bson.M{"status": "OPEN"}, &o.Attention.Flags},
+		{s.flags, bson.M{"status": "OPEN", "reason": "sos"}, &o.Attention.SOS},
 		{s.users, bson.M{"has_provider_profile": true, "is_verified": bson.M{"$ne": true}, "suspension": bson.M{"$exists": false}}, &o.Attention.UnverifiedProviders},
 	}
 	for _, c := range counts {
@@ -485,6 +492,16 @@ func (s *Service) Overview(ctx context.Context) (*Overview, error) {
 			return nil, fmt.Errorf("count %s: %w", c.c.Name(), err)
 		}
 		*c.dst = n
+	}
+	if o.Attention.IdentityChecks > 0 {
+		var oldest user.User
+		err := s.users.FindOne(ctx, bson.M{"verification.status": user.CheckPending},
+			options.FindOne().SetSort(bson.D{{Key: "verification.submitted_at", Value: 1}}).
+				SetProjection(bson.M{"verification.submitted_at": 1})).Decode(&oldest)
+		if err == nil && oldest.Verification != nil {
+			at := oldest.Verification.SubmittedAt
+			o.Attention.OldestCheckSince = &at
+		}
 	}
 
 	cur, err := s.jobs.Aggregate(ctx, bson.A{bson.M{"$group": bson.M{"_id": "$status", "n": bson.M{"$sum": 1}}}})

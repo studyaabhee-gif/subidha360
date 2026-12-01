@@ -77,7 +77,8 @@ Send `Authorization: Bearer <access_token>` on everything except the first three
 | `POST /v1/jobs/{id}/bids` | Place your bid |
 | `GET /v1/jobs/{id}/bids` | All bids (seeker) or your own (provider) |
 | `POST /v1/jobs/{id}/bids/{bidID}/accept` | Pick a winner and move funds to escrow |
-| `POST /v1/jobs/{id}/start` | Provider begins work |
+| `POST /v1/jobs/{id}/start` | Provider begins work, with the customer's start `code`. Five wrong codes lock it until the customer makes a new one |
+| `GET`, `POST /v1/jobs/{id}/start-code` | Customer only: the 4-digit start code for a hired job, or a new one |
 | `POST /v1/jobs/{id}/confirm` | Confirm completion; the second party's confirmation settles escrow |
 | `POST /v1/jobs/{id}/cancel` | Cancel with a required `reason` |
 | `POST /v1/jobs/{id}/dispute` | Stop auto-release and send the job to an admin |
@@ -100,8 +101,10 @@ Send `Authorization: Bearer <access_token>` on everything except the first three
 | `GET` and `DELETE /v1/jobs/{id}/photos/{photoID}` | Read a photo, or let the seeker remove it |
 | `POST /v1/jobs/{id}/reschedule` | Move the time, up to 3 times, until work starts |
 | `PUT`, `GET` and `DELETE /v1/jobs/{id}/tracking` | Share, read or stop the assigned provider's live position |
-| `GET /v1/me/favorites` | Your favourite providers |
-| `PUT` and `DELETE /v1/me/favorites/{id}` | Add or remove a favourite |
+| `GET /v1/me/favorites` | Your saved providers |
+| `PUT` and `DELETE /v1/me/favorites/{id}` | Save a provider, or remove them |
+| `POST /v1/me/favorites/{id}/chat` | Open your direct chat with a saved provider |
+| `GET /v1/me/past-work` | Per provider: your finished jobs with them and the latest one, for booking again |
 | `GET /v1/providers/{id}` | A provider's public profile and reviews |
 | `PUT /v1/me/devices` | Register a push `token` and `platform` (`android` or `ios`) |
 | `DELETE /v1/me/devices` | Remove a push `token`; call before logout |
@@ -216,6 +219,8 @@ and photo in the app.
 | `GET`, `POST /v1/support/threads` | Your conversations, or start one (`topic`, `subject`, `body`, optional `job_id`) |
 | `GET /v1/support/threads/{id}`, `POST .../messages` | Read or reply |
 | `POST /v1/jobs/{id}/report` | Report the other party (`reason`, `details`) |
+| `POST /v1/jobs/{id}/sos` | Ask for urgent help on a booked or running job (optional `lat`, `lng`). Alerts admins live and texts the person's emergency contact. A second press within 2 minutes is the same alert |
+| `PUT`, `DELETE /v1/me/emergency-contact` | Set (`name`, `phone` as a Nepal mobile) or remove who is texted on SOS |
 | `GET /v1/admin/support?status=`, `GET /v1/admin/support/{id}` | The inbox and one conversation |
 | `POST /v1/admin/support/{id}/messages` and `/close` | Reply or close |
 | `GET /v1/admin/flags?status=&person=`, `POST /v1/admin/flags/{id}/review` | Flags, and closing one with an `outcome` |
@@ -258,6 +263,14 @@ Each chat is one customer and one provider about one job. While a job takes
 bids, the customer and every provider offered it can ask each other
 questions. Once a provider is hired, only their chat stays open; the others
 become read-only. Chats close when the job ends but stay readable.
+
+**Saved providers.** A customer who saves a provider can also message and
+call them directly, with no job. Only the customer can start this chat, so
+providers cannot message people who never asked. It stays open while the
+provider is saved: removing them closes it, and saving them again reopens it
+with the history kept. Blocking also removes the provider from the saved
+list. `GET /v1/me/past-work` gives, per provider, the last finished job, so
+the app can offer "Book again" with the same details.
 
 **Live connection.** The app asks for a one-minute ticket, then opens
 `/v1/realtime?ticket=…`, so its sign-in token never appears in a URL. The

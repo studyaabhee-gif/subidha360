@@ -9,7 +9,6 @@ import '../../../core/extensions/layout_extensions.dart';
 import '../../../core/extensions/money_extensions.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/schedule_picker.dart';
 import '../../../core/widgets/ui.dart';
 import '../../auth/providers/auth_controller.dart';
@@ -30,6 +29,7 @@ import 'provider_summary.dart';
 import '../../support/presentation/support_screens.dart';
 import 'reschedule_sheet.dart';
 import 'review_sheet.dart';
+import 'safety_widgets.dart';
 
 class JobDetailScreen extends ConsumerStatefulWidget {
   const JobDetailScreen({required this.jobId, super.key});
@@ -247,6 +247,8 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
               context.canPop() ? context.pop() : context.go('/home'),
         ),
         actions: [
+          if (job case AsyncData(:final value) when sosAvailable(value, userId))
+            SosButton(job: value),
           if (job case AsyncData(:final value))
             PopupMenuButton<String>(
               tooltip: tr('More'),
@@ -302,6 +304,13 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
     );
   }
 
+  /// Work starts only with the customer's code, given at the door.
+  Future<void> _start(Job job) async {
+    final code = await askStartCode(context);
+    if (code == null) return;
+    await _run(() => _jobs.start(job.id, code), tr('Work started'));
+  }
+
   List<Widget> _buttons(Job job, String userId) {
     final seeker = job.isSeeker(userId);
     final assigned = job.isAssignedProvider(userId);
@@ -330,9 +339,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
         ),
       if (assigned && job.status == JobStatus.accepted)
         FilledButton(
-          onPressed: _busy
-              ? null
-              : () => _run(() => _jobs.start(job.id), tr('Work started')),
+          onPressed: _busy ? null : () => _start(job),
           child: Text(tr('Start work')),
         ),
       if (inProgress && (seeker || assigned) && !confirmed)
@@ -460,11 +467,6 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
     );
 
     return [
-      ClipRRect(
-        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-        child: SizedBox(height: 150, child: AppPhoto(category.banner)),
-      ),
-      const SizedBox(height: AppTheme.gapMd),
       AppCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -505,6 +507,12 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
+                  // Line up with the facts above rather than indenting.
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 0),
+                    minimumSize: const Size(0, 40),
+                    tapTargetSize: MaterialTapTargetSize.padded,
+                  ),
                   onPressed: _busy ? null : () => _reschedule(job),
                   icon: const Icon(Icons.edit_calendar_outlined, size: 18),
                   label: Text(tr('Change time')),
@@ -517,6 +525,12 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
           ],
         ),
       ),
+      // Once someone is hired, the customer holds the code that lets them
+      // start.
+      if (seeker && job.status == JobStatus.accepted) ...[
+        const SizedBox(height: AppTheme.gapLg),
+        StartCodeCard(jobId: job.id),
+      ],
       if (job.photoIds.isNotEmpty || (seeker && job.canChange)) ...[
         const SizedBox(height: AppTheme.gapLg),
         JobPhotos(job: job, seeker: seeker),

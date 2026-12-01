@@ -158,6 +158,7 @@ class _ProviderSheet extends ConsumerWidget {
                 ),
               ],
             ),
+            _SavedActions(providerId: providerId),
             _PastWork(providerId: providerId),
             const SizedBox(height: AppTheme.gapXl),
             SectionTitle(tr('Reviews'), trailing: '${profile.reviewCount}'),
@@ -229,6 +230,26 @@ class _ReviewTile extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// Message, call and book, once the customer has saved this provider.
+class _SavedActions extends ConsumerWidget {
+  const _SavedActions({required this.providerId});
+
+  final String providerId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final saved = (ref.watch(favoritesProvider).value ?? const []).any(
+      (p) => p.id == providerId,
+    );
+    if (!saved) return const SizedBox.shrink();
+    final past = ref.watch(pastWorkProvider).value?[providerId];
+    return Padding(
+      padding: const EdgeInsets.only(top: AppTheme.gapLg),
+      child: SavedProviderActions(providerId: providerId, past: past),
     );
   }
 }

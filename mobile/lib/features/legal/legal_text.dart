@@ -148,6 +148,10 @@ const privacy = LegalDocument(
           'the job ends.',
       'Wallet payments and withdrawals, including bank or eWallet details you '
           'give for a withdrawal.',
+      'An emergency contact, if you add one. If you press SOS during a job, we '
+          'send our team, and text that contact, the job address, the name of '
+          'the other person on the job and your location at that moment. We '
+          'never contact them otherwise.',
       'Reviews, reports and guarantee claims.',
       'Which pages are visited, counted per day without cookies and without '
           'anything that identifies you.',

@@ -70,7 +70,7 @@ func (s *Service) allowed(ctx context.Context, userID, convID string, fresh bool
 	if err != nil {
 		return nil, err
 	}
-	j, err := s.jobs.Load(ctx, c.JobID)
+	j, err := s.jobFor(ctx, c)
 	if err != nil {
 		return nil, err
 	}
@@ -123,7 +123,7 @@ func (s *Service) HandleClient(ctx context.Context, userID string, in realtime.I
 		}
 		other := c.other(userID)
 		s.live.Publish(ctx, realtime.Event{Type: "call", Data: map[string]any{
-			"conv_id": c.ID, "job_id": c.JobID, "from": userID, "action": sig.Action,
+			"conv_id": c.ID, "job_id": c.job(), "from": userID, "action": sig.Action,
 			"call_id": sig.CallID, "sdp": sig.SDP, "candidate": sig.ICE,
 		}}, other)
 		if sig.Action == "offer" && !s.live.Online(ctx, other) {
@@ -144,9 +144,13 @@ func (s *Service) callNote(ctx context.Context, callerID string, c *Conversation
 	if who == "" {
 		who = "Someone"
 	}
+	body := who + " is calling you about a job. Open the app to answer."
+	if c.Direct {
+		body = who + " is calling you. Open the app to answer."
+	}
 	err = s.notify.Enqueue(ctx, notify.Message{
-		UserID: c.other(callerID), JobID: c.JobID, Type: noteCall, Title: "Incoming call",
-		Body: who + " is calling you about a job. Open the app to answer.", GroupKey: "call:" + c.ID,
+		UserID: c.other(callerID), JobID: c.job(), Type: noteCall, Title: "Incoming call",
+		Body: body, GroupKey: "call:" + c.ID,
 	})
 	if err != nil {
 		return fmt.Errorf("call notification: %w", err)

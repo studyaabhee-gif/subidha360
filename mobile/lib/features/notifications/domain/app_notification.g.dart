@@ -14,6 +14,7 @@ _AppNotification _$AppNotificationFromJson(Map<String, dynamic> json) =>
       body: json['body'] as String,
       createdAt: DateTime.parse(json['created_at'] as String),
       jobId: json['job_id'] as String?,
+      groupKey: json['group_key'] as String?,
       readAt: json['read_at'] == null
           ? null
           : DateTime.parse(json['read_at'] as String),
@@ -27,5 +28,6 @@ Map<String, dynamic> _$AppNotificationToJson(_AppNotification instance) =>
       'body': instance.body,
       'created_at': instance.createdAt.toIso8601String(),
       'job_id': instance.jobId,
+      'group_key': instance.groupKey,
       'read_at': instance.readAt?.toIso8601String(),
     };

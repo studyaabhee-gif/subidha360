@@ -7,6 +7,8 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/providers/core_providers.dart';
 import '../domain/bid.dart';
 import '../domain/job.dart';
+import '../domain/past_work.dart';
+import '../domain/sos.dart';
 import '../domain/provider_profile.dart';
 
 part 'job_repository.g.dart';
@@ -126,6 +128,14 @@ class JobRepository {
         .toList();
   });
 
+  /// Per provider, the customer's finished jobs with them.
+  Future<List<PastWork>> pastWork() => apiCall(() async {
+    final response = await _dio.get<List<dynamic>>('/v1/me/past-work');
+    return response.data!
+        .map((row) => PastWork.fromJson(row as Map<String, dynamic>))
+        .toList();
+  });
+
   Future<void> addFavorite(String providerId) => apiCall(() async {
     await _dio.put<void>('/v1/me/favorites/$providerId');
   });
@@ -158,7 +168,29 @@ class JobRepository {
 
   Future<Job> take(String id) => _action('/v1/jobs/$id/take');
 
-  Future<Job> start(String id) => _action('/v1/jobs/$id/start');
+  /// Starts work. [code] is the customer's 4-digit start code.
+  Future<Job> start(String id, String code) =>
+      _action('/v1/jobs/$id/start', {'code': code});
+
+  /// The customer's start code for a hired job; [fresh] makes a new one.
+  Future<String> startCode(String id, {bool fresh = false}) =>
+      apiCall(() async {
+        final path = '/v1/jobs/$id/start-code';
+        final response = fresh
+            ? await _dio.post<Map<String, dynamic>>(path)
+            : await _dio.get<Map<String, dynamic>>(path);
+        return response.data!['code'] as String;
+      });
+
+  /// Asks for urgent help during a job. Returns who was alerted.
+  Future<SosResult> sos(String id, {double? lat, double? lng}) =>
+      apiCall(() async {
+        final response = await _dio.post<Map<String, dynamic>>(
+          '/v1/jobs/$id/sos',
+          data: lat == null || lng == null ? null : {'lat': lat, 'lng': lng},
+        );
+        return SosResult.fromJson(response.data!);
+      });
 
   Future<Job> confirm(String id) => _action('/v1/jobs/$id/confirm');
 

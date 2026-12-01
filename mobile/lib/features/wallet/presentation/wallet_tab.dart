@@ -135,29 +135,45 @@ class _WalletTabState extends ConsumerState<WalletTab> {
                 ),
               ],
             ),
+            // Folded away by default, so the history sits near the top.
             AppCard(
-              child: NumberedSteps(
-                steps: [
-                  (
-                    tr('Held, not paid'),
-                    tr(
-                      'When you hire someone, the price is held here until '
-                      'you confirm the work is done.',
-                    ),
-                  ),
-                  (
-                    tr('Refunded if it falls through'),
-                    tr(
-                      'If a job is cancelled before work starts, the money '
-                      'comes back to this wallet.',
-                    ),
-                  ),
-                  (
-                    tr('Covered for 30 days'),
-                    tr(
-                      'If the work fails within 30 days, tell us through the '
-                      'job and we help put it right.',
-                    ),
+              padding: EdgeInsets.zero,
+              child: ExpansionTile(
+                shape: const Border(),
+                collapsedShape: const Border(),
+                leading: const Icon(Icons.verified_user_outlined),
+                title: Text(tr('How your wallet keeps money safe')),
+                childrenPadding: const EdgeInsets.fromLTRB(
+                  AppTheme.gapLg,
+                  0,
+                  AppTheme.gapLg,
+                  AppTheme.gapLg,
+                ),
+                children: [
+                  NumberedSteps(
+                    steps: [
+                      (
+                        tr('Held, not paid'),
+                        tr(
+                          'When you hire someone, the price is held here until '
+                          'you confirm the work is done.',
+                        ),
+                      ),
+                      (
+                        tr('Refunded if it falls through'),
+                        tr(
+                          'If a job is cancelled before work starts, the money '
+                          'comes back to this wallet.',
+                        ),
+                      ),
+                      (
+                        tr('Covered for 30 days'),
+                        tr(
+                          'If the work fails within 30 days, tell us through the '
+                          'job and we help put it right.',
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -178,21 +194,10 @@ class _WalletTabState extends ConsumerState<WalletTab> {
                 ],
               ),
               const SizedBox(height: AppTheme.gapSm),
-              Wrap(
-                spacing: AppTheme.gapSm,
-                runSpacing: AppTheme.gapSm,
-                children: [
-                  for (final (s, label) in [
-                    (_Show.all, tr('All')),
-                    (_Show.moneyIn, tr('Money in')),
-                    (_Show.moneyOut, tr('Money out')),
-                  ])
-                    ChoiceChip(
-                      label: Text(label),
-                      selected: _show == s,
-                      onSelected: (_) => setState(() => _show = s),
-                    ),
-                ],
+              FilterRow(
+                labels: [tr('All'), tr('Money in'), tr('Money out')],
+                selected: _show.index,
+                onSelected: (i) => setState(() => _show = _Show.values[i]),
               ),
               const SizedBox(height: AppTheme.gapMd),
               ..._history(value.transactions),

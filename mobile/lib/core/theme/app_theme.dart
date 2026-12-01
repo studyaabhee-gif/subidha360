@@ -56,9 +56,9 @@ abstract final class AppTheme {
   static const gapXl = 24.0;
   static const gapXxl = 32.0;
 
-  static const radiusSm = 10.0;
-  static const radiusMd = 14.0;
-  static const radiusLg = 20.0;
+  static const radiusSm = 8.0;
+  static const radiusMd = 12.0;
+  static const radiusLg = 16.0;
 
   /// The main call-to-action colour, taken from marigold garlands.
   static const marigold = Color(0xFFFFB81C);
@@ -67,20 +67,22 @@ abstract final class AppTheme {
   /// Laid over a photo so white text stays readable at 4.5:1 or better.
   static const heroTint = Color(0xD91257C4);
 
+  // A calm, neutral base with one brand blue. Colour is kept for meaning
+  // (status, money in and out), not decoration.
   static const _lightPalette = AppPalette(
-    page: Color(0xFFF6F9FE),
-    line: Color(0xFFDFE6F0),
-    muted: Color(0xFF4F5D73),
+    page: Color(0xFFF4F6F9),
+    line: Color(0xFFE3E7ED),
+    muted: Color(0xFF5B6576),
     heroStart: Color(0xFF1B6FE0),
     heroEnd: Color(0xFF1257C4),
-    skeleton: Color(0xFFE6ECF5),
+    skeleton: Color(0xFFE7EBF0),
     tones: {
-      Tone.neutral: ToneColors(Color(0xFFEEF2F8), Color(0xFF3D4A5E)),
-      Tone.brand: ToneColors(Color(0xFFDCEBFF), Color(0xFF0E4AA6)),
-      Tone.success: ToneColors(Color(0xFFDDF5E7), Color(0xFF0B6B3A)),
-      Tone.warning: ToneColors(Color(0xFFFFF0CC), Color(0xFF7A4A00)),
-      Tone.danger: ToneColors(Color(0xFFFDE3E6), Color(0xFFA8122E)),
-      Tone.info: ToneColors(Color(0xFFE6F3FB), Color(0xFF0B5A8A)),
+      Tone.neutral: ToneColors(Color(0xFFF0F2F5), Color(0xFF3B4556)),
+      Tone.brand: ToneColors(Color(0xFFE6EFFC), Color(0xFF1152B5)),
+      Tone.success: ToneColors(Color(0xFFE3F4EA), Color(0xFF0B6B3A)),
+      Tone.warning: ToneColors(Color(0xFFFFF3D6), Color(0xFF7A4A00)),
+      Tone.danger: ToneColors(Color(0xFFFCE8EA), Color(0xFFA8122E)),
+      Tone.info: ToneColors(Color(0xFFE8F2FA), Color(0xFF0B5A8A)),
     },
   );
 
@@ -88,19 +90,21 @@ abstract final class AppTheme {
     brightness: Brightness.light,
     primary: Color(0xFF1565D8),
     onPrimary: Colors.white,
-    primaryContainer: Color(0xFFDCEBFF),
-    onPrimaryContainer: Color(0xFF0E4AA6),
+    primaryContainer: Color(0xFFE6EFFC),
+    onPrimaryContainer: Color(0xFF1152B5),
     secondary: Color(0xFFC8102E),
     onSecondary: Colors.white,
-    secondaryContainer: Color(0xFFFFF0CC),
-    onSecondaryContainer: Color(0xFF5A3600),
+    // Material uses this for selected chips, tabs and segments: keep them
+    // in the brand blue rather than a second accent.
+    secondaryContainer: Color(0xFFE6EFFC),
+    onSecondaryContainer: Color(0xFF1152B5),
     error: Color(0xFFB3261E),
     onError: Colors.white,
     surface: Colors.white,
-    onSurface: Color(0xFF12203A),
-    onSurfaceVariant: Color(0xFF4F5D73),
-    outline: Color(0xFFC3CEDD),
-    outlineVariant: Color(0xFFDFE6F0),
+    onSurface: Color(0xFF111827),
+    onSurfaceVariant: Color(0xFF5B6576),
+    outline: Color(0xFFCDD3DC),
+    outlineVariant: Color(0xFFE3E7ED),
   );
 
   static ThemeData light() => _build(_lightScheme, _lightPalette);
@@ -114,22 +118,22 @@ abstract final class AppTheme {
       height: height,
       color: color,
       // Tight spacing suits Latin letters, but crowds Devanagari.
-      letterSpacing: size >= 20 && appLanguage == AppLanguage.english
-          ? -0.3
+      letterSpacing: size >= 18 && appLanguage == AppLanguage.english
+          ? -0.2
           : 0,
     );
     return TextTheme(
-      displaySmall: style(34, FontWeight.w800, 1.15),
-      headlineLarge: style(30, FontWeight.w800, 1.2),
-      headlineMedium: style(26, FontWeight.w800, 1.2),
-      headlineSmall: style(22, FontWeight.w700, 1.25),
-      titleLarge: style(19, FontWeight.w700, 1.3),
-      titleMedium: style(16, FontWeight.w700, 1.35),
+      displaySmall: style(32, FontWeight.w700, 1.15),
+      headlineLarge: style(28, FontWeight.w700, 1.2),
+      headlineMedium: style(24, FontWeight.w700, 1.22),
+      headlineSmall: style(20, FontWeight.w700, 1.25),
+      titleLarge: style(18, FontWeight.w700, 1.3),
+      titleMedium: style(15.5, FontWeight.w600, 1.35),
       titleSmall: style(14, FontWeight.w600, 1.35),
-      bodyLarge: style(16, FontWeight.w400, 1.5),
-      bodyMedium: style(14, FontWeight.w400, 1.5),
-      bodySmall: style(12.5, FontWeight.w400, 1.45),
-      labelLarge: style(15, FontWeight.w700, 1.2),
+      bodyLarge: style(15, FontWeight.w400, 1.5),
+      bodyMedium: style(14, FontWeight.w400, 1.45),
+      bodySmall: style(12.5, FontWeight.w400, 1.4),
+      labelLarge: style(14.5, FontWeight.w600, 1.2),
       labelMedium: style(12.5, FontWeight.w600, 1.3),
       labelSmall: style(11, FontWeight.w600, 1.3),
     );
@@ -140,7 +144,7 @@ abstract final class AppTheme {
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(radiusMd),
     );
-    const buttonSize = Size(double.infinity, 54);
+    const buttonSize = Size(double.infinity, 50);
     OutlineInputBorder border(Color color, [double width = 1]) =>
         OutlineInputBorder(
           borderRadius: BorderRadius.circular(radiusMd),
@@ -164,6 +168,70 @@ abstract final class AppTheme {
         centerTitle: false,
         titleTextStyle: text.titleLarge,
         foregroundColor: scheme.onSurface,
+        actionsIconTheme: IconThemeData(color: scheme.onSurface, size: 24),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: scheme.surface,
+        selectedColor: scheme.primaryContainer,
+        checkmarkColor: scheme.onPrimaryContainer,
+        side: BorderSide(color: palette.line),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radiusSm),
+        ),
+        labelStyle: text.labelMedium!.copyWith(color: scheme.onSurface),
+        secondaryLabelStyle: text.labelMedium!.copyWith(
+          color: scheme.onPrimaryContainer,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: gapXs, vertical: 2),
+        showCheckmark: false,
+      ),
+      cardTheme: CardThemeData(
+        color: scheme.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radiusLg),
+          side: BorderSide(color: palette.line),
+        ),
+      ),
+      listTileTheme: ListTileThemeData(
+        iconColor: palette.muted,
+        titleTextStyle: text.titleSmall,
+        subtitleTextStyle: text.bodySmall!.copyWith(color: palette.muted),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radiusMd),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: scheme.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radiusLg),
+        ),
+        titleTextStyle: text.titleLarge,
+        contentTextStyle: text.bodyMedium!.copyWith(color: palette.muted),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: scheme.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 3,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radiusMd),
+          side: BorderSide(color: palette.line),
+        ),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: SegmentedButton.styleFrom(
+          selectedBackgroundColor: scheme.primaryContainer,
+          selectedForegroundColor: scheme.onPrimaryContainer,
+          side: BorderSide(color: palette.line),
+          textStyle: text.labelMedium,
+        ),
+      ),
+      badgeTheme: BadgeThemeData(
+        backgroundColor: scheme.secondary,
+        textStyle: text.labelSmall!.copyWith(color: Colors.white),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
@@ -192,14 +260,16 @@ abstract final class AppTheme {
         fillColor: scheme.surface,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: gapLg,
-          vertical: gapLg,
+          vertical: 14,
         ),
         border: border(palette.line),
         enabledBorder: border(palette.line),
         focusedBorder: border(scheme.primary, 1.6),
         errorBorder: border(scheme.error),
         focusedErrorBorder: border(scheme.error, 1.6),
-        hintStyle: text.bodyLarge!.copyWith(color: palette.muted),
+        hintStyle: text.bodyLarge!.copyWith(
+          color: palette.muted.withValues(alpha: 0.8),
+        ),
         labelStyle: text.bodyMedium!.copyWith(color: palette.muted),
       ),
       navigationBarTheme: NavigationBarThemeData(
@@ -207,11 +277,19 @@ abstract final class AppTheme {
         surfaceTintColor: Colors.transparent,
         indicatorColor: scheme.primaryContainer,
         elevation: 0,
-        height: 68,
+        height: 64,
+        iconTheme: WidgetStateProperty.resolveWith(
+          (states) => IconThemeData(
+            size: 24,
+            color: states.contains(WidgetState.selected)
+                ? scheme.primary
+                : palette.muted,
+          ),
+        ),
         labelTextStyle: WidgetStateProperty.resolveWith(
           (states) => text.labelSmall!.copyWith(
             color: states.contains(WidgetState.selected)
-                ? scheme.onSurface
+                ? scheme.primary
                 : palette.muted,
           ),
         ),

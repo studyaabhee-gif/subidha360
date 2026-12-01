@@ -17,6 +17,8 @@ func (s *Service) Routes(mux *http.ServeMux, a *auth.Service) {
 	mux.Handle("GET /v1/chats/unread", a.Require(s.handleUnread))
 	mux.Handle("GET /v1/chats/settings", a.Require(s.handleSettings))
 	mux.Handle("POST /v1/jobs/{id}/chat", a.Require(s.handleStart))
+	// A customer messages a provider they saved, without a job.
+	mux.Handle("POST /v1/me/favorites/{id}/chat", a.Require(s.handleStartDirect))
 	mux.Handle("GET /v1/chats/{id}", a.Require(s.handleView))
 	mux.Handle("GET /v1/chats/{id}/messages", a.Require(s.handleMessages))
 	mux.Handle("POST /v1/chats/{id}/messages", a.Require(s.handleSend))
@@ -66,6 +68,15 @@ func (s *Service) handleStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v, err := s.Start(r.Context(), auth.UserID(r.Context()), r.PathValue("id"), req.ProviderID)
+	if err != nil {
+		httpx.Error(w, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, v)
+}
+
+func (s *Service) handleStartDirect(w http.ResponseWriter, r *http.Request) {
+	v, err := s.StartDirect(r.Context(), auth.UserID(r.Context()), r.PathValue("id"))
 	if err != nil {
 		httpx.Error(w, err)
 		return

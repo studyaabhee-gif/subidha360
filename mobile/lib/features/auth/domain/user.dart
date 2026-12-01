@@ -12,7 +12,21 @@ abstract class User with _$User {
     @Default('') String displayName,
     @Default(false) bool isVerified,
     @Default(false) bool isAdmin,
+
+    /// Texted if this person presses SOS during a job.
+    EmergencyContact? emergencyContact,
   }) = _User;
 
   factory User.fromJson(Map<String, dynamic> json) => _$UserFromJson(json);
+}
+
+@freezed
+abstract class EmergencyContact with _$EmergencyContact {
+  const factory EmergencyContact({
+    required String name,
+    required String phone,
+  }) = _EmergencyContact;
+
+  factory EmergencyContact.fromJson(Map<String, dynamic> json) =>
+      _$EmergencyContactFromJson(json);
 }

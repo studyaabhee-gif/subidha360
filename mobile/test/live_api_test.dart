@@ -101,8 +101,11 @@ void main() {
     ]);
     expect((await seeker.chats.unread()).forJob(created.id), 1);
 
+    // The provider needs the customer's code to start.
+    final code = await seeker.jobs.startCode(created.id);
+    expect(code, hasLength(4));
     expect(
-      (await provider.jobs.start(created.id)).status,
+      (await provider.jobs.start(created.id, code)).status,
       JobStatus.inProgress,
     );
     final confirmed = await provider.jobs.confirm(created.id);

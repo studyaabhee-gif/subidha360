@@ -74,7 +74,8 @@ JobGuidance _forSeeker(Job job, DateTime? now) {
       return JobGuidance(
         tr('Your payment is safe'),
         tr(
-          'It stays on hold until the job is done. Your provider will start soon.',
+          'It stays on hold until the job is done. When your provider '
+          'arrives, give them the start code below.',
         ),
         Tone.success,
         _lock,
@@ -201,7 +202,10 @@ JobGuidance _forProvider(Job job, {required bool hasBid, DateTime? now}) {
     case JobStatus.accepted:
       return JobGuidance(
         tr('You won this job'),
-        tr('The payment is secured. Tap Start work when you arrive.'),
+        tr(
+          'The payment is secured. When you arrive, tap Start work and enter '
+          'the start code the customer gives you.',
+        ),
         Tone.success,
         _lock,
       );

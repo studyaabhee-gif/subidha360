@@ -16,7 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$AppNotification {
 
- String get id; String get type; String get title; String get body; DateTime get createdAt; String? get jobId; DateTime? get readAt;
+ String get id; String get type; String get title; String get body; DateTime get createdAt; String? get jobId; String? get groupKey; DateTime? get readAt;
 /// Create a copy of AppNotification
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -30,20 +30,20 @@ $AppNotificationCopyWith<AppNotification> get copyWith => _$AppNotificationCopyW
 @override
 bool operator ==(Object other) {
   final _this = this as AppNotification;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AppNotification&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.body, _this.body) || other.body == _this.body)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.jobId, _this.jobId) || other.jobId == _this.jobId)&&(identical(other.readAt, _this.readAt) || other.readAt == _this.readAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AppNotification&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.body, _this.body) || other.body == _this.body)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.jobId, _this.jobId) || other.jobId == _this.jobId)&&(identical(other.groupKey, _this.groupKey) || other.groupKey == _this.groupKey)&&(identical(other.readAt, _this.readAt) || other.readAt == _this.readAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as AppNotification;
-  return Object.hash(runtimeType,_this.id,_this.type,_this.title,_this.body,_this.createdAt,_this.jobId,_this.readAt);
+  return Object.hash(runtimeType,_this.id,_this.type,_this.title,_this.body,_this.createdAt,_this.jobId,_this.groupKey,_this.readAt);
 }
 
 @override
 String toString() {
   final _this = this as AppNotification;
-  return 'AppNotification(id: ${_this.id}, type: ${_this.type}, title: ${_this.title}, body: ${_this.body}, createdAt: ${_this.createdAt}, jobId: ${_this.jobId}, readAt: ${_this.readAt})';
+  return 'AppNotification(id: ${_this.id}, type: ${_this.type}, title: ${_this.title}, body: ${_this.body}, createdAt: ${_this.createdAt}, jobId: ${_this.jobId}, groupKey: ${_this.groupKey}, readAt: ${_this.readAt})';
 }
 
 
@@ -54,7 +54,7 @@ abstract mixin class $AppNotificationCopyWith<$Res>  {
   factory $AppNotificationCopyWith(AppNotification value, $Res Function(AppNotification) _then) = _$AppNotificationCopyWithImpl;
 @useResult
 $Res call({
- String id, String type, String title, String body, DateTime createdAt, String? jobId, DateTime? readAt
+ String id, String type, String title, String body, DateTime createdAt, String? jobId, String? groupKey, DateTime? readAt
 });
 
 
@@ -71,7 +71,7 @@ class _$AppNotificationCopyWithImpl<$Res>
 
 /// Create a copy of AppNotification
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? type = null,Object? title = null,Object? body = null,Object? createdAt = null,Object? jobId = freezed,Object? readAt = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? type = null,Object? title = null,Object? body = null,Object? createdAt = null,Object? jobId = freezed,Object? groupKey = freezed,Object? readAt = freezed,}) {
   return _then(AppNotification(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
@@ -79,6 +79,7 @@ as String,title: null == title ? _self.title : title // ignore: cast_nullable_to
 as String,body: null == body ? _self.body : body // ignore: cast_nullable_to_non_nullable
 as String,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime,jobId: freezed == jobId ? _self.jobId : jobId // ignore: cast_nullable_to_non_nullable
+as String?,groupKey: freezed == groupKey ? _self.groupKey : groupKey // ignore: cast_nullable_to_non_nullable
 as String?,readAt: freezed == readAt ? _self.readAt : readAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,
   ));
@@ -165,10 +166,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String type,  String title,  String body,  DateTime createdAt,  String? jobId,  DateTime? readAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String type,  String title,  String body,  DateTime createdAt,  String? jobId,  String? groupKey,  DateTime? readAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AppNotification() when $default != null:
-return $default(_that.id,_that.type,_that.title,_that.body,_that.createdAt,_that.jobId,_that.readAt);case _:
+return $default(_that.id,_that.type,_that.title,_that.body,_that.createdAt,_that.jobId,_that.groupKey,_that.readAt);case _:
   return orElse();
 
 }
@@ -186,10 +187,10 @@ return $default(_that.id,_that.type,_that.title,_that.body,_that.createdAt,_that
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String type,  String title,  String body,  DateTime createdAt,  String? jobId,  DateTime? readAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String type,  String title,  String body,  DateTime createdAt,  String? jobId,  String? groupKey,  DateTime? readAt)  $default,) {final _that = this;
 switch (_that) {
 case _AppNotification():
-return $default(_that.id,_that.type,_that.title,_that.body,_that.createdAt,_that.jobId,_that.readAt);case _:
+return $default(_that.id,_that.type,_that.title,_that.body,_that.createdAt,_that.jobId,_that.groupKey,_that.readAt);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -206,10 +207,10 @@ return $default(_that.id,_that.type,_that.title,_that.body,_that.createdAt,_that
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String type,  String title,  String body,  DateTime createdAt,  String? jobId,  DateTime? readAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String type,  String title,  String body,  DateTime createdAt,  String? jobId,  String? groupKey,  DateTime? readAt)?  $default,) {final _that = this;
 switch (_that) {
 case _AppNotification() when $default != null:
-return $default(_that.id,_that.type,_that.title,_that.body,_that.createdAt,_that.jobId,_that.readAt);case _:
+return $default(_that.id,_that.type,_that.title,_that.body,_that.createdAt,_that.jobId,_that.groupKey,_that.readAt);case _:
   return null;
 
 }
@@ -221,7 +222,7 @@ return $default(_that.id,_that.type,_that.title,_that.body,_that.createdAt,_that
 @JsonSerializable()
 
 class _AppNotification implements AppNotification {
-  const _AppNotification({required this.id, required this.type, required this.title, required this.body, required this.createdAt, this.jobId, this.readAt});
+  const _AppNotification({required this.id, required this.type, required this.title, required this.body, required this.createdAt, this.jobId, this.groupKey, this.readAt});
   factory _AppNotification.fromJson(Map<String, dynamic> json) => _$AppNotificationFromJson(json);
 
 @override final  String id;
@@ -230,6 +231,7 @@ class _AppNotification implements AppNotification {
 @override final  String body;
 @override final  DateTime createdAt;
 @override final  String? jobId;
+@override final  String? groupKey;
 @override final  DateTime? readAt;
 
 /// Create a copy of AppNotification
@@ -245,18 +247,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AppNotification&&(identical(other.id, id) || other.id == id)&&(identical(other.type, type) || other.type == type)&&(identical(other.title, title) || other.title == title)&&(identical(other.body, body) || other.body == body)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.jobId, jobId) || other.jobId == jobId)&&(identical(other.readAt, readAt) || other.readAt == readAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AppNotification&&(identical(other.id, id) || other.id == id)&&(identical(other.type, type) || other.type == type)&&(identical(other.title, title) || other.title == title)&&(identical(other.body, body) || other.body == body)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.jobId, jobId) || other.jobId == jobId)&&(identical(other.groupKey, groupKey) || other.groupKey == groupKey)&&(identical(other.readAt, readAt) || other.readAt == readAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,type,title,body,createdAt,jobId,readAt);
+    return Object.hash(runtimeType,id,type,title,body,createdAt,jobId,groupKey,readAt);
 }
 
 @override
 String toString() {
-    return 'AppNotification(id: $id, type: $type, title: $title, body: $body, createdAt: $createdAt, jobId: $jobId, readAt: $readAt)';
+    return 'AppNotification(id: $id, type: $type, title: $title, body: $body, createdAt: $createdAt, jobId: $jobId, groupKey: $groupKey, readAt: $readAt)';
 }
 
 
@@ -267,7 +269,7 @@ abstract mixin class _$AppNotificationCopyWith<$Res> implements $AppNotification
   factory _$AppNotificationCopyWith(_AppNotification value, $Res Function(_AppNotification) _then) = __$AppNotificationCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String type, String title, String body, DateTime createdAt, String? jobId, DateTime? readAt
+ String id, String type, String title, String body, DateTime createdAt, String? jobId, String? groupKey, DateTime? readAt
 });
 
 
@@ -284,7 +286,7 @@ class __$AppNotificationCopyWithImpl<$Res>
 
 /// Create a copy of AppNotification
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? type = null,Object? title = null,Object? body = null,Object? createdAt = null,Object? jobId = freezed,Object? readAt = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? type = null,Object? title = null,Object? body = null,Object? createdAt = null,Object? jobId = freezed,Object? groupKey = freezed,Object? readAt = freezed,}) {
   return _then(_AppNotification(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
@@ -292,6 +294,7 @@ as String,title: null == title ? _self.title : title // ignore: cast_nullable_to
 as String,body: null == body ? _self.body : body // ignore: cast_nullable_to_non_nullable
 as String,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime,jobId: freezed == jobId ? _self.jobId : jobId // ignore: cast_nullable_to_non_nullable
+as String?,groupKey: freezed == groupKey ? _self.groupKey : groupKey // ignore: cast_nullable_to_non_nullable
 as String?,readAt: freezed == readAt ? _self.readAt : readAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,
   ));

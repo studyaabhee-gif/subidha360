@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/l10n/tr.dart';
-import '../../../core/extensions/context_extensions.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/async_list.dart';
 import '../../../core/widgets/ui.dart';
@@ -52,32 +51,22 @@ class _MyJobsTabState extends ConsumerState<MyJobsTab> {
       value: value,
       onRefresh: () => ref.refresh(myJobsProvider.future),
       header: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(tr('My jobs'), style: context.text.headlineSmall),
-            ),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-              onPressed: () => context.push('/jobs/new'),
-              icon: const Icon(Icons.add_rounded),
-              label: Text(tr('Post a job')),
-            ),
-          ],
+        // The page title is already in the bar above, so this row only holds
+        // the main action.
+        FilledButton.icon(
+          onPressed: () => context.push('/jobs/new'),
+          icon: const Icon(Icons.add_rounded),
+          label: Text(tr('Post a job')),
         ),
         if (jobs.isNotEmpty) ...[
-          const SizedBox(height: AppTheme.gapMd),
-          Wrap(
-            spacing: AppTheme.gapSm,
-            runSpacing: AppTheme.gapSm,
-            children: [
+          const SizedBox(height: AppTheme.gapLg),
+          FilterRow(
+            labels: [
               for (final f in _Filter.values)
-                ChoiceChip(
-                  label: Text('${f.label} (${jobs.where(f.keeps).length})'),
-                  selected: _filter == f,
-                  onSelected: (_) => setState(() => _filter = f),
-                ),
+                '${f.label} · ${jobs.where(f.keeps).length}',
             ],
+            selected: _filter.index,
+            onSelected: (i) => setState(() => _filter = _Filter.values[i]),
           ),
         ],
         const SizedBox(height: AppTheme.gapLg),

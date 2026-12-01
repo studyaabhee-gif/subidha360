@@ -81,17 +81,29 @@ class NotificationRow extends StatelessWidget {
     'escrow.resolved' => (Icons.check_circle_rounded, Tone.success),
     'bid.accepted' => (Icons.celebration_rounded, Tone.success),
     'bid.received' => (Icons.sell_rounded, Tone.brand),
+    'chat.message' => (Icons.chat_bubble_outline_rounded, Tone.brand),
+    'chat.call' => (Icons.call_outlined, Tone.brand),
     _ => (Icons.work_outline_rounded, Tone.info),
   };
+
+  /// Where tapping goes: the chat for messages and calls, else the job.
+  String? get _target {
+    final key = item.groupKey ?? '';
+    for (final prefix in const ['chat:', 'call:']) {
+      if (key.startsWith(prefix)) {
+        return '/chats/${key.substring(prefix.length)}';
+      }
+    }
+    return item.jobId == null ? null : '/jobs/${item.jobId}';
+  }
 
   @override
   Widget build(BuildContext context) {
     final (icon, tone) = _look;
     final unread = item.readAt == null;
+    final target = _target;
     return InkWell(
-      onTap: item.jobId == null
-          ? null
-          : () => context.push('/jobs/${item.jobId}'),
+      onTap: target == null ? null : () => context.push(target),
       child: Padding(
         padding: const EdgeInsets.all(AppTheme.gapMd + 2),
         child: Row(

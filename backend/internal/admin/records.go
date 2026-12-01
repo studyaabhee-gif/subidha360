@@ -30,12 +30,15 @@ type UserRow struct {
 	IsAdmin    bool             `json:"is_admin"`
 	Suspension *user.Suspension `json:"suspension,omitempty"`
 	// Check is the identity check status: "", PENDING, APPROVED or REJECTED.
-	Check         string    `json:"check"`
-	Online        bool      `json:"online"`
-	Rating        float64   `json:"rating"`
-	ReviewCount   int       `json:"review_count"`
-	JobsCompleted int       `json:"jobs_completed"`
-	CreatedAt     time.Time `json:"created_at"`
+	Check string `json:"check"`
+	// CheckSubmittedAt is when a waiting identity check was sent, so admins
+	// can see how long someone has waited.
+	CheckSubmittedAt *time.Time `json:"check_submitted_at,omitempty"`
+	Online           bool       `json:"online"`
+	Rating           float64    `json:"rating"`
+	ReviewCount      int        `json:"review_count"`
+	JobsCompleted    int        `json:"jobs_completed"`
+	CreatedAt        time.Time  `json:"created_at"`
 }
 
 func userRow(u *user.User) UserRow {
@@ -56,6 +59,10 @@ func userRow(u *user.User) UserRow {
 	}
 	if u.Verification != nil {
 		r.Check = u.Verification.Status
+		if r.Check == user.CheckPending {
+			at := u.Verification.SubmittedAt
+			r.CheckSubmittedAt = &at
+		}
 	}
 	if u.ProviderProfile != nil {
 		r.Online = u.ProviderProfile.IsOnline
@@ -115,8 +122,13 @@ func (s *Service) Users(ctx context.Context, q, filter string, page int) ([]User
 	if len(conds) > 0 {
 		where["$and"] = conds
 	}
+	// Identity checks are a queue: whoever has waited longest comes first.
+	order := bson.D{{Key: "created_at", Value: -1}}
+	if filter == FilterChecks {
+		order = bson.D{{Key: "verification.submitted_at", Value: 1}}
+	}
 	var users []user.User
-	more, err := findPage(ctx, s.users, where, bson.D{{Key: "created_at", Value: -1}}, page, &users)
+	more, err := findPage(ctx, s.users, where, order, page, &users)
 	if err != nil {
 		return nil, false, err
 	}

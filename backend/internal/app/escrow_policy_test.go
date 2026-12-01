@@ -20,7 +20,7 @@ func (h *harness) startedJob() (seeker, provider account, jobID string) {
 	h.topUp(seeker, 50000)
 	jobID = h.createJob(seeker, ktmLat, ktmLng, plumbing)
 	h.must(200, "POST", "/v1/jobs/"+jobID+"/bids/"+h.bid(provider, jobID, 50000)+"/accept", seeker.access, nil)
-	h.must(200, "POST", "/v1/jobs/"+jobID+"/start", provider.access, nil)
+	h.startWork(seeker, provider, jobID)
 	return seeker, provider, jobID
 }
 

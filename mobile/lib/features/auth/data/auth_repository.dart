@@ -48,6 +48,20 @@ class AuthRepository {
     );
   });
 
+  /// Saves who to text if this person presses SOS.
+  Future<EmergencyContact> setEmergencyContact(String name, String phone) =>
+      apiCall(() async {
+        final response = await _dio.put<Map<String, dynamic>>(
+          '/v1/me/emergency-contact',
+          data: {'name': name, 'phone': phone},
+        );
+        return EmergencyContact.fromJson(response.data!);
+      });
+
+  Future<void> removeEmergencyContact() => apiCall(() async {
+    await _dio.delete<void>('/v1/me/emergency-contact');
+  });
+
   Future<User> updateName(String name) => apiCall(() async {
     final response = await _dio.put<Map<String, dynamic>>(
       '/v1/me',

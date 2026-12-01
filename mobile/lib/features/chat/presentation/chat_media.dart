@@ -51,9 +51,9 @@ class ChatPhoto extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final bytes = messageBytes(ref, message);
     return ClipRRect(
-      borderRadius: BorderRadius.circular(AppTheme.radiusMd - 4),
+      borderRadius: BorderRadius.circular(14),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxHeight: 280, minWidth: 160),
+        constraints: const BoxConstraints(maxHeight: 280, minWidth: 200),
         child: switch (bytes) {
           AsyncData(:final value) => GestureDetector(
             onTap: () => _open(context, value),
@@ -178,29 +178,43 @@ class _VoiceNoteState extends ConsumerState<VoiceNote> {
     final progress = total == 0
         ? 0.0
         : (_position.inMilliseconds / total).clamp(0.0, 1.0);
+    // On a blue bubble the button is white; on a white bubble, blue.
+    final onBlue = widget.color.computeLuminance() > 0.5;
+    final button = onBlue ? Colors.white : context.colors.primary;
+    final glyph = onBlue ? context.colors.primary : Colors.white;
     return SizedBox(
-      width: 220,
+      width: 210,
       child: Row(
         children: [
-          IconButton(
-            tooltip: _playing ? tr('Pause') : tr('Play'),
-            color: widget.color,
-            onPressed: bytes.hasValue ? () => _toggle(bytes.value!) : null,
-            icon: bytes.isLoading
-                ? SizedBox.square(
-                    dimension: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: widget.color,
+          SizedBox.square(
+            dimension: 38,
+            child: IconButton.filled(
+              tooltip: _playing ? tr('Pause') : tr('Play'),
+              padding: EdgeInsets.zero,
+              style: IconButton.styleFrom(
+                backgroundColor: button,
+                foregroundColor: glyph,
+              ),
+              onPressed: bytes.hasValue ? () => _toggle(bytes.value!) : null,
+              icon: bytes.isLoading
+                  ? SizedBox.square(
+                      dimension: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: glyph,
+                      ),
+                    )
+                  : Icon(
+                      _playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                      size: 22,
                     ),
-                  )
-                : Icon(
-                    _playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                  ),
+            ),
           ),
+          const SizedBox(width: AppTheme.gapSm + 2),
           Expanded(
             child: LinearProgressIndicator(
               value: progress,
+              minHeight: 3,
               color: widget.color,
               backgroundColor: widget.color.withValues(alpha: 0.25),
               borderRadius: BorderRadius.circular(4),
@@ -237,9 +251,9 @@ class LocationCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ClipRRect(
-            borderRadius: BorderRadius.circular(AppTheme.radiusMd - 4),
+            borderRadius: BorderRadius.circular(14),
             child: SizedBox(
-              height: 140,
+              height: 130,
               child: IgnorePointer(
                 child: FlutterMap(
                   options: MapOptions(
@@ -272,20 +286,38 @@ class LocationCard extends StatelessWidget {
               ),
             ),
           ),
-          TextButton.icon(
-            style: TextButton.styleFrom(
-              foregroundColor: color,
-              padding: EdgeInsets.zero,
-            ),
-            onPressed: () => launchUrl(
+          InkWell(
+            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+            onTap: () => launchUrl(
               Uri.parse(
                 'https://www.google.com/maps/dir/?api=1'
                 '&destination=${point.lat},${point.lng}',
               ),
               mode: LaunchMode.externalApplication,
             ),
-            icon: const Icon(Icons.directions_outlined, size: 18),
-            label: Text(tr('Get directions')),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 10, 8, 2),
+              child: Row(
+                children: [
+                  Icon(Icons.place_outlined, size: 18, color: color),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      tr('Location'),
+                      style: context.text.titleSmall!.copyWith(color: color),
+                    ),
+                  ),
+                  Text(
+                    tr('Get directions'),
+                    style: context.text.labelMedium!.copyWith(
+                      color: color,
+                      decoration: TextDecoration.underline,
+                      decorationColor: color,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ],
       ),

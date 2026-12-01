@@ -113,6 +113,7 @@ class FlagRow {
   bool get automatic => reporter.id == 'system';
 
   String get reasonLabel => switch (reason) {
+    'sos' => 'SOS: asked for help during a job',
     'no_show' => 'Did not turn up',
     'rude' => 'Rude or threatening',
     'asked_cash' => 'Asked to pay outside the app',
@@ -365,10 +366,12 @@ final adminThreadProvider = FutureProvider.autoDispose
     });
 
 final adminFlagsProvider = FutureProvider.autoDispose
-    .family<PageOf<FlagRow>, FlagQuery>(
-      (ref, q) =>
-          ref.watch(adminOpsApiProvider).flags(status: q.status, page: q.page),
-    );
+    .family<PageOf<FlagRow>, FlagQuery>((ref, q) {
+      reloadOnLive(ref, (e) => e.type == 'safety.sos');
+      return ref
+          .watch(adminOpsApiProvider)
+          .flags(status: q.status, page: q.page);
+    });
 
 final adminCatalogProvider = FutureProvider.autoDispose<CatalogAdminView>(
   (ref) => ref.watch(adminOpsApiProvider).catalog(),

@@ -12,6 +12,8 @@ abstract class AppNotification with _$AppNotification {
     required String body,
     required DateTime createdAt,
     String? jobId,
+    // Such as "chat:<conversation id>" for chat messages and calls.
+    String? groupKey,
     DateTime? readAt,
   }) = _AppNotification;
 

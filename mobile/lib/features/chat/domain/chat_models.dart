@@ -118,16 +118,21 @@ abstract final class ClosedReason {
   static const otherProvider = 'other_provider';
   static const blockedByYou = 'blocked_by_you';
   static const unavailable = 'unavailable';
+
+  /// The customer removed the provider from their saved list.
+  static const notSaved = 'not_saved';
 }
 
-/// One customer and one provider talking about one job.
+/// One customer and one provider talking about one job, or directly when
+/// the customer saved the provider.
 @freezed
 abstract class Conversation with _$Conversation {
   const Conversation._();
 
   const factory Conversation({
     required String id,
-    required String jobId,
+    @Default('') String jobId,
+    @Default(false) bool direct,
     @Default(0) int categoryId,
     @Default('') String serviceId,
     @JsonKey(unknownEnumValue: JobStatus.unknown)
@@ -142,6 +147,9 @@ abstract class Conversation with _$Conversation {
     @Default(false) bool canSend,
     @Default('') String closedReason,
     @Default(false) bool blocked,
+
+    /// The other person has the app open. Only filled in for one chat.
+    @Default(false) bool otherOnline,
   }) = _Conversation;
 
   factory Conversation.fromJson(Map<String, dynamic> json) =>

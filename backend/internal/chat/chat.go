@@ -1,7 +1,9 @@
 // Package chat lets a job's customer and a provider message each other: before
 // a provider is chosen, to ask questions, and while the job is under way.
+// A customer can also message a provider they saved, outside any job.
 //
-// Each conversation is one customer and one provider about one job. Messages
+// Each conversation is one customer and one provider, either about one job or
+// direct. Messages
 // can be text, photos, voice notes, locations and call records. Phone numbers
 // and email addresses are hidden, so both sides keep the protection of paying
 // through the app. What was hidden, edited or deleted stays visible to admins
@@ -53,6 +55,9 @@ const (
 	ReasonOtherProvider = "other_provider"
 	ReasonBlockedByYou  = "blocked_by_you"
 	ReasonUnavailable   = "unavailable"
+	// ReasonNotSaved closes a direct chat once the customer stops saving the
+	// provider.
+	ReasonNotSaved = "not_saved"
 )
 
 const (
@@ -142,8 +147,12 @@ type Preview struct {
 }
 
 type Conversation struct {
-	ID            string               `bson:"_id"`
+	ID string `bson:"_id"`
+	// JobID is the job talked about. A direct chat stores directKey instead,
+	// so the one-chat-per-job-and-provider index also gives one direct chat
+	// per customer and provider.
 	JobID         string               `bson:"job_id"`
+	Direct        bool                 `bson:"direct,omitempty"`
 	SeekerID      string               `bson:"seeker_id"`
 	ProviderID    string               `bson:"provider_id"`
 	LastMessage   *Preview             `bson:"last_message,omitempty"`
@@ -152,6 +161,17 @@ type Conversation struct {
 	ReadAt        map[string]time.Time `bson:"read_at,omitempty"`
 	Muted         []string             `bson:"muted,omitempty"`
 	CreatedAt     time.Time            `bson:"created_at"`
+}
+
+// directKey stands in for the job of a customer's direct chats.
+func directKey(seekerID string) string { return "direct:" + seekerID }
+
+// job is the job the conversation is about, or "" for a direct chat.
+func (c *Conversation) job() string {
+	if c.Direct {
+		return ""
+	}
+	return c.JobID
 }
 
 func (c *Conversation) other(userID string) string {
@@ -169,8 +189,11 @@ type Person struct {
 
 // View is a conversation as one of its two people sees it.
 type View struct {
-	ID         string     `json:"id"`
-	JobID      string     `json:"job_id"`
+	ID    string `json:"id"`
+	JobID string `json:"job_id,omitempty"`
+	// Direct chats are between a customer and a provider they saved, not
+	// about one job.
+	Direct     bool       `json:"direct"`
 	CategoryID int        `json:"category_id"`
 	ServiceID  string     `json:"service_id,omitempty"`
 	JobStatus  job.Status `json:"job_status"`
@@ -185,6 +208,9 @@ type View struct {
 	ClosedReason string     `json:"closed_reason,omitempty"`
 	// Blocked is true when the viewer blocked the other person.
 	Blocked bool `json:"blocked"`
+	// OtherOnline is whether the other person has the app open now. Only a
+	// single chat fills it in; the list leaves it false.
+	OtherOnline bool `json:"other_online"`
 }
 
 type attachmentDoc struct {
@@ -280,7 +306,16 @@ func jobAllows(j *job.Job, providerID string) (bool, string) {
 	return false, ReasonFinished
 }
 
-// state works out whether viewer may send in c now.
+// jobFor loads the conversation's job. Direct chats have none.
+func (s *Service) jobFor(ctx context.Context, c *Conversation) (*job.Job, error) {
+	if c.Direct {
+		return nil, nil
+	}
+	return s.jobs.Load(ctx, c.JobID)
+}
+
+// state works out whether viewer may send in c now. j is nil for a direct
+// chat.
 func (s *Service) state(ctx context.Context, c *Conversation, j *job.Job, viewer *user.User) (bool, string) {
 	other := c.other(viewer.ID)
 	if slices.Contains(viewer.BlockedIDs, other) {
@@ -289,7 +324,29 @@ func (s *Service) state(ctx context.Context, c *Conversation, j *job.Job, viewer
 	if slices.Contains(viewer.BlockPeers, other) {
 		return false, ReasonUnavailable
 	}
+	if j == nil {
+		return s.directAllows(ctx, c, viewer)
+	}
 	return jobAllows(j, c.ProviderID)
+}
+
+// directAllows keeps a direct chat open while the customer still has the
+// provider saved, so a customer can end it just by removing them.
+func (s *Service) directAllows(ctx context.Context, c *Conversation, viewer *user.User) (bool, string) {
+	seeker := viewer
+	if viewer.ID != c.SeekerID {
+		var err error
+		if seeker, err = s.users.Get(ctx, c.SeekerID); err != nil {
+			return false, ReasonUnavailable
+		}
+	}
+	if slices.Contains(seeker.FavoriteProviderIDs, c.ProviderID) {
+		return true, ""
+	}
+	if viewer.ID == c.SeekerID {
+		return false, ReasonNotSaved
+	}
+	return false, ReasonUnavailable
 }
 
 func closedError(reason string) error {
@@ -300,6 +357,8 @@ func closedError(reason string) error {
 		return apperr.Forbidden("unavailable", "this person is not accepting messages from you")
 	case ReasonOtherProvider:
 		return apperr.Conflict("chat_closed", "the customer chose another provider, so this chat is closed")
+	case ReasonNotSaved:
+		return apperr.Conflict("chat_closed", "save this provider again to message them")
 	}
 	return apperr.Conflict("chat_closed", "chat is only open while a job is active")
 }
@@ -307,10 +366,13 @@ func closedError(reason string) error {
 func (s *Service) view(ctx context.Context, c *Conversation, viewer *user.User, j *job.Job, names map[string]string) View {
 	other := c.other(viewer.ID)
 	v := View{
-		ID: c.ID, JobID: c.JobID, CategoryID: j.CategoryID, ServiceID: j.ServiceID, JobStatus: j.Status,
+		ID: c.ID, JobID: c.job(), Direct: c.Direct,
 		Role: "provider", Other: Person{ID: other, Name: names[other]}, LastMessage: c.LastMessage,
 		Unread: c.Unread[viewer.ID], Muted: slices.Contains(c.Muted, viewer.ID),
 		Blocked: slices.Contains(viewer.BlockedIDs, other),
+	}
+	if j != nil {
+		v.CategoryID, v.ServiceID, v.JobStatus = j.CategoryID, j.ServiceID, j.Status
 	}
 	if viewer.ID == c.SeekerID {
 		v.Role = "seeker"
@@ -336,7 +398,7 @@ func (s *Service) viewOf(ctx context.Context, c *Conversation, userID string) (*
 	if err != nil {
 		return nil, err
 	}
-	j, err := s.jobs.Load(ctx, c.JobID)
+	j, err := s.jobFor(ctx, c)
 	if err != nil {
 		return nil, err
 	}
@@ -345,6 +407,10 @@ func (s *Service) viewOf(ctx context.Context, c *Conversation, userID string) (*
 		return nil, err
 	}
 	v := s.view(ctx, c, viewer, j, names)
+	// Someone who blocked or was blocked never sees the other come online.
+	if !slices.Contains(viewer.BlockPeers, v.Other.ID) {
+		v.OtherOnline = s.live.Online(ctx, v.Other.ID)
+	}
 	return &v, nil
 }
 
@@ -422,6 +488,40 @@ func (s *Service) Start(ctx context.Context, userID, jobID, providerID string) (
 	return s.viewOf(ctx, &c, userID)
 }
 
+// StartDirect returns a customer's direct chat with a provider they saved,
+// creating it on first use. Only the customer can start one, so providers
+// cannot message people who never asked.
+func (s *Service) StartDirect(ctx context.Context, seekerID, providerID string) (*View, error) {
+	seeker, err := s.users.Get(ctx, seekerID)
+	if err != nil {
+		return nil, err
+	}
+	if !slices.Contains(seeker.FavoriteProviderIDs, providerID) {
+		return nil, apperr.Forbidden("not_saved", "save this provider first to message them directly")
+	}
+	if slices.Contains(seeker.BlockedIDs, providerID) {
+		return nil, closedError(ReasonBlockedByYou)
+	}
+	if slices.Contains(seeker.BlockPeers, providerID) {
+		return nil, closedError(ReasonUnavailable)
+	}
+	key := bson.M{"job_id": directKey(seekerID), "provider_id": providerID}
+	_, err = s.convs.UpdateOne(ctx, key, bson.M{
+		"$setOnInsert": bson.M{
+			"_id": uuid.NewString(), "seeker_id": seekerID, "direct": true,
+			"last_message_at": time.Time{}, "created_at": s.now(),
+		},
+	}, options.UpdateOne().SetUpsert(true))
+	if err != nil && !mongo.IsDuplicateKeyError(err) {
+		return nil, fmt.Errorf("start direct chat: %w", err)
+	}
+	var c Conversation
+	if err := s.convs.FindOne(ctx, key).Decode(&c); err != nil {
+		return nil, fmt.Errorf("load conversation: %w", err)
+	}
+	return s.viewOf(ctx, &c, seekerID)
+}
+
 // List returns the user's conversations that have messages, latest first.
 func (s *Service) List(ctx context.Context, userID string) ([]View, error) {
 	cur, err := s.convs.Find(ctx, bson.M{
@@ -445,7 +545,9 @@ func (s *Service) List(ctx context.Context, userID string) ([]View, error) {
 	}
 	jobIDs, others := make([]string, 0, len(convs)), make([]string, 0, len(convs))
 	for i := range convs {
-		jobIDs = append(jobIDs, convs[i].JobID)
+		if !convs[i].Direct {
+			jobIDs = append(jobIDs, convs[i].JobID)
+		}
 		others = append(others, convs[i].other(userID))
 	}
 	jobs, err := s.jobs.LoadMany(ctx, jobIDs)
@@ -458,7 +560,7 @@ func (s *Service) List(ctx context.Context, userID string) ([]View, error) {
 	}
 	for i := range convs {
 		j := jobs[convs[i].JobID]
-		if j == nil {
+		if j == nil && !convs[i].Direct {
 			continue
 		}
 		views = append(views, s.view(ctx, &convs[i], viewer, j, names))
@@ -466,12 +568,13 @@ func (s *Service) List(ctx context.Context, userID string) ([]View, error) {
 	return views, nil
 }
 
-// Unread counts unread messages, in total and per job.
+// Unread counts unread messages, in total and per job. Direct chats count
+// only in the total.
 func (s *Service) Unread(ctx context.Context, userID string) (int, map[string]int, error) {
 	cur, err := s.convs.Find(ctx, bson.M{
 		"$or":              bson.A{bson.M{"seeker_id": userID}, bson.M{"provider_id": userID}},
 		"unread." + userID: bson.M{"$gt": 0},
-	}, options.Find().SetProjection(bson.M{"job_id": 1, "unread." + userID: 1}))
+	}, options.Find().SetProjection(bson.M{"job_id": 1, "direct": 1, "unread." + userID: 1}))
 	if err != nil {
 		return 0, nil, fmt.Errorf("find unread: %w", err)
 	}
@@ -483,7 +586,9 @@ func (s *Service) Unread(ctx context.Context, userID string) (int, map[string]in
 	for _, c := range rows {
 		n := c.Unread[userID]
 		total += n
-		byJob[c.JobID] += n
+		if !c.Direct {
+			byJob[c.JobID] += n
+		}
 	}
 	return total, byJob, nil
 }
@@ -589,7 +694,7 @@ func (s *Service) Send(ctx context.Context, senderID, convID string, in SendInpu
 	if err != nil {
 		return nil, err
 	}
-	j, err := s.jobs.Load(ctx, c.JobID)
+	j, err := s.jobFor(ctx, c)
 	if err != nil {
 		return nil, err
 	}
@@ -599,7 +704,7 @@ func (s *Service) Send(ctx context.Context, senderID, convID string, in SendInpu
 
 	now := s.now()
 	m := &Message{
-		ID: uuid.NewString(), ConvID: convID, JobID: c.JobID, SenderID: senderID, Kind: in.Kind,
+		ID: uuid.NewString(), ConvID: convID, JobID: c.job(), SenderID: senderID, Kind: in.Kind,
 		Location: in.Location, Call: in.Call, ClientID: in.ClientID, CreatedAt: now,
 	}
 	m.Body, m.Masked = safety.MaskContacts(in.Body)
@@ -641,7 +746,7 @@ func (s *Service) Send(ctx context.Context, senderID, convID string, in SendInpu
 		}
 		latest := notificationText(m)
 		return s.notify.EnqueueGrouped(ctx, notify.Message{
-			UserID: recipient, JobID: c.JobID, Type: noteMessage, Title: title, Body: latest,
+			UserID: recipient, JobID: c.job(), Type: noteMessage, Title: title, Body: latest,
 			GroupKey: groupKey(convID),
 		}, func(count int) string { return fmt.Sprintf("%d new messages. Latest: %s", count, latest) })
 	})
@@ -657,13 +762,13 @@ func (s *Service) Send(ctx context.Context, senderID, convID string, in SendInpu
 
 	text := in.Body
 	if text != "" {
-		if err := s.safety.CheckMessage(ctx, senderID, c.JobID, text); err != nil {
+		if err := s.safety.CheckMessage(ctx, senderID, c.job(), text); err != nil {
 			// A failed check must not lose the message; it is only a warning sign.
 			slog.Error("check message", "job", c.JobID, "err", err)
 		}
 	}
 	s.live.Publish(ctx, realtime.Event{Type: "chat.message", Data: map[string]any{
-		"conv_id": convID, "job_id": c.JobID, "message": m,
+		"conv_id": convID, "job_id": c.job(), "message": m,
 	}}, c.SeekerID, c.ProviderID)
 	return m, nil
 }
@@ -698,7 +803,7 @@ func (s *Service) Upload(ctx context.Context, userID, convID, kind string, data 
 	if err != nil {
 		return nil, err
 	}
-	j, err := s.jobs.Load(ctx, c.JobID)
+	j, err := s.jobFor(ctx, c)
 	if err != nil {
 		return nil, err
 	}
@@ -846,7 +951,7 @@ func (s *Service) MarkRead(ctx context.Context, userID, convID string) error {
 		return err
 	}
 	s.live.Publish(ctx, realtime.Event{Type: "chat.read", Data: map[string]any{
-		"conv_id": convID, "job_id": c.JobID, "user_id": userID, "at": now,
+		"conv_id": convID, "job_id": c.job(), "user_id": userID, "at": now,
 	}}, c.SeekerID, c.ProviderID)
 	return nil
 }
@@ -914,7 +1019,7 @@ func (s *Service) Edit(ctx context.Context, userID, convID, id, body string) (*M
 	if _, err := s.messages.UpdateOne(ctx, bson.M{"_id": id}, update); err != nil {
 		return nil, fmt.Errorf("edit message: %w", err)
 	}
-	if err := s.safety.CheckMessage(ctx, userID, c.JobID, body); err != nil {
+	if err := s.safety.CheckMessage(ctx, userID, c.job(), body); err != nil {
 		slog.Error("check message", "job", c.JobID, "err", err)
 	}
 	return s.changed(ctx, c, id, previewText(m.Kind, masked), false)
@@ -957,7 +1062,7 @@ func (s *Service) changed(ctx context.Context, c *Conversation, id, preview stri
 		}
 	}
 	s.live.Publish(ctx, realtime.Event{Type: "chat.updated", Data: map[string]any{
-		"conv_id": c.ID, "job_id": c.JobID, "message": m,
+		"conv_id": c.ID, "job_id": c.job(), "message": m,
 	}}, c.SeekerID, c.ProviderID)
 	return &m, nil
 }
@@ -982,7 +1087,7 @@ func (s *Service) Report(ctx context.Context, userID, convID, id, reason, detail
 	if m.Kind != KindText {
 		excerpt = strings.TrimSpace("[" + m.Kind + "] " + excerpt)
 	}
-	return s.safety.ReportMessage(ctx, userID, m.SenderID, c.JobID, id, reason, details, excerpt)
+	return s.safety.ReportMessage(ctx, userID, m.SenderID, c.job(), id, reason, details, excerpt)
 }
 
 // SetBlocked blocks or unblocks the other person in a conversation. A block
@@ -1006,7 +1111,7 @@ func (s *Service) SetBlocked(ctx context.Context, userID, convID string, blocked
 	}
 	s.cache.forget(convID)
 	s.live.Publish(ctx, realtime.Event{Type: "chat.changed", Data: map[string]any{
-		"conv_id": convID, "job_id": c.JobID,
+		"conv_id": convID, "job_id": c.job(),
 	}}, c.SeekerID, c.ProviderID)
 	return s.viewOf(ctx, c, userID)
 }

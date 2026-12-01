@@ -8,15 +8,12 @@ import '../../../core/extensions/layout_extensions.dart';
 import '../../../core/l10n/tr.dart';
 import '../../../core/extensions/money_extensions.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/schedule_picker.dart';
 import '../../../core/widgets/ui.dart';
 import '../../chat/providers/chat_providers.dart';
 import '../../jobs/domain/categories.dart';
 import '../../jobs/domain/job.dart';
 import '../../jobs/domain/job_guidance.dart';
-import '../../notifications/data/notification_repository.dart';
-import '../../notifications/presentation/inbox_tab.dart';
 
 /// Lays a dashboard out in a main column and a side column on wide screens,
 /// and one column on phones.
@@ -447,7 +444,7 @@ class JobTrackerCard extends ConsumerWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                PhotoThumb(category.photo, size: 52),
+                IconTile(icon: category.icon, size: 44),
                 const SizedBox(width: AppTheme.gapMd),
                 Expanded(
                   child: Column(
@@ -512,64 +509,42 @@ class JobTrackerCard extends ConsumerWidget {
                   ),
               ],
             ),
-            const SizedBox(height: AppTheme.gapSm),
-            Container(
-              padding: const EdgeInsets.all(AppTheme.gapSm + 2),
-              decoration: BoxDecoration(
-                color: tone.background,
-                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-              ),
-              child: Row(
-                children: [
-                  Icon(g.icon, size: 18, color: tone.foreground),
-                  const SizedBox(width: AppTheme.gapSm),
-                  Expanded(
-                    child: Text(
-                      '${g.title}. ${g.message}',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.text.bodySmall!.copyWith(
-                        color: tone.foreground,
-                      ),
+            // The next step, as a quiet footer rather than another box.
+            const SizedBox(height: AppTheme.gapMd),
+            const Divider(),
+            const SizedBox(height: AppTheme.gapMd),
+            Row(
+              children: [
+                Icon(g.icon, size: 18, color: tone.foreground),
+                const SizedBox(width: AppTheme.gapSm),
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: '${g.title}. ',
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        TextSpan(text: g.message),
+                      ],
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.text.bodySmall!.copyWith(
+                      color: context.colors.onSurface,
                     ),
                   ),
-                ],
-              ),
+                ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: context.palette.muted,
+                ),
+              ],
             ),
           ],
         ),
       ),
-    );
-  }
-}
-
-/// The latest few notifications.
-class RecentActivity extends ConsumerWidget {
-  const RecentActivity({required this.onSeeAll, super.key});
-
-  final VoidCallback onSeeAll;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final items = ref.watch(inboxProvider).value ?? const [];
-    return DashSection(
-      title: tr('Recent activity'),
-      action: items.isEmpty ? null : tr('See all'),
-      onAction: onSeeAll,
-      padded: items.isEmpty,
-      child: items.isEmpty
-          ? QuietNote(
-              tr('Bids, bookings and payments will show here as they happen.'),
-              icon: Icons.notifications_none_rounded,
-            )
-          : Column(
-              children: [
-                for (var i = 0; i < items.length && i < 4; i++) ...[
-                  if (i > 0) const Divider(height: 1, indent: 70),
-                  NotificationRow(item: items[i]),
-                ],
-              ],
-            ),
     );
   }
 }

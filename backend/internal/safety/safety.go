@@ -24,6 +24,7 @@ import (
 	"subidha360/backend/internal/job"
 	"subidha360/backend/internal/platform/httpx"
 	"subidha360/backend/internal/platform/mongodb"
+	"subidha360/backend/internal/user"
 )
 
 // Reasons people can give, and the ones the system raises itself.
@@ -74,6 +75,10 @@ type Service struct {
 	flags *mongo.Collection
 	jobs  *job.Service
 	now   func() time.Time
+	// Set by EnableSOS.
+	users *user.Repo
+	sms   SMSSender
+	live  Publisher
 }
 
 func NewService(db *mongo.Database, jobs *job.Service) *Service {
@@ -271,6 +276,9 @@ func (s *Service) Counts(ctx context.Context, reportedID string) (open, total in
 // Routes registers reporting. Review routes live in the admin package.
 func (s *Service) Routes(mux *http.ServeMux, a *auth.Service) {
 	mux.Handle("POST /v1/jobs/{id}/report", a.Require(s.handleReport))
+	mux.Handle("POST /v1/jobs/{id}/sos", a.Require(s.handleSOS))
+	mux.Handle("PUT /v1/me/emergency-contact", a.Require(s.handleEmergencyContact))
+	mux.Handle("DELETE /v1/me/emergency-contact", a.Require(s.handleRemoveEmergencyContact))
 }
 
 func (s *Service) handleReport(w http.ResponseWriter, r *http.Request) {

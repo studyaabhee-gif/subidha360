@@ -8,6 +8,17 @@ int _int(Object? v) => (v as num?)?.toInt() ?? 0;
 double _double(Object? v) => (v as num?)?.toDouble() ?? 0;
 String _str(Object? v) => v as String? ?? '';
 DateTime? _date(Object? v) => v == null ? null : DateTime.parse(v as String);
+
+/// How long since [since], such as "45 min", "5 h" or "2 days 3 h".
+String waitLabel(DateTime since, [DateTime? now]) {
+  final d = (now ?? DateTime.now()).difference(since.toLocal());
+  if (d.inMinutes < 60) return '${d.inMinutes.clamp(0, 59)} min';
+  if (d.inHours < 24) return '${d.inHours} h';
+  final days = d.inDays;
+  final hours = d.inHours - days * 24;
+  return '$days ${days == 1 ? 'day' : 'days'}${hours > 0 ? ' $hours h' : ''}';
+}
+
 List<T> _list<T>(Object? v, T Function(Json) f) =>
     ((v as List?) ?? const []).map((e) => f(e as Json)).toList();
 
@@ -78,9 +89,11 @@ class UserRow {
     required this.reviewCount,
     required this.jobsCompleted,
     required this.createdAt,
+    this.checkSubmittedAt,
   });
 
   factory UserRow.fromJson(Json j) => UserRow(
+    checkSubmittedAt: _date(j['check_submitted_at']),
     id: _str(j['id']),
     phone: _str(j['phone']),
     name: _str(j['name']),
@@ -108,6 +121,9 @@ class UserRow {
 
   /// Identity check: "", PENDING, APPROVED or REJECTED.
   final String check;
+
+  /// When a waiting check was sent.
+  final DateTime? checkSubmittedAt;
   final bool online;
   final double rating;
   final int reviewCount;
@@ -684,6 +700,8 @@ class Overview {
     required this.support,
     required this.flags,
     required this.money,
+    this.sos = 0,
+    this.oldestCheckSince,
     required this.last30,
     required this.days,
   });
@@ -707,6 +725,8 @@ class Overview {
       unmatched: _int(a['unmatched_jobs']),
       unverifiedProviders: _int(a['unverified_providers']),
       identityChecks: _int(a['identity_checks']),
+      oldestCheckSince: _date(a['oldest_check_since']),
+      sos: _int(a['sos']),
       withdrawals: _int(a['withdrawals']),
       support: _int(a['support']),
       flags: _int(a['flags']),
@@ -728,6 +748,12 @@ class Overview {
   final int unmatched;
   final int unverifiedProviders;
   final int identityChecks;
+
+  /// When the longest-waiting identity check was sent.
+  final DateTime? oldestCheckSince;
+
+  /// Help requests from jobs that no admin has reviewed yet.
+  final int sos;
   final int withdrawals;
   final int support;
   final int flags;

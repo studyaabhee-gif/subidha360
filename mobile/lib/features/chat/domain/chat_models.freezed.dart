@@ -1791,7 +1791,8 @@ as String,
 /// @nodoc
 mixin _$Conversation {
 
- String get id; String get jobId; int get categoryId; String get serviceId;@JsonKey(unknownEnumValue: JobStatus.unknown) JobStatus get jobStatus; String get role; ChatPerson get other; ChatPreview? get lastMessage; int get unread; DateTime? get otherReadAt; bool get muted; bool get canSend; String get closedReason; bool get blocked;
+ String get id; String get jobId; bool get direct; int get categoryId; String get serviceId;@JsonKey(unknownEnumValue: JobStatus.unknown) JobStatus get jobStatus; String get role; ChatPerson get other; ChatPreview? get lastMessage; int get unread; DateTime? get otherReadAt; bool get muted; bool get canSend; String get closedReason; bool get blocked;/// The other person has the app open. Only filled in for one chat.
+ bool get otherOnline;
 /// Create a copy of Conversation
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1805,20 +1806,20 @@ $ConversationCopyWith<Conversation> get copyWith => _$ConversationCopyWithImpl<C
 @override
 bool operator ==(Object other) {
   final _this = this as Conversation;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Conversation&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.jobId, _this.jobId) || other.jobId == _this.jobId)&&(identical(other.categoryId, _this.categoryId) || other.categoryId == _this.categoryId)&&(identical(other.serviceId, _this.serviceId) || other.serviceId == _this.serviceId)&&(identical(other.jobStatus, _this.jobStatus) || other.jobStatus == _this.jobStatus)&&(identical(other.role, _this.role) || other.role == _this.role)&&(identical(other.other, _this.other) || other.other == _this.other)&&(identical(other.lastMessage, _this.lastMessage) || other.lastMessage == _this.lastMessage)&&(identical(other.unread, _this.unread) || other.unread == _this.unread)&&(identical(other.otherReadAt, _this.otherReadAt) || other.otherReadAt == _this.otherReadAt)&&(identical(other.muted, _this.muted) || other.muted == _this.muted)&&(identical(other.canSend, _this.canSend) || other.canSend == _this.canSend)&&(identical(other.closedReason, _this.closedReason) || other.closedReason == _this.closedReason)&&(identical(other.blocked, _this.blocked) || other.blocked == _this.blocked));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Conversation&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.jobId, _this.jobId) || other.jobId == _this.jobId)&&(identical(other.direct, _this.direct) || other.direct == _this.direct)&&(identical(other.categoryId, _this.categoryId) || other.categoryId == _this.categoryId)&&(identical(other.serviceId, _this.serviceId) || other.serviceId == _this.serviceId)&&(identical(other.jobStatus, _this.jobStatus) || other.jobStatus == _this.jobStatus)&&(identical(other.role, _this.role) || other.role == _this.role)&&(identical(other.other, _this.other) || other.other == _this.other)&&(identical(other.lastMessage, _this.lastMessage) || other.lastMessage == _this.lastMessage)&&(identical(other.unread, _this.unread) || other.unread == _this.unread)&&(identical(other.otherReadAt, _this.otherReadAt) || other.otherReadAt == _this.otherReadAt)&&(identical(other.muted, _this.muted) || other.muted == _this.muted)&&(identical(other.canSend, _this.canSend) || other.canSend == _this.canSend)&&(identical(other.closedReason, _this.closedReason) || other.closedReason == _this.closedReason)&&(identical(other.blocked, _this.blocked) || other.blocked == _this.blocked)&&(identical(other.otherOnline, _this.otherOnline) || other.otherOnline == _this.otherOnline));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as Conversation;
-  return Object.hash(runtimeType,_this.id,_this.jobId,_this.categoryId,_this.serviceId,_this.jobStatus,_this.role,_this.other,_this.lastMessage,_this.unread,_this.otherReadAt,_this.muted,_this.canSend,_this.closedReason,_this.blocked);
+  return Object.hash(runtimeType,_this.id,_this.jobId,_this.direct,_this.categoryId,_this.serviceId,_this.jobStatus,_this.role,_this.other,_this.lastMessage,_this.unread,_this.otherReadAt,_this.muted,_this.canSend,_this.closedReason,_this.blocked,_this.otherOnline);
 }
 
 @override
 String toString() {
   final _this = this as Conversation;
-  return 'Conversation(id: ${_this.id}, jobId: ${_this.jobId}, categoryId: ${_this.categoryId}, serviceId: ${_this.serviceId}, jobStatus: ${_this.jobStatus}, role: ${_this.role}, other: ${_this.other}, lastMessage: ${_this.lastMessage}, unread: ${_this.unread}, otherReadAt: ${_this.otherReadAt}, muted: ${_this.muted}, canSend: ${_this.canSend}, closedReason: ${_this.closedReason}, blocked: ${_this.blocked})';
+  return 'Conversation(id: ${_this.id}, jobId: ${_this.jobId}, direct: ${_this.direct}, categoryId: ${_this.categoryId}, serviceId: ${_this.serviceId}, jobStatus: ${_this.jobStatus}, role: ${_this.role}, other: ${_this.other}, lastMessage: ${_this.lastMessage}, unread: ${_this.unread}, otherReadAt: ${_this.otherReadAt}, muted: ${_this.muted}, canSend: ${_this.canSend}, closedReason: ${_this.closedReason}, blocked: ${_this.blocked}, otherOnline: ${_this.otherOnline})';
 }
 
 
@@ -1829,7 +1830,7 @@ abstract mixin class $ConversationCopyWith<$Res>  {
   factory $ConversationCopyWith(Conversation value, $Res Function(Conversation) _then) = _$ConversationCopyWithImpl;
 @useResult
 $Res call({
- String id, String jobId, int categoryId, String serviceId,@JsonKey(unknownEnumValue: JobStatus.unknown) JobStatus jobStatus, String role, ChatPerson other, ChatPreview? lastMessage, int unread, DateTime? otherReadAt, bool muted, bool canSend, String closedReason, bool blocked
+ String id, String jobId, bool direct, int categoryId, String serviceId,@JsonKey(unknownEnumValue: JobStatus.unknown) JobStatus jobStatus, String role, ChatPerson other, ChatPreview? lastMessage, int unread, DateTime? otherReadAt, bool muted, bool canSend, String closedReason, bool blocked, bool otherOnline
 });
 
 
@@ -1846,11 +1847,12 @@ class _$ConversationCopyWithImpl<$Res>
 
 /// Create a copy of Conversation
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? jobId = null,Object? categoryId = null,Object? serviceId = null,Object? jobStatus = null,Object? role = null,Object? other = null,Object? lastMessage = freezed,Object? unread = null,Object? otherReadAt = freezed,Object? muted = null,Object? canSend = null,Object? closedReason = null,Object? blocked = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? jobId = null,Object? direct = null,Object? categoryId = null,Object? serviceId = null,Object? jobStatus = null,Object? role = null,Object? other = null,Object? lastMessage = freezed,Object? unread = null,Object? otherReadAt = freezed,Object? muted = null,Object? canSend = null,Object? closedReason = null,Object? blocked = null,Object? otherOnline = null,}) {
   return _then(Conversation(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,jobId: null == jobId ? _self.jobId : jobId // ignore: cast_nullable_to_non_nullable
-as String,categoryId: null == categoryId ? _self.categoryId : categoryId // ignore: cast_nullable_to_non_nullable
+as String,direct: null == direct ? _self.direct : direct // ignore: cast_nullable_to_non_nullable
+as bool,categoryId: null == categoryId ? _self.categoryId : categoryId // ignore: cast_nullable_to_non_nullable
 as int,serviceId: null == serviceId ? _self.serviceId : serviceId // ignore: cast_nullable_to_non_nullable
 as String,jobStatus: null == jobStatus ? _self.jobStatus : jobStatus // ignore: cast_nullable_to_non_nullable
 as JobStatus,role: null == role ? _self.role : role // ignore: cast_nullable_to_non_nullable
@@ -1862,6 +1864,7 @@ as DateTime?,muted: null == muted ? _self.muted : muted // ignore: cast_nullable
 as bool,canSend: null == canSend ? _self.canSend : canSend // ignore: cast_nullable_to_non_nullable
 as bool,closedReason: null == closedReason ? _self.closedReason : closedReason // ignore: cast_nullable_to_non_nullable
 as String,blocked: null == blocked ? _self.blocked : blocked // ignore: cast_nullable_to_non_nullable
+as bool,otherOnline: null == otherOnline ? _self.otherOnline : otherOnline // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }
@@ -1968,10 +1971,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String jobId,  int categoryId,  String serviceId, @JsonKey(unknownEnumValue: JobStatus.unknown)  JobStatus jobStatus,  String role,  ChatPerson other,  ChatPreview? lastMessage,  int unread,  DateTime? otherReadAt,  bool muted,  bool canSend,  String closedReason,  bool blocked)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String jobId,  bool direct,  int categoryId,  String serviceId, @JsonKey(unknownEnumValue: JobStatus.unknown)  JobStatus jobStatus,  String role,  ChatPerson other,  ChatPreview? lastMessage,  int unread,  DateTime? otherReadAt,  bool muted,  bool canSend,  String closedReason,  bool blocked,  bool otherOnline)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Conversation() when $default != null:
-return $default(_that.id,_that.jobId,_that.categoryId,_that.serviceId,_that.jobStatus,_that.role,_that.other,_that.lastMessage,_that.unread,_that.otherReadAt,_that.muted,_that.canSend,_that.closedReason,_that.blocked);case _:
+return $default(_that.id,_that.jobId,_that.direct,_that.categoryId,_that.serviceId,_that.jobStatus,_that.role,_that.other,_that.lastMessage,_that.unread,_that.otherReadAt,_that.muted,_that.canSend,_that.closedReason,_that.blocked,_that.otherOnline);case _:
   return orElse();
 
 }
@@ -1989,10 +1992,10 @@ return $default(_that.id,_that.jobId,_that.categoryId,_that.serviceId,_that.jobS
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String jobId,  int categoryId,  String serviceId, @JsonKey(unknownEnumValue: JobStatus.unknown)  JobStatus jobStatus,  String role,  ChatPerson other,  ChatPreview? lastMessage,  int unread,  DateTime? otherReadAt,  bool muted,  bool canSend,  String closedReason,  bool blocked)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String jobId,  bool direct,  int categoryId,  String serviceId, @JsonKey(unknownEnumValue: JobStatus.unknown)  JobStatus jobStatus,  String role,  ChatPerson other,  ChatPreview? lastMessage,  int unread,  DateTime? otherReadAt,  bool muted,  bool canSend,  String closedReason,  bool blocked,  bool otherOnline)  $default,) {final _that = this;
 switch (_that) {
 case _Conversation():
-return $default(_that.id,_that.jobId,_that.categoryId,_that.serviceId,_that.jobStatus,_that.role,_that.other,_that.lastMessage,_that.unread,_that.otherReadAt,_that.muted,_that.canSend,_that.closedReason,_that.blocked);case _:
+return $default(_that.id,_that.jobId,_that.direct,_that.categoryId,_that.serviceId,_that.jobStatus,_that.role,_that.other,_that.lastMessage,_that.unread,_that.otherReadAt,_that.muted,_that.canSend,_that.closedReason,_that.blocked,_that.otherOnline);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -2009,10 +2012,10 @@ return $default(_that.id,_that.jobId,_that.categoryId,_that.serviceId,_that.jobS
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String jobId,  int categoryId,  String serviceId, @JsonKey(unknownEnumValue: JobStatus.unknown)  JobStatus jobStatus,  String role,  ChatPerson other,  ChatPreview? lastMessage,  int unread,  DateTime? otherReadAt,  bool muted,  bool canSend,  String closedReason,  bool blocked)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String jobId,  bool direct,  int categoryId,  String serviceId, @JsonKey(unknownEnumValue: JobStatus.unknown)  JobStatus jobStatus,  String role,  ChatPerson other,  ChatPreview? lastMessage,  int unread,  DateTime? otherReadAt,  bool muted,  bool canSend,  String closedReason,  bool blocked,  bool otherOnline)?  $default,) {final _that = this;
 switch (_that) {
 case _Conversation() when $default != null:
-return $default(_that.id,_that.jobId,_that.categoryId,_that.serviceId,_that.jobStatus,_that.role,_that.other,_that.lastMessage,_that.unread,_that.otherReadAt,_that.muted,_that.canSend,_that.closedReason,_that.blocked);case _:
+return $default(_that.id,_that.jobId,_that.direct,_that.categoryId,_that.serviceId,_that.jobStatus,_that.role,_that.other,_that.lastMessage,_that.unread,_that.otherReadAt,_that.muted,_that.canSend,_that.closedReason,_that.blocked,_that.otherOnline);case _:
   return null;
 
 }
@@ -2024,11 +2027,12 @@ return $default(_that.id,_that.jobId,_that.categoryId,_that.serviceId,_that.jobS
 @JsonSerializable()
 
 class _Conversation extends Conversation {
-  const _Conversation({required this.id, required this.jobId, this.categoryId = 0, this.serviceId = '', @JsonKey(unknownEnumValue: JobStatus.unknown) this.jobStatus = JobStatus.unknown, this.role = 'seeker', required this.other, this.lastMessage, this.unread = 0, this.otherReadAt, this.muted = false, this.canSend = false, this.closedReason = '', this.blocked = false}): super._();
+  const _Conversation({required this.id, this.jobId = '', this.direct = false, this.categoryId = 0, this.serviceId = '', @JsonKey(unknownEnumValue: JobStatus.unknown) this.jobStatus = JobStatus.unknown, this.role = 'seeker', required this.other, this.lastMessage, this.unread = 0, this.otherReadAt, this.muted = false, this.canSend = false, this.closedReason = '', this.blocked = false, this.otherOnline = false}): super._();
   factory _Conversation.fromJson(Map<String, dynamic> json) => _$ConversationFromJson(json);
 
 @override final  String id;
-@override final  String jobId;
+@override@JsonKey() final  String jobId;
+@override@JsonKey() final  bool direct;
 @override@JsonKey() final  int categoryId;
 @override@JsonKey() final  String serviceId;
 @override@JsonKey(unknownEnumValue: JobStatus.unknown) final  JobStatus jobStatus;
@@ -2041,6 +2045,8 @@ class _Conversation extends Conversation {
 @override@JsonKey() final  bool canSend;
 @override@JsonKey() final  String closedReason;
 @override@JsonKey() final  bool blocked;
+/// The other person has the app open. Only filled in for one chat.
+@override@JsonKey() final  bool otherOnline;
 
 /// Create a copy of Conversation
 /// with the given fields replaced by the non-null parameter values.
@@ -2055,18 +2061,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Conversation&&(identical(other.id, id) || other.id == id)&&(identical(other.jobId, jobId) || other.jobId == jobId)&&(identical(other.categoryId, categoryId) || other.categoryId == categoryId)&&(identical(other.serviceId, serviceId) || other.serviceId == serviceId)&&(identical(other.jobStatus, jobStatus) || other.jobStatus == jobStatus)&&(identical(other.role, role) || other.role == role)&&(identical(other.other, this.other) || other.other == this.other)&&(identical(other.lastMessage, lastMessage) || other.lastMessage == lastMessage)&&(identical(other.unread, unread) || other.unread == unread)&&(identical(other.otherReadAt, otherReadAt) || other.otherReadAt == otherReadAt)&&(identical(other.muted, muted) || other.muted == muted)&&(identical(other.canSend, canSend) || other.canSend == canSend)&&(identical(other.closedReason, closedReason) || other.closedReason == closedReason)&&(identical(other.blocked, blocked) || other.blocked == blocked));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Conversation&&(identical(other.id, id) || other.id == id)&&(identical(other.jobId, jobId) || other.jobId == jobId)&&(identical(other.direct, direct) || other.direct == direct)&&(identical(other.categoryId, categoryId) || other.categoryId == categoryId)&&(identical(other.serviceId, serviceId) || other.serviceId == serviceId)&&(identical(other.jobStatus, jobStatus) || other.jobStatus == jobStatus)&&(identical(other.role, role) || other.role == role)&&(identical(other.other, this.other) || other.other == this.other)&&(identical(other.lastMessage, lastMessage) || other.lastMessage == lastMessage)&&(identical(other.unread, unread) || other.unread == unread)&&(identical(other.otherReadAt, otherReadAt) || other.otherReadAt == otherReadAt)&&(identical(other.muted, muted) || other.muted == muted)&&(identical(other.canSend, canSend) || other.canSend == canSend)&&(identical(other.closedReason, closedReason) || other.closedReason == closedReason)&&(identical(other.blocked, blocked) || other.blocked == blocked)&&(identical(other.otherOnline, otherOnline) || other.otherOnline == otherOnline));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,jobId,categoryId,serviceId,jobStatus,role,other,lastMessage,unread,otherReadAt,muted,canSend,closedReason,blocked);
+    return Object.hash(runtimeType,id,jobId,direct,categoryId,serviceId,jobStatus,role,other,lastMessage,unread,otherReadAt,muted,canSend,closedReason,blocked,otherOnline);
 }
 
 @override
 String toString() {
-    return 'Conversation(id: $id, jobId: $jobId, categoryId: $categoryId, serviceId: $serviceId, jobStatus: $jobStatus, role: $role, other: $other, lastMessage: $lastMessage, unread: $unread, otherReadAt: $otherReadAt, muted: $muted, canSend: $canSend, closedReason: $closedReason, blocked: $blocked)';
+    return 'Conversation(id: $id, jobId: $jobId, direct: $direct, categoryId: $categoryId, serviceId: $serviceId, jobStatus: $jobStatus, role: $role, other: $other, lastMessage: $lastMessage, unread: $unread, otherReadAt: $otherReadAt, muted: $muted, canSend: $canSend, closedReason: $closedReason, blocked: $blocked, otherOnline: $otherOnline)';
 }
 
 
@@ -2077,7 +2083,7 @@ abstract mixin class _$ConversationCopyWith<$Res> implements $ConversationCopyWi
   factory _$ConversationCopyWith(_Conversation value, $Res Function(_Conversation) _then) = __$ConversationCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String jobId, int categoryId, String serviceId,@JsonKey(unknownEnumValue: JobStatus.unknown) JobStatus jobStatus, String role, ChatPerson other, ChatPreview? lastMessage, int unread, DateTime? otherReadAt, bool muted, bool canSend, String closedReason, bool blocked
+ String id, String jobId, bool direct, int categoryId, String serviceId,@JsonKey(unknownEnumValue: JobStatus.unknown) JobStatus jobStatus, String role, ChatPerson other, ChatPreview? lastMessage, int unread, DateTime? otherReadAt, bool muted, bool canSend, String closedReason, bool blocked, bool otherOnline
 });
 
 
@@ -2094,11 +2100,12 @@ class __$ConversationCopyWithImpl<$Res>
 
 /// Create a copy of Conversation
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? jobId = null,Object? categoryId = null,Object? serviceId = null,Object? jobStatus = null,Object? role = null,Object? other = null,Object? lastMessage = freezed,Object? unread = null,Object? otherReadAt = freezed,Object? muted = null,Object? canSend = null,Object? closedReason = null,Object? blocked = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? jobId = null,Object? direct = null,Object? categoryId = null,Object? serviceId = null,Object? jobStatus = null,Object? role = null,Object? other = null,Object? lastMessage = freezed,Object? unread = null,Object? otherReadAt = freezed,Object? muted = null,Object? canSend = null,Object? closedReason = null,Object? blocked = null,Object? otherOnline = null,}) {
   return _then(_Conversation(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,jobId: null == jobId ? _self.jobId : jobId // ignore: cast_nullable_to_non_nullable
-as String,categoryId: null == categoryId ? _self.categoryId : categoryId // ignore: cast_nullable_to_non_nullable
+as String,direct: null == direct ? _self.direct : direct // ignore: cast_nullable_to_non_nullable
+as bool,categoryId: null == categoryId ? _self.categoryId : categoryId // ignore: cast_nullable_to_non_nullable
 as int,serviceId: null == serviceId ? _self.serviceId : serviceId // ignore: cast_nullable_to_non_nullable
 as String,jobStatus: null == jobStatus ? _self.jobStatus : jobStatus // ignore: cast_nullable_to_non_nullable
 as JobStatus,role: null == role ? _self.role : role // ignore: cast_nullable_to_non_nullable
@@ -2110,6 +2117,7 @@ as DateTime?,muted: null == muted ? _self.muted : muted // ignore: cast_nullable
 as bool,canSend: null == canSend ? _self.canSend : canSend // ignore: cast_nullable_to_non_nullable
 as bool,closedReason: null == closedReason ? _self.closedReason : closedReason // ignore: cast_nullable_to_non_nullable
 as String,blocked: null == blocked ? _self.blocked : blocked // ignore: cast_nullable_to_non_nullable
+as bool,otherOnline: null == otherOnline ? _self.otherOnline : otherOnline // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }

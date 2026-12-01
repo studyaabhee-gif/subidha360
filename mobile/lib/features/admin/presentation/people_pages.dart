@@ -145,7 +145,21 @@ class _RolePills extends StatelessWidget {
           ),
         if (u.isAdmin) const Pill(label: 'Admin', tone: Tone.brand),
         if (u.check == 'PENDING')
-          const Pill(label: 'Check waiting', tone: Tone.warning),
+          // Over a working day waiting is shown in red.
+          Pill(
+            label: u.checkSubmittedAt == null
+                ? 'Check waiting'
+                : 'Check waiting ${waitLabel(u.checkSubmittedAt!)}',
+            tone:
+                u.checkSubmittedAt != null &&
+                    DateTime.now()
+                            .difference(u.checkSubmittedAt!.toLocal())
+                            .inHours >=
+                        24
+                ? Tone.danger
+                : Tone.warning,
+            icon: Icons.schedule_rounded,
+          ),
         if (u.isProvider)
           u.isVerified
               ? const Pill(

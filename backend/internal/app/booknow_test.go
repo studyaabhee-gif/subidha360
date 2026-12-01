@@ -74,7 +74,7 @@ func TestBookNowPaysUpFrontAndFirstProviderGetsIt(t *testing.T) {
 	}
 
 	// From here it is an ordinary job, paid at the fixed price.
-	h.must(200, "POST", "/v1/jobs/"+jobID+"/start", first.access, nil)
+	h.startWork(seeker, first, jobID)
 	h.must(200, "POST", "/v1/jobs/"+jobID+"/confirm", first.access, nil)
 	h.must(200, "POST", "/v1/jobs/"+jobID+"/confirm", seeker.access, nil)
 	h.wantBalance(wallet.EscrowAccount(jobID), 0)
