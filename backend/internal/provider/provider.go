@@ -73,9 +73,11 @@ type Document struct {
 
 // GalleryPhoto is a public picture of a provider's past work.
 type GalleryPhoto struct {
-	ID        string    `bson:"_id" json:"id"`
-	UserID    string    `bson:"user_id" json:"-"`
-	Caption   string    `bson:"caption,omitempty" json:"caption,omitempty"`
+	ID      string `bson:"_id" json:"id"`
+	UserID  string `bson:"user_id" json:"-"`
+	Caption string `bson:"caption,omitempty" json:"caption,omitempty"`
+	// Before is the photo this one is the "after" of, shown as a pair.
+	Before    string    `bson:"before,omitempty" json:"before,omitempty"`
 	Type      string    `bson:"type" json:"-"`
 	Data      []byte    `bson:"data" json:"-"`
 	CreatedAt time.Time `bson:"created_at" json:"created_at"`
@@ -272,8 +274,9 @@ func (s *Service) SubmitCheck(ctx context.Context, userID string, in IdentityInp
 	})
 }
 
-// AddPhoto adds a picture to a provider's public gallery.
-func (s *Service) AddPhoto(ctx context.Context, userID, caption string, data []byte) (*GalleryPhoto, error) {
+// AddPhoto adds a picture to a provider's public gallery. With before set it
+// is the "after" photo of that earlier one, and the two show as a pair.
+func (s *Service) AddPhoto(ctx context.Context, userID, caption, before string, data []byte) (*GalleryPhoto, error) {
 	caption = strings.TrimSpace(caption)
 	if utf8.RuneCountInString(caption) > maxCaptionLength {
 		return nil, apperr.BadRequest("invalid_caption", "keep the caption under 120 characters")
@@ -282,7 +285,7 @@ func (s *Service) AddPhoto(ctx context.Context, userID, caption string, data []b
 	if err != nil {
 		return nil, err
 	}
-	p := &GalleryPhoto{ID: uuid.NewString(), UserID: userID, Caption: caption, Type: kind, Data: data, CreatedAt: s.now()}
+	p := &GalleryPhoto{ID: uuid.NewString(), UserID: userID, Caption: caption, Before: before, Type: kind, Data: data, CreatedAt: s.now()}
 	err = mongodb.Tx(ctx, s.client, func(ctx context.Context) error {
 		if _, err := s.providerFor(ctx, userID); err != nil {
 			return err
@@ -293,6 +296,11 @@ func (s *Service) AddPhoto(ctx context.Context, userID, caption string, data []b
 		}
 		if n >= maxGalleryPhotos {
 			return apperr.Conflict("too_many_photos", fmt.Sprintf("your gallery can hold up to %d photos", maxGalleryPhotos))
+		}
+		if before != "" {
+			if err := s.checkPair(ctx, userID, before); err != nil {
+				return err
+			}
 		}
 		if _, err := s.photos.InsertOne(ctx, p); err != nil {
 			return fmt.Errorf("insert photo: %w", err)
@@ -340,6 +348,34 @@ func (s *Service) DeletePhoto(ctx context.Context, userID, id string) error {
 	}
 	if res.DeletedCount == 0 {
 		return apperr.NotFound("photo_not_found", "photo not found")
+	}
+	// Its "after" photo, if any, goes back to being a single photo.
+	if _, err := s.photos.UpdateMany(ctx, bson.M{"user_id": userID, "before": id}, bson.M{"$unset": bson.M{"before": ""}}); err != nil {
+		return fmt.Errorf("unpair photo: %w", err)
+	}
+	return nil
+}
+
+// checkPair makes sure an "after" photo can be paired with this one: it is
+// the provider's own, is not itself an "after", and has no partner yet.
+func (s *Service) checkPair(ctx context.Context, userID, before string) error {
+	var p GalleryPhoto
+	err := s.photos.FindOne(ctx, bson.M{"_id": before, "user_id": userID}, options.FindOne().SetProjection(bson.M{"data": 0})).Decode(&p)
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		return apperr.NotFound("photo_not_found", "the before photo was not found")
+	}
+	if err != nil {
+		return fmt.Errorf("load before photo: %w", err)
+	}
+	if p.Before != "" {
+		return apperr.BadRequest("invalid_pair", "an after photo cannot have its own after photo")
+	}
+	n, err := s.photos.CountDocuments(ctx, bson.M{"user_id": userID, "before": before})
+	if err != nil {
+		return fmt.Errorf("count pairs: %w", err)
+	}
+	if n > 0 {
+		return apperr.Conflict("already_paired", "this photo already has an after photo")
 	}
 	return nil
 }

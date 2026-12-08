@@ -163,13 +163,22 @@ class ProviderDocument {
 }
 
 class GalleryPhoto {
-  const GalleryPhoto({required this.id, required this.caption});
+  const GalleryPhoto({required this.id, required this.caption, this.before});
 
-  factory GalleryPhoto.fromJson(Json j) =>
-      GalleryPhoto(id: _str(j['id']), caption: _str(j['caption']));
+  factory GalleryPhoto.fromJson(Json j) => GalleryPhoto(
+    id: _str(j['id']),
+    caption: _str(j['caption']),
+    before: switch (j['before']) {
+      final String s when s.isNotEmpty => s,
+      _ => null,
+    },
+  );
 
   final String id;
   final String caption;
+
+  /// The photo this one is the "after" of, if it is one of a pair.
+  final String? before;
 }
 
 abstract final class PayoutMethod {

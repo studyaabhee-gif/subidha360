@@ -7,7 +7,10 @@ import '../../../core/extensions/context_extensions.dart';
 import '../../../core/extensions/date_extensions.dart';
 import '../../../core/extensions/money_extensions.dart';
 import '../../../core/l10n/tr.dart';
+import '../../../core/motion/motion.dart';
+import '../../../core/motion/effects.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/service_icons.dart';
 import '../../../core/widgets/ui.dart';
 import '../../jobs/domain/categories.dart';
 import '../../wallet/data/wallet_repository.dart';
@@ -226,8 +229,9 @@ class _Balance extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(
-              e.availablePaisa.asRupees,
+            child: CountUp(
+              value: e.availablePaisa,
+              format: (v) => v.round().asRupees,
               style: context.text.headlineLarge!.copyWith(color: on),
             ),
           ),
@@ -302,7 +306,7 @@ class MonthBars extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          for (final m in months)
+          for (final (i, m) in months.indexed)
             Expanded(
               child: Tooltip(
                 message: '${_monthLabel(m.month)}: ${m.earnedPaisa.asRupees}',
@@ -314,18 +318,43 @@ class MonthBars extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(horizontal: 6),
                         child: Align(
                           alignment: Alignment.bottomCenter,
-                          child: FractionallySizedBox(
-                            heightFactor: top == 0 ? 0 : m.earnedPaisa / top,
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: m.earnedPaisa == 0
-                                    ? null
-                                    : context.colors.primary,
-                                borderRadius: const BorderRadius.vertical(
-                                  top: Radius.circular(4),
+                          // Bars rise one after another; the latest month is
+                          // brightest, the rest a softer shade.
+                          child: TweenAnimationBuilder<double>(
+                            tween: Tween(
+                              begin: Motion.reduced(context) ? null : 0,
+                              end: top == 0 ? 0 : m.earnedPaisa / top,
+                            ),
+                            duration: Motion.slow + Motion.fast * i * 0.5,
+                            curve: Curves.easeOutBack,
+                            builder: (_, h, _) => FractionallySizedBox(
+                              heightFactor: h.clamp(0.0, 1.05),
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: m.earnedPaisa == 0
+                                      ? null
+                                      : LinearGradient(
+                                          begin: Alignment.topCenter,
+                                          end: Alignment.bottomCenter,
+                                          colors: [
+                                            context.colors.primary.withValues(
+                                              alpha: i == months.length - 1
+                                                  ? 1
+                                                  : 0.55,
+                                            ),
+                                            context.colors.primary.withValues(
+                                              alpha: i == months.length - 1
+                                                  ? 0.75
+                                                  : 0.35,
+                                            ),
+                                          ],
+                                        ),
+                                  borderRadius: const BorderRadius.vertical(
+                                    top: Radius.circular(6),
+                                  ),
                                 ),
+                                child: const SizedBox.expand(),
                               ),
-                              child: const SizedBox.expand(),
                             ),
                           ),
                         ),
@@ -400,7 +429,7 @@ class _PaymentTile extends StatelessWidget {
     );
     return ListTile(
       onTap: () => context.push('/jobs/${p.jobId}'),
-      leading: IconTile(icon: categoryOf(p.categoryId).icon, size: 40),
+      leading: ServiceGlyph(categoryId: p.categoryId, size: 40),
       title: Text(categoryOf(p.categoryId).name),
       subtitle: Text(
         tr('Price {0}, fee {1} · {2}', [

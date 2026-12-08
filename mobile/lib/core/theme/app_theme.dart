@@ -109,6 +109,46 @@ abstract final class AppTheme {
 
   static ThemeData light() => _build(_lightScheme, _lightPalette);
 
+  // Deep navy rather than black: easier on the eyes at night, and the brand
+  // blue still reads as the brand.
+  static const _darkPalette = AppPalette(
+    page: Color(0xFF0D1422),
+    line: Color(0xFF243149),
+    muted: Color(0xFF9AA7BC),
+    heroStart: Color(0xFF2265C9),
+    heroEnd: Color(0xFF153F8C),
+    skeleton: Color(0xFF1C2740),
+    tones: {
+      Tone.neutral: ToneColors(Color(0xFF1C2638), Color(0xFFC9D2E0)),
+      Tone.brand: ToneColors(Color(0xFF16305C), Color(0xFFAFCBFF)),
+      Tone.success: ToneColors(Color(0xFF0F3A26), Color(0xFF8FE0B4)),
+      Tone.warning: ToneColors(Color(0xFF3D2C07), Color(0xFFFFD27A)),
+      Tone.danger: ToneColors(Color(0xFF451520), Color(0xFFFFA9B5)),
+      Tone.info: ToneColors(Color(0xFF0F2F48), Color(0xFF9ED2F5)),
+    },
+  );
+
+  static const _darkScheme = ColorScheme(
+    brightness: Brightness.dark,
+    primary: Color(0xFF6AA6FF),
+    onPrimary: Color(0xFF06214D),
+    primaryContainer: Color(0xFF16305C),
+    onPrimaryContainer: Color(0xFFCFE0FF),
+    secondary: Color(0xFFFF6B7D),
+    onSecondary: Color(0xFF3D0010),
+    secondaryContainer: Color(0xFF16305C),
+    onSecondaryContainer: Color(0xFFCFE0FF),
+    error: Color(0xFFFF8A80),
+    onError: Color(0xFF3D0000),
+    surface: Color(0xFF151F33),
+    onSurface: Color(0xFFE7ECF4),
+    onSurfaceVariant: Color(0xFF9AA7BC),
+    outline: Color(0xFF34435F),
+    outlineVariant: Color(0xFF243149),
+  );
+
+  static ThemeData dark() => _build(_darkScheme, _darkPalette);
+
   static TextTheme _text(Color color) {
     TextStyle style(double size, FontWeight weight, double height) => TextStyle(
       fontFamily: fontFamily,
@@ -160,6 +200,18 @@ abstract final class AppTheme {
       scaffoldBackgroundColor: palette.page,
       extensions: [palette],
       splashFactory: InkSparkle.splashFactory,
+      // Pages fade and slide into each other on every platform, including
+      // the web, which otherwise swaps pages with no motion at all.
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.iOS: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.macOS: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.fuchsia: FadeForwardsPageTransitionsBuilder(),
+        },
+      ),
       appBarTheme: AppBarTheme(
         backgroundColor: palette.page,
         surfaceTintColor: Colors.transparent,

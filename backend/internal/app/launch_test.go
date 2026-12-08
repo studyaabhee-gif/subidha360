@@ -51,6 +51,7 @@ func TestCompanyDetailsAreShown(t *testing.T) {
 		"helpline_phone": "01-5970000", "company_name": "Subidha360 Pvt. Ltd.",
 		"registration_no": "123456/080/081", "pan": "609876543",
 		"address": "Baneshwor, Kathmandu", "email": "help@subidha360.com",
+		"festival": "dashain",
 	}
 	bad := map[string]string{}
 	for k, v := range settings {
@@ -59,6 +60,8 @@ func TestCompanyDetailsAreShown(t *testing.T) {
 	bad["pan"] = "60987"
 	h.must(400, "PUT", "/v1/admin/settings", admin.access, bad)
 	bad["pan"], bad["email"] = "609876543", "not-an-email"
+	h.must(400, "PUT", "/v1/admin/settings", admin.access, bad)
+	bad["email"], bad["festival"] = "help@subidha360.com", "halloween"
 	h.must(400, "PUT", "/v1/admin/settings", admin.access, bad)
 	h.must(200, "PUT", "/v1/admin/settings", admin.access, settings)
 	got := h.must(200, "GET", "/v1/settings", "", nil)

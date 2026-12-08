@@ -5,7 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../../../core/extensions/context_extensions.dart';
 import '../../../core/extensions/money_extensions.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/festival.dart';
 import '../../../core/widgets/ui.dart';
+import '../../support/data/support_api.dart';
 import '../data/admin_api.dart';
 import '../data/admin_ops_api.dart';
 import 'admin_widgets.dart';
@@ -1039,6 +1041,7 @@ class _SettingsSheetState extends ConsumerState<_SettingsSheet> {
     for (final (key, _, _) in _settingFields)
       key: TextEditingController(text: widget.settings[key] ?? ''),
   };
+  late var _festival = widget.settings['festival'] ?? '';
   var _busy = false;
 
   @override
@@ -1055,7 +1058,9 @@ class _SettingsSheetState extends ConsumerState<_SettingsSheet> {
       await ref.read(adminOpsApiProvider).saveSettings({
         ...widget.settings,
         for (final e in _fields.entries) e.key: e.value.text.trim(),
+        'festival': _festival,
       });
+      ref.invalidate(festivalProvider);
       if (mounted) Navigator.pop(context, true);
     } catch (error) {
       if (mounted) context.showError(error);
@@ -1100,6 +1105,21 @@ class _SettingsSheetState extends ConsumerState<_SettingsSheet> {
                 decoration: InputDecoration(labelText: label, hintText: hint),
               ),
             ],
+            const SizedBox(height: AppTheme.gapLg),
+            DropdownButtonFormField<String>(
+              initialValue: _festival,
+              decoration: const InputDecoration(
+                labelText: 'Festival decoration',
+                helperText:
+                    'Adds a festive greeting band across the top of the site.',
+              ),
+              items: [
+                const DropdownMenuItem(value: '', child: Text('None')),
+                for (final f in Festival.values)
+                  DropdownMenuItem(value: f.key, child: Text(f.name)),
+              ],
+              onChanged: (v) => setState(() => _festival = v ?? ''),
+            ),
             const SizedBox(height: AppTheme.gapLg),
             FilledButton(
               onPressed: _busy ? null : _save,

@@ -1,25 +1,48 @@
 import 'package:flutter/material.dart';
 
+import '../motion/motion.dart';
+
 /// A band of repeating diamonds and triangles, an original design inspired by
 /// the geometry of Nepali dhaka weaving.
-class DhakaBand extends StatelessWidget {
-  const DhakaBand({this.height = 16, super.key});
+class DhakaBand extends StatefulWidget {
+  const DhakaBand({this.height = 16, this.drift = true, super.key});
 
   final double height;
+
+  /// Lets the pattern slide slowly sideways, like cloth on a loom.
+  final bool drift;
+
+  @override
+  State<DhakaBand> createState() => _DhakaBandState();
+}
+
+class _DhakaBandState extends State<DhakaBand>
+    with SingleTickerProviderStateMixin, LoopingTicker {
+  @override
+  Duration get period => const Duration(seconds: 14);
 
   @override
   Widget build(BuildContext context) {
     return ExcludeSemantics(
       child: SizedBox(
-        height: height,
+        height: widget.height,
         width: double.infinity,
-        child: CustomPaint(painter: _DhakaPainter()),
+        child: RepaintBoundary(
+          child: CustomPaint(
+            painter: _DhakaPainter(widget.drift ? loop : null),
+          ),
+        ),
       ),
     );
   }
 }
 
 class _DhakaPainter extends CustomPainter {
+  _DhakaPainter(this.shift) : super(repaint: shift);
+
+  /// How far the pattern has slid: one full repeat per cycle.
+  final Animation<double>? shift;
+
   static const _colors = [
     Color(0xFFB3261E),
     Color(0xFFF2B25F),
@@ -33,8 +56,10 @@ class _DhakaPainter extends CustomPainter {
     final h = size.height;
     final paint = Paint()..isAntiAlias = true;
     canvas.drawRect(Offset.zero & size, paint..color = const Color(0xFF3A1A14));
+    // The colours repeat every five diamonds, so sliding by that much loops.
+    final offset = (shift?.value ?? 0) * h * _colors.length;
     var i = 0;
-    for (var x = 0.0; x < size.width + h; x += h) {
+    for (var x = -offset; x < size.width + h; x += h) {
       // A diamond, with a smaller contrasting one inside it.
       paint.color = _colors[i % _colors.length];
       canvas.drawPath(_diamond(x, h, h / 2), paint);
@@ -56,7 +81,7 @@ class _DhakaPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_DhakaPainter oldDelegate) => false;
+  bool shouldRepaint(_DhakaPainter oldDelegate) => oldDelegate.shift != shift;
 }
 
 /// A layered Himalayan ridgeline for the edge of a section.

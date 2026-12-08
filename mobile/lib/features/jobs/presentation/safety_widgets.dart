@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/extensions/context_extensions.dart';
 import '../../../core/l10n/tr.dart';
+import '../../../core/motion/motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/ui.dart';
 import '../../auth/data/auth_repository.dart';
@@ -329,14 +330,9 @@ Future<void> showSos(BuildContext context, WidgetRef ref, Job job) async {
               ),
             ),
             const SizedBox(height: AppTheme.gapLg),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: sheet.colors.error,
-                foregroundColor: Colors.white,
-              ),
-              onPressed: () => Navigator.pop(sheet, 'alert'),
-              icon: const Icon(Icons.sos_rounded),
-              label: Text(tr('Send SOS alert')),
+            _HoldToSend(
+              label: tr('Send SOS alert'),
+              onSend: () => Navigator.pop(sheet, 'alert'),
             ),
             const SizedBox(height: AppTheme.gapSm),
             OutlinedButton.icon(
@@ -558,6 +554,143 @@ class _EmergencyContactSheetState
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// The SOS send button: hold it while a ring fills, so a pocket or a slip
+/// can't send an alert. Screen readers send with a normal double tap, and so
+/// does anyone whose device asks for less motion.
+class _HoldToSend extends StatefulWidget {
+  const _HoldToSend({required this.label, required this.onSend});
+
+  final String label;
+  final VoidCallback onSend;
+
+  @override
+  State<_HoldToSend> createState() => _HoldToSendState();
+}
+
+class _HoldToSendState extends State<_HoldToSend>
+    with SingleTickerProviderStateMixin {
+  late final _hold =
+      AnimationController(
+        vsync: this,
+        duration: const Duration(milliseconds: 1200),
+      )..addStatusListener((status) {
+        if (status == AnimationStatus.completed) {
+          HapticFeedback.heavyImpact();
+          widget.onSend();
+        }
+      });
+
+  @override
+  void dispose() {
+    _hold.dispose();
+    super.dispose();
+  }
+
+  void _down() {
+    if (Motion.reduced(context)) return;
+    HapticFeedback.selectionClick();
+    _hold.forward();
+  }
+
+  void _up() {
+    if (_hold.isCompleted) return;
+    _hold.animateBack(0, duration: const Duration(milliseconds: 250));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final red = context.colors.error;
+    final instant = Motion.reduced(context);
+    return Semantics(
+      button: true,
+      label: widget.label,
+      onTap: widget.onSend,
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTapDown: (_) => _down(),
+        onTapUp: (_) => instant ? widget.onSend() : _up(),
+        onTapCancel: _up,
+        child: AnimatedBuilder(
+          animation: _hold,
+          builder: (context, _) {
+            final t = _hold.value;
+            return Container(
+              height: 56,
+              decoration: BoxDecoration(
+                color: Color.lerp(red, Colors.black, 0.15 * t),
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                // A red glow swells around the button while it is held.
+                boxShadow: [
+                  if (t > 0)
+                    BoxShadow(
+                      color: red.withValues(alpha: 0.55 * t),
+                      blurRadius: 28 * t,
+                      spreadRadius: 6 * t,
+                    ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    // The fill sweeps across as the hold goes on.
+                    Positioned.fill(
+                      child: FractionallySizedBox(
+                        alignment: Alignment.centerLeft,
+                        widthFactor: t,
+                        child: ColoredBox(
+                          color: Colors.white.withValues(alpha: 0.18),
+                        ),
+                      ),
+                    ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox.square(
+                          dimension: 26,
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              CircularProgressIndicator(
+                                value: t,
+                                strokeWidth: 3,
+                                color: Colors.white,
+                                backgroundColor: Colors.white24,
+                              ),
+                              const Icon(
+                                Icons.sos_rounded,
+                                size: 14,
+                                color: Colors.white,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: AppTheme.gapSm + 2),
+                        Text(
+                          instant
+                              ? widget.label
+                              : t > 0
+                              ? tr('Keep holding…')
+                              : tr('Hold to send SOS'),
+                          style: context.text.titleSmall!.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
       ),
     );
   }

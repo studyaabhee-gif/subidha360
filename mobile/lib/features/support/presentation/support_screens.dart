@@ -1,3 +1,5 @@
+import '../../../core/widgets/brand_refresh.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -51,7 +53,7 @@ class HelpScreen extends ConsumerWidget {
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
-          child: RefreshIndicator(
+          child: BrandRefresh(
             onRefresh: () => ref.refresh(supportThreadsProvider.future),
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),

@@ -6,7 +6,9 @@ import '../../../core/l10n/tr.dart';
 import '../../../core/extensions/context_extensions.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/extensions/layout_extensions.dart';
 import '../../../core/widgets/photo.dart';
+import '../../../core/widgets/service_icons.dart';
 import '../../../core/widgets/site_scaffold.dart';
 import '../../../core/widgets/ui.dart';
 import '../../jobs/domain/categories.dart';
@@ -97,47 +99,103 @@ class _ServicesPageState extends ConsumerState<ServicesPage> {
         ),
         const SizedBox(height: AppTheme.gapLg),
         PageWidth(
+          child: _layout(
+            context,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (!context.isWide) ...[
+                  SizedBox(
+                    height: 44,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      children: [
+                        _CategoryChip(
+                          label: tr('All'),
+                          selected: widget.slug == null,
+                          onTap: () => context.go('/services'),
+                        ),
+                        for (final item in serviceCategories)
+                          _CategoryChip(
+                            label: item.name,
+                            selected: widget.slug == item.slug,
+                            onTap: () => context.go('/services/${item.slug}'),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppTheme.gapLg),
+                ],
+                ...switch (catalog) {
+                  AsyncData() => _results(_visible(rows)),
+                  AsyncError(:final error) => [
+                    EmptyState(
+                      icon: Icons.cloud_off_rounded,
+                      title: tr("Couldn't load services"),
+                      message: ApiException.from(error).message,
+                      action: OutlinedButton(
+                        onPressed: () => ref.invalidate(catalogProvider),
+                        child: Text(tr('Try again')),
+                      ),
+                    ),
+                  ],
+                  _ => [const SkeletonCards()],
+                },
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// On wide screens the categories sit in a column on the left, each with
+  /// its icon and colour, beside the results.
+  Widget _layout(BuildContext context, Widget results) {
+    if (!context.isWide) return results;
+    Widget item(String label, bool selected, String path, Widget icon) =>
+        Padding(
+          padding: const EdgeInsets.only(bottom: 2),
+          child: GlyphHover(
+            child: ListTile(
+              dense: true,
+              selected: selected,
+              selectedTileColor: context.colors.primaryContainer,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+              ),
+              leading: icon,
+              title: Text(label, style: context.text.titleSmall),
+              onTap: () => context.go(path),
+            ),
+          ),
+        );
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 250,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(
-                height: 44,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  children: [
-                    _CategoryChip(
-                      label: tr('All'),
-                      selected: widget.slug == null,
-                      onTap: () => context.go('/services'),
-                    ),
-                    for (final item in serviceCategories)
-                      _CategoryChip(
-                        label: item.name,
-                        selected: widget.slug == item.slug,
-                        onTap: () => context.go('/services/${item.slug}'),
-                      ),
-                  ],
-                ),
+              item(
+                tr('All services'),
+                widget.slug == null,
+                '/services',
+                const Icon(Icons.apps_rounded),
               ),
-              const SizedBox(height: AppTheme.gapLg),
-              ...switch (catalog) {
-                AsyncData() => _results(_visible(rows)),
-                AsyncError(:final error) => [
-                  EmptyState(
-                    icon: Icons.cloud_off_rounded,
-                    title: tr("Couldn't load services"),
-                    message: ApiException.from(error).message,
-                    action: OutlinedButton(
-                      onPressed: () => ref.invalidate(catalogProvider),
-                      child: Text(tr('Try again')),
-                    ),
-                  ),
-                ],
-                _ => [const SkeletonCards()],
-              },
+              for (final c in serviceCategories)
+                item(
+                  c.name,
+                  widget.slug == c.slug,
+                  '/services/${c.slug}',
+                  ServiceGlyph(categoryId: c.id, size: 30),
+                ),
             ],
           ),
         ),
+        const SizedBox(width: AppTheme.gapXl),
+        Expanded(child: results),
       ],
     );
   }

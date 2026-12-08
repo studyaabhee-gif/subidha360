@@ -7,6 +7,7 @@ import '../../../core/extensions/context_extensions.dart';
 import '../../../core/providers/role_provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/photo.dart';
+import '../../../core/widgets/service_icons.dart';
 import '../../../core/widgets/ui.dart';
 import '../../jobs/domain/categories.dart';
 import '../../jobs/presentation/location_fields.dart';
@@ -181,7 +182,11 @@ class _ProviderSetupScreenState extends ConsumerState<ProviderSetupScreen> {
                   children: [
                     for (final category in serviceCategories)
                       FilterChip(
-                        avatar: Icon(category.icon, size: 18),
+                        avatar: ServiceGlyph(
+                          categoryId: category.id,
+                          size: 18,
+                          tile: false,
+                        ),
                         label: Text(category.name),
                         showCheckmark: false,
                         selected: _categories.contains(category.id),

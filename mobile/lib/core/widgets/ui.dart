@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../../core/l10n/tr.dart';
 import '../extensions/context_extensions.dart';
+import '../motion/motion.dart';
 import '../theme/app_theme.dart';
+import 'illustrations.dart';
+import 'photo.dart';
 
 /// The app's mark: a home inside a "360" ring. The master artwork is
 /// assets/brand/logo.svg; the app icons are made from it too.
@@ -84,7 +87,7 @@ class AppCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(AppTheme.radiusLg);
-    return Material(
+    final card = Material(
       color: selected
           ? Color.alphaBlend(
               context.colors.primary.withValues(alpha: 0.06),
@@ -103,6 +106,10 @@ class AppCard extends StatelessWidget {
         child: Padding(padding: padding, child: child),
       ),
     );
+    // Tappable cards rise under a mouse and press in under a finger.
+    return onTap == null
+        ? card
+        : HoverLift(child: PressScale(scale: 0.985, child: card));
   }
 }
 
@@ -299,6 +306,7 @@ class EmptyState extends StatelessWidget {
     required this.title,
     required this.message,
     this.action,
+    this.scene,
     super.key,
   });
 
@@ -307,33 +315,38 @@ class EmptyState extends StatelessWidget {
   final String message;
   final Widget? action;
 
+  /// The drawing to show; picked from [icon] when not given.
+  final Scene? scene;
+
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(AppTheme.gapXl),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          IconTile(icon: icon, tone: Tone.neutral, size: 64),
-          const SizedBox(height: AppTheme.gapLg),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: context.text.titleMedium,
-          ),
-          const SizedBox(height: AppTheme.gapXs),
-          Text(
-            message,
-            textAlign: TextAlign.center,
-            style: context.text.bodyMedium!.copyWith(
-              color: context.palette.muted,
-            ),
-          ),
-          if (action != null) ...[
+    return Reveal(
+      child: Padding(
+        padding: const EdgeInsets.all(AppTheme.gapXl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Illustration(scene ?? sceneFor(icon)),
             const SizedBox(height: AppTheme.gapLg),
-            action!,
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: context.text.titleMedium,
+            ),
+            const SizedBox(height: AppTheme.gapXs),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: context.text.bodyMedium!.copyWith(
+                color: context.palette.muted,
+              ),
+            ),
+            if (action != null) ...[
+              const SizedBox(height: AppTheme.gapLg),
+              action!,
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -366,31 +379,34 @@ class SkeletonCards extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        for (var i = 0; i < count; i++)
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppTheme.gapMd),
-            child: AppCard(
-              child: Row(
-                children: [
-                  const SkeletonBox(width: 46, height: 46),
-                  const SizedBox(width: AppTheme.gapMd),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: const [
-                        SkeletonBox(),
-                        SizedBox(height: AppTheme.gapSm),
-                        SkeletonBox(width: 120, height: 11),
-                      ],
+    // The shimmer slides across all the cards together, as one sheet of light.
+    return Shimmer(
+      child: Column(
+        children: [
+          for (var i = 0; i < count; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppTheme.gapMd),
+              child: AppCard(
+                child: Row(
+                  children: [
+                    const SkeletonBox(width: 46, height: 46),
+                    const SizedBox(width: AppTheme.gapMd),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: const [
+                          SkeletonBox(),
+                          SizedBox(height: AppTheme.gapSm),
+                          SkeletonBox(width: 120, height: 11),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -429,6 +445,61 @@ class BottomActionBar extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A button's label that turns into a small spinner while [busy], and a tick
+/// when [done], so the button itself shows what is happening.
+class BusyLabel extends StatelessWidget {
+  const BusyLabel(
+    this.label, {
+    this.busy = false,
+    this.done = false,
+    super.key,
+  });
+
+  final String label;
+  final bool busy;
+  final bool done;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = DefaultTextStyle.of(context).style.color;
+    final Widget child;
+    if (done) {
+      child = Icon(
+        Icons.check_rounded,
+        key: const ValueKey('done'),
+        color: color,
+        semanticLabel: label,
+      );
+    } else if (busy) {
+      child = Row(
+        key: const ValueKey('busy'),
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox.square(
+            dimension: 16,
+            child: CircularProgressIndicator(strokeWidth: 2.2, color: color),
+          ),
+          const SizedBox(width: AppTheme.gapSm),
+          Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
+        ],
+      );
+    } else {
+      child = Text(label, key: const ValueKey('idle'));
+    }
+    return AnimatedSwitcher(
+      duration: Motion.fast,
+      transitionBuilder: (child, animation) => FadeTransition(
+        opacity: animation,
+        child: ScaleTransition(
+          scale: Tween(begin: 0.8, end: 1.0).animate(animation),
+          child: child,
+        ),
+      ),
+      child: child,
     );
   }
 }

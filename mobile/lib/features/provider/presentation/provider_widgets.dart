@@ -1,3 +1,5 @@
+import '../../../core/widgets/brand_refresh.dart';
+
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -60,7 +62,7 @@ class ToolPage extends StatelessWidget {
       children: children,
     );
     if (onRefresh != null) {
-      list = RefreshIndicator(onRefresh: onRefresh!, child: list);
+      list = BrandRefresh(onRefresh: onRefresh!, child: list);
     }
     return Scaffold(
       appBar: AppBar(title: Text(title)),

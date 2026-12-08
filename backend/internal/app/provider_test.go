@@ -408,3 +408,39 @@ func TestGallery(t *testing.T) {
 		t.Fatalf("gallery after delete = %v", rows)
 	}
 }
+
+func TestGalleryBeforeAfter(t *testing.T) {
+	h := newHarness(t)
+	seeker := h.login()
+	p := h.provider(ktmLat, ktmLng, 2000, plumbing)
+	other := h.provider(ktmLat, ktmLng, 2000, plumbing)
+
+	before := h.upload(p, "/v1/me/gallery?caption=Before", pngBytes, 201)["id"].(string)
+	// Only the provider's own photo can be the "before".
+	h.upload(other, "/v1/me/gallery?before="+before, pngBytes, 404)
+	after := h.upload(p, "/v1/me/gallery?caption=After&before="+before, pngBytes, 201)
+	if after["before"] != before {
+		t.Fatalf("after = %v", after)
+	}
+	// One "after" per photo, and an "after" can't start a pair of its own.
+	h.upload(p, "/v1/me/gallery?before="+before, pngBytes, 409)
+	h.upload(p, "/v1/me/gallery?before="+after["id"].(string), pngBytes, 400)
+
+	rows := h.must(200, "GET", "/v1/providers/"+p.id+"/gallery", seeker.access, nil)["items"].([]any)
+	paired := 0
+	for _, r := range rows {
+		if r.(map[string]any)["before"] == before {
+			paired++
+		}
+	}
+	if len(rows) != 2 || paired != 1 {
+		t.Fatalf("gallery = %v", rows)
+	}
+
+	// Removing the "before" leaves the "after" as an ordinary photo.
+	h.must(204, "DELETE", "/v1/me/gallery/"+before, p.access, nil)
+	rows = h.must(200, "GET", "/v1/providers/"+p.id+"/gallery", seeker.access, nil)["items"].([]any)
+	if len(rows) != 1 || rows[0].(map[string]any)["before"] != nil {
+		t.Fatalf("gallery after delete = %v", rows)
+	}
+}

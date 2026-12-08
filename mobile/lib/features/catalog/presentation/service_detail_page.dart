@@ -10,6 +10,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/schedule_picker.dart';
 import '../../../core/widgets/site_scaffold.dart';
+import '../../../core/widgets/service_icons.dart';
 import '../../../core/widgets/ui.dart';
 import '../../jobs/domain/categories.dart';
 import '../data/catalog_repository.dart';
@@ -152,7 +153,11 @@ class _Header extends StatelessWidget {
                 TextButton.icon(
                   style: TextButton.styleFrom(padding: EdgeInsets.zero),
                   onPressed: () => context.go('/services/${category.slug}'),
-                  icon: Icon(category.icon, size: 18),
+                  icon: ServiceGlyph(
+                    categoryId: category.id,
+                    size: 18,
+                    tile: false,
+                  ),
                   label: Text(category.name),
                 ),
                 Text(service.displayName, style: context.text.headlineLarge),

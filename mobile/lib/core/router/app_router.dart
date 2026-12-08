@@ -33,6 +33,7 @@ import '../../features/provider/presentation/availability_screen.dart';
 import '../../features/provider/presentation/earnings_screen.dart';
 import '../../features/provider/presentation/gallery_screen.dart';
 import '../../features/provider/presentation/verification_screen.dart';
+import '../../features/info/presentation/not_found_page.dart';
 import '../../features/support/presentation/support_screens.dart';
 
 part 'app_router.g.dart';
@@ -218,6 +219,7 @@ GoRouter router(Ref ref) {
       ),
       ..._adminRoutes,
     ],
+    errorBuilder: (_, _) => const NotFoundPage(),
   );
   _countViews(router);
   return router;

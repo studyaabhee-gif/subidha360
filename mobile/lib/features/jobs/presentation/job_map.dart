@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -9,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/l10n/tr.dart';
 import '../../../core/extensions/context_extensions.dart';
+import '../../../core/motion/motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/ui.dart';
 import '../data/job_repository.dart';
@@ -253,8 +255,9 @@ class _JobLocationCardState extends ConsumerState<JobLocationCard> {
               child: ColoredBox(
                 color: context.palette.skeleton,
                 child: FlutterMap(
-                  // Rebuilt for each new position, to keep both pins in view.
-                  key: ValueKey(provider),
+                  // Rebuilt when the provider first appears, to fit both pins.
+                  // After that the pin glides to each new position.
+                  key: ValueKey(provider != null),
                   options: MapOptions(
                     initialCenter: home,
                     initialZoom: exact ? 15 : 13,
@@ -300,22 +303,35 @@ class _JobLocationCardState extends ConsumerState<JobLocationCard> {
                               color: context.colors.secondary,
                             ),
                           ),
-                        if (provider != null)
-                          Marker(
-                            point: provider,
-                            width: 36,
-                            height: 36,
-                            child: CircleAvatar(
-                              backgroundColor: context.colors.primary,
-                              child: const Icon(
-                                Icons.handyman_rounded,
-                                size: 18,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
                       ],
                     ),
+                    if (provider != null)
+                      TweenAnimationBuilder<LatLng>(
+                        tween: _LatLngTween(begin: provider, end: provider),
+                        duration: _pollEvery * 0.9,
+                        curve: Curves.easeInOut,
+                        builder: (context, point, _) => MarkerLayer(
+                          markers: [
+                            Marker(
+                              point: point,
+                              width: 64,
+                              height: 64,
+                              child: PulseRing(
+                                color: context.colors.primary,
+                                size: 36,
+                                child: CircleAvatar(
+                                  backgroundColor: context.colors.primary,
+                                  child: const Icon(
+                                    Icons.handyman_rounded,
+                                    size: 18,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     const MapCredit(),
                   ],
                 ),
@@ -351,7 +367,7 @@ class _JobLocationCardState extends ConsumerState<JobLocationCard> {
                     child: Text(
                       live == null
                           ? tr('Your provider is not sharing their location.')
-                          : tr('Your provider is sharing their live location.'),
+                          : _arrival(home, provider!),
                       style: muted,
                     ),
                   ),
@@ -392,4 +408,27 @@ class _JobLocationCardState extends ConsumerState<JobLocationCard> {
       ),
     );
   }
+}
+
+/// Moves a map point smoothly between two places.
+class _LatLngTween extends Tween<LatLng> {
+  _LatLngTween({required LatLng super.begin, required LatLng super.end});
+
+  @override
+  LatLng lerp(double t) => LatLng(
+    begin!.latitude + (end!.latitude - begin!.latitude) * t,
+    begin!.longitude + (end!.longitude - begin!.longitude) * t,
+  );
+}
+
+/// A rough arrival time from the straight-line distance. Roads wind, so the
+/// distance is stretched by 40%, at a typical city speed of 20 km/h.
+String _arrival(LatLng home, LatLng provider) {
+  final metres = const Distance().as(LengthUnit.Meter, home, provider);
+  if (metres < 150) return tr('Your provider is nearby.');
+  final distance = metres < 1000
+      ? tr('{0} m', [(metres / 50).round() * 50])
+      : tr('{0} km', [(metres / 1000).toStringAsFixed(1)]);
+  final minutes = math.max(1, (metres * 1.4 / 1000 / 20 * 60).round());
+  return tr('Your provider is {0} away, about {1} min.', [distance, minutes]);
 }

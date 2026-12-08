@@ -1,3 +1,5 @@
+import '../../../core/widgets/brand_refresh.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,8 +10,12 @@ import '../../../core/extensions/date_extensions.dart';
 import '../../../core/extensions/layout_extensions.dart';
 import '../../../core/extensions/money_extensions.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/motion/celebrate.dart';
+import '../../../core/motion/motion.dart';
+import '../../../core/motion/sounds.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/schedule_picker.dart';
+import '../../../core/widgets/service_icons.dart';
 import '../../../core/widgets/ui.dart';
 import '../../auth/providers/auth_controller.dart';
 import '../../chat/providers/chat_providers.dart';
@@ -55,17 +61,31 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
       ..invalidate(walletProvider);
   }
 
-  Future<void> _run(Future<void> Function() action, String done) async {
+  /// Runs a job action. Big moments get more than a message: [moment] shows
+  /// a drawing over the screen, and [party] adds confetti.
+  Future<void> _run(
+    Future<void> Function() action,
+    String done, {
+    SuccessKind? moment,
+    bool party = false,
+  }) async {
     setState(() => _busy = true);
     try {
       await action();
-      if (mounted) context.showMessage(done);
+      if (!mounted) return;
+      if (moment != null) {
+        showSuccess(context, message: done, kind: moment);
+      } else {
+        context.showMessage(done);
+      }
+      if (party) celebrate(context);
     } on ApiException catch (error) {
       if (!mounted) return;
       context.showMessage(
         error.code == 'insufficient_funds'
             ? tr('Your wallet balance is too low. Add money in the Wallet tab.')
             : error.message,
+        tone: Tone.danger,
       );
     } finally {
       _reload();
@@ -85,7 +105,8 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
     if (yes) {
       await _run(
         () => _jobs.acceptBid(job.id, bid.id),
-        tr('Provider assigned'),
+        tr('Provider assigned. Your payment is on hold.'),
+        moment: SuccessKind.lock,
       );
     }
   }
@@ -116,7 +137,13 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
       ),
       action: tr('Take the job'),
     );
-    if (yes) await _run(() => _jobs.take(job.id), tr('The job is yours'));
+    if (yes) {
+      await _run(
+        () => _jobs.take(job.id),
+        tr('The job is yours'),
+        moment: SuccessKind.tick,
+      );
+    }
   }
 
   Future<void> _confirm(Job job, {required bool seeker}) async {
@@ -133,7 +160,14 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
             ),
       action: seeker ? tr('Yes, it is finished') : tr('Mark as finished'),
     );
-    if (yes) await _run(() => _jobs.confirm(job.id), tr('Confirmed'));
+    if (yes) {
+      await _run(
+        () => _jobs.confirm(job.id),
+        tr('Confirmed'),
+        moment: SuccessKind.tick,
+        party: true,
+      );
+    }
   }
 
   Future<void> _dispute(Job job) async {
@@ -278,7 +312,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
       bottomNavigationBar: !wide && buttons.isNotEmpty
           ? BottomActionBar(children: buttons)
           : null,
-      body: RefreshIndicator(
+      body: BrandRefresh(
         onRefresh: () async => _reload(),
         child: switch (job) {
           AsyncData(:final value) => _page(value, userId, buttons),
@@ -473,7 +507,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
           children: [
             Row(
               children: [
-                IconTile(icon: category.icon),
+                ServiceGlyph(categoryId: category.id),
                 const SizedBox(width: AppTheme.gapMd),
                 Expanded(
                   child: Column(
@@ -759,7 +793,7 @@ class _AssignedProvider extends ConsumerWidget {
   }
 }
 
-class _Bids extends StatelessWidget {
+class _Bids extends StatefulWidget {
   const _Bids({
     required this.job,
     required this.seeker,
@@ -775,7 +809,46 @@ class _Bids extends StatelessWidget {
   final void Function(Bid bid) onAccept;
 
   @override
+  State<_Bids> createState() => _BidsState();
+}
+
+class _BidsState extends State<_Bids> {
+  /// Bids already on screen. Null until the first list loads, so opening a
+  /// job with bids does not count them all as new.
+  Set<String>? _seen;
+
+  /// Bids that arrived while the page was open, shown with a "New" tag.
+  final _fresh = <String>{};
+
+  void _notice(List<Bid>? bids) {
+    if (bids == null) return;
+    final ids = {for (final b in bids) b.id};
+    final seen = _seen;
+    _seen = ids;
+    if (seen == null) return;
+    final arrived = ids.difference(seen);
+    if (arrived.isEmpty) return;
+    _fresh.addAll(arrived);
+    if (widget.seeker) Sounds.chime();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _notice(widget.bids.value);
+  }
+
+  @override
+  void didUpdateWidget(_Bids old) {
+    super.didUpdateWidget(old);
+    if (old.bids.value != widget.bids.value) _notice(widget.bids.value);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final job = widget.job;
+    final seeker = widget.seeker;
+    final bids = widget.bids;
     final rows = [...?bids.value]
       ..sort((a, b) => a.amountPaisa.compareTo(b.amountPaisa));
     if (bids.isLoading && rows.isEmpty) return const SkeletonCards(count: 1);
@@ -796,16 +869,22 @@ class _Bids extends StatelessWidget {
           canPick ? tr('Bids') : tr('Your bid'),
           trailing: canPick ? tr('Lowest first') : null,
         ),
-        for (final bid in rows)
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppTheme.gapSm),
-            child: _BidCard(
-              bid: bid,
-              canPick: canPick,
-              busy: busy,
-              onAccept: () => onAccept(bid),
-              onMessage: () => context.push(
-                '/jobs/${job.id}/chat?provider=${bid.providerId}',
+        for (final (i, bid) in rows.indexed)
+          // Keyed by bid, so one that arrives later slides in on its own.
+          Reveal(
+            key: ValueKey(bid.id),
+            index: i,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: AppTheme.gapSm),
+              child: _BidCard(
+                bid: bid,
+                fresh: _fresh.contains(bid.id),
+                canPick: canPick,
+                busy: widget.busy,
+                onAccept: () => widget.onAccept(bid),
+                onMessage: () => context.push(
+                  '/jobs/${job.id}/chat?provider=${bid.providerId}',
+                ),
               ),
             ),
           ),
@@ -817,6 +896,7 @@ class _Bids extends StatelessWidget {
 class _BidCard extends StatelessWidget {
   const _BidCard({
     required this.bid,
+    required this.fresh,
     required this.canPick,
     required this.busy,
     required this.onAccept,
@@ -824,6 +904,9 @@ class _BidCard extends StatelessWidget {
   });
 
   final Bid bid;
+
+  /// Arrived while the page was open.
+  final bool fresh;
   final bool canPick;
   final bool busy;
   final VoidCallback onAccept;
@@ -849,11 +932,25 @@ class _BidCard extends StatelessWidget {
                       style: context.text.titleLarge,
                     ),
                     const SizedBox(height: AppTheme.gapXs),
-                    Pill(
-                      label: bid.partsIncluded
-                          ? tr('Parts included')
-                          : tr('Parts extra'),
-                      tone: bid.partsIncluded ? Tone.success : Tone.neutral,
+                    Wrap(
+                      spacing: AppTheme.gapXs,
+                      runSpacing: AppTheme.gapXs,
+                      children: [
+                        if (fresh)
+                          ShineSweep(
+                            child: Pill(
+                              label: tr('New'),
+                              tone: Tone.info,
+                              icon: Icons.auto_awesome_rounded,
+                            ),
+                          ),
+                        Pill(
+                          label: bid.partsIncluded
+                              ? tr('Parts included')
+                              : tr('Parts extra'),
+                          tone: bid.partsIncluded ? Tone.success : Tone.neutral,
+                        ),
+                      ],
                     ),
                   ],
                 ),

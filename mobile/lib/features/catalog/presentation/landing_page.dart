@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../../core/l10n/tr.dart';
 import '../../../core/extensions/context_extensions.dart';
 import '../../../core/extensions/layout_extensions.dart';
+import '../../../core/motion/effects.dart';
+import '../../../core/motion/motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/nepal_graphics.dart';
 import '../../../core/widgets/photo.dart';
@@ -83,22 +85,27 @@ class _Section extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: EdgeInsets.only(top: context.isWide ? 72 : AppTheme.gapXxl + 8),
+      // The page list builds sections as they scroll near, so each one rises
+      // into view as the reader reaches it.
       child: PageWidth(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (eyebrow != null) _Eyebrow(eyebrow!),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(title, style: context.text.headlineMedium),
-                ),
-                ?action,
-              ],
-            ),
-            const SizedBox(height: AppTheme.gapLg + 4),
-            child,
-          ],
+        child: Reveal(
+          offset: 36,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (eyebrow != null) _Eyebrow(eyebrow!),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(title, style: context.text.headlineMedium),
+                  ),
+                  ?action,
+                ],
+              ),
+              const SizedBox(height: AppTheme.gapLg + 4),
+              child,
+            ],
+          ),
         ),
       ),
     );
@@ -136,28 +143,41 @@ class _Hero extends StatelessWidget {
     final wide = context.isWide;
     final copy = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      // Each line rises in just after the one before it.
       children: [
-        Pill(label: tr('Built for homes in Nepal'), tone: Tone.warning),
+        Reveal(
+          child: Pill(
+            label: tr('Built for homes in Nepal'),
+            tone: Tone.warning,
+          ),
+        ),
         const SizedBox(height: AppTheme.gapLg + 4),
-        Text(
-          tr('Fair quotes from local experts.'),
-          style:
-              (wide ? context.text.displaySmall : context.text.headlineLarge)!
-                  .copyWith(fontSize: wide ? 50 : null, height: 1.08),
+        Reveal(
+          index: 1,
+          offset: 30,
+          child: Text(
+            tr('Fair quotes from local experts.'),
+            style:
+                (wide ? context.text.displaySmall : context.text.headlineLarge)!
+                    .copyWith(fontSize: wide ? 50 : null, height: 1.08),
+          ),
         ),
         const SizedBox(height: AppTheme.gapMd + 2),
-        Text(
-          tr(
-            'Tell us the problem. Nearby providers compete for the job, and your '
-            'payment stays on hold until the work is done.',
-          ),
-          style: context.text.bodyLarge!.copyWith(
-            color: context.palette.muted,
-            fontSize: wide ? 18 : null,
+        Reveal(
+          index: 2,
+          child: Text(
+            tr(
+              'Tell us the problem. Nearby providers compete for the job, and '
+              'your payment stays on hold until the work is done.',
+            ),
+            style: context.text.bodyLarge!.copyWith(
+              color: context.palette.muted,
+              fontSize: wide ? 18 : null,
+            ),
           ),
         ),
         const SizedBox(height: AppTheme.gapXl),
-        _HeroSearch(catalog: catalog),
+        Reveal(index: 3, child: _HeroSearch(catalog: catalog)),
       ],
     );
 
@@ -195,11 +215,14 @@ class _Hero extends StatelessWidget {
                           borderRadius: BorderRadius.circular(28),
                           child: AspectRatio(
                             aspectRatio: 1.4,
-                            child: AppPhoto(
-                              Photos.homeVisit,
-                              alt: photoAlt,
-                              // Keeps both the customer and the provider.
-                              alignment: const Alignment(-0.1, -0.2),
+                            child: KenBurns(
+                              zoom: 0.06,
+                              child: AppPhoto(
+                                Photos.homeVisit,
+                                alt: photoAlt,
+                                // Keeps both the customer and the provider.
+                                alignment: const Alignment(-0.1, -0.2),
+                              ),
                             ),
                           ),
                         ),
@@ -230,10 +253,13 @@ class _Hero extends StatelessWidget {
             // On phones the photo is its own block, so the panel below
             // doesn't hide the people in it.
             height: 300,
-            child: AppPhoto(
-              Photos.homeVisit,
-              alt: photoAlt,
-              alignment: const Alignment(0.2, -0.3),
+            child: KenBurns(
+              zoom: 0.06,
+              child: AppPhoto(
+                Photos.homeVisit,
+                alt: photoAlt,
+                alignment: const Alignment(0.2, -0.3),
+              ),
             ),
           ),
           Padding(
@@ -294,7 +320,25 @@ class _HeroSearchState extends State<_HeroSearch> {
             textInputAction: TextInputAction.search,
             style: context.text.bodyLarge,
             decoration: InputDecoration(
-              hintText: tr('What needs fixing?'),
+              // Types out real examples, so people see what they can ask.
+              hint: Semantics(
+                label: tr('What needs fixing?'),
+                excludeSemantics: true,
+                child: TypewriterText(
+                  phrases: [for (final e in _examples) tr(e)],
+                  prefix: '${tr('Try')}: ',
+                  builder: (context, text) => Text(
+                    _query.text.isEmpty && Motion.looping(context)
+                        ? text
+                        : tr('What needs fixing?'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.text.bodyLarge!.copyWith(
+                      color: context.palette.muted,
+                    ),
+                  ),
+                ),
+              ),
               prefixIcon: const Icon(Icons.search_rounded),
               suffixIcon: Padding(
                 padding: const EdgeInsets.all(6),

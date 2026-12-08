@@ -10,6 +10,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../core/extensions/context_extensions.dart';
 import '../../../core/l10n/tr.dart';
 import '../../../core/realtime/realtime.dart';
+import '../../../core/motion/motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../home/presentation/dashboard_widgets.dart' show initials;
 import '../data/chat_repository.dart';
@@ -464,100 +465,139 @@ class _CallScreenState extends State<CallScreen> {
       canPop: s.phase == CallPhase.ended,
       child: Scaffold(
         backgroundColor: const Color(0xFF12203A),
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(AppTheme.gapXl),
-            child: Column(
-              children: [
-                const Spacer(),
-                CircleAvatar(
-                  radius: 48,
-                  backgroundColor: context.colors.primary,
-                  foregroundColor: context.colors.onPrimary,
-                  child: Text(
-                    initials(s.peerName),
-                    style: context.text.headlineMedium!.copyWith(color: light),
-                  ),
-                ),
-                const SizedBox(height: AppTheme.gapLg),
-                Text(
-                  s.peerName,
-                  style: context.text.headlineSmall!.copyWith(color: light),
-                ),
-                const SizedBox(height: AppTheme.gapSm),
-                Text(
-                  _status(),
-                  style: context.text.titleMedium!.copyWith(
-                    color: light.withValues(alpha: 0.75),
-                  ),
-                ),
-                const SizedBox(height: AppTheme.gapSm),
-                Text(
-                  tr(
-                    'Calls go through Subidha360. Neither of you sees the other’s number.',
-                  ),
-                  textAlign: TextAlign.center,
-                  style: context.text.bodySmall!.copyWith(
-                    color: light.withValues(alpha: 0.6),
-                  ),
-                ),
-                // Plays the other person's voice in browsers.
-                if (kIsWeb)
-                  SizedBox(
-                    width: 1,
-                    height: 1,
-                    child: RTCVideoView(s.renderer),
-                  ),
-                const Spacer(),
-                if (s.phase == CallPhase.incoming)
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      _RoundButton(
-                        icon: Icons.call_end_rounded,
-                        label: tr('Decline'),
-                        color: const Color(0xFFD93025),
-                        onPressed: s.decline,
-                      ),
-                      _RoundButton(
-                        icon: Icons.call_rounded,
-                        label: tr('Answer'),
-                        color: const Color(0xFF1E8E3E),
-                        onPressed: s.accept,
-                      ),
-                    ],
-                  )
-                else if (s.phase != CallPhase.ended)
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      _RoundButton(
-                        icon: s.muted
-                            ? Icons.mic_off_rounded
-                            : Icons.mic_rounded,
-                        label: s.muted ? tr('Unmute') : tr('Mute'),
-                        color: Colors.white24,
-                        onPressed: s.toggleMute,
-                      ),
-                      _RoundButton(
-                        icon: Icons.call_end_rounded,
-                        label: tr('End'),
-                        color: const Color(0xFFD93025),
-                        onPressed: s.hangUp,
-                      ),
-                      if (!kIsWeb)
-                        _RoundButton(
-                          icon: s.speaker
-                              ? Icons.volume_up_rounded
-                              : Icons.hearing_rounded,
-                          label: tr('Speaker'),
-                          color: s.speaker ? Colors.white54 : Colors.white24,
-                          onPressed: s.toggleSpeaker,
+        // A soft glow of brand blue behind the photo, fading into night.
+        body: DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: RadialGradient(
+              center: Alignment(0, -0.35),
+              radius: 1.1,
+              colors: [Color(0xFF2B5BA8), Color(0xFF16284A), Color(0xFF0B1426)],
+              stops: [0, 0.45, 1],
+            ),
+          ),
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(AppTheme.gapXl),
+              child: Column(
+                children: [
+                  const Spacer(),
+                  // Rings spread from the photo while the call is reaching
+                  // someone, and stop once it connects.
+                  Builder(
+                    builder: (context) {
+                      final avatar = CircleAvatar(
+                        radius: 48,
+                        backgroundColor: context.colors.primary,
+                        foregroundColor: context.colors.onPrimary,
+                        child: Text(
+                          initials(s.peerName),
+                          style: context.text.headlineMedium!.copyWith(
+                            color: light,
+                          ),
                         ),
-                    ],
+                      );
+                      final reaching = switch (s.phase) {
+                        CallPhase.calling ||
+                        CallPhase.ringing ||
+                        CallPhase.incoming ||
+                        CallPhase.connecting => true,
+                        _ => false,
+                      };
+                      return SizedBox.square(
+                        dimension: 200,
+                        child: Center(
+                          child: reaching
+                              ? PulseRing(
+                                  color: const Color(0xFF6AA6FF),
+                                  size: 96,
+                                  rings: 3,
+                                  child: avatar,
+                                )
+                              : avatar,
+                        ),
+                      );
+                    },
                   ),
-                const SizedBox(height: AppTheme.gapXl),
-              ],
+                  const SizedBox(height: AppTheme.gapLg),
+                  Text(
+                    s.peerName,
+                    style: context.text.headlineSmall!.copyWith(color: light),
+                  ),
+                  const SizedBox(height: AppTheme.gapSm),
+                  Text(
+                    _status(),
+                    style: context.text.titleMedium!.copyWith(
+                      color: light.withValues(alpha: 0.75),
+                    ),
+                  ),
+                  const SizedBox(height: AppTheme.gapSm),
+                  Text(
+                    tr(
+                      'Calls go through Subidha360. Neither of you sees the other’s number.',
+                    ),
+                    textAlign: TextAlign.center,
+                    style: context.text.bodySmall!.copyWith(
+                      color: light.withValues(alpha: 0.6),
+                    ),
+                  ),
+                  // Plays the other person's voice in browsers.
+                  if (kIsWeb)
+                    SizedBox(
+                      width: 1,
+                      height: 1,
+                      child: RTCVideoView(s.renderer),
+                    ),
+                  const Spacer(),
+                  if (s.phase == CallPhase.incoming)
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        _RoundButton(
+                          icon: Icons.call_end_rounded,
+                          label: tr('Decline'),
+                          color: const Color(0xFFD93025),
+                          onPressed: s.decline,
+                        ),
+                        _RoundButton(
+                          icon: Icons.call_rounded,
+                          label: tr('Answer'),
+                          color: const Color(0xFF1E8E3E),
+                          onPressed: s.accept,
+                        ),
+                      ],
+                    )
+                  else if (s.phase != CallPhase.ended)
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        _RoundButton(
+                          icon: s.muted
+                              ? Icons.mic_off_rounded
+                              : Icons.mic_rounded,
+                          label: s.muted ? tr('Unmute') : tr('Mute'),
+                          color: Colors.white24,
+                          onPressed: s.toggleMute,
+                        ),
+                        _RoundButton(
+                          icon: Icons.call_end_rounded,
+                          label: tr('End'),
+                          color: const Color(0xFFD93025),
+                          onPressed: s.hangUp,
+                        ),
+                        if (!kIsWeb)
+                          _RoundButton(
+                            icon: s.speaker
+                                ? Icons.volume_up_rounded
+                                : Icons.hearing_rounded,
+                            label: tr('Speaker'),
+                            color: s.speaker ? Colors.white54 : Colors.white24,
+                            onPressed: s.toggleSpeaker,
+                          ),
+                      ],
+                    ),
+                  const SizedBox(height: AppTheme.gapXl),
+                ],
+              ),
             ),
           ),
         ),

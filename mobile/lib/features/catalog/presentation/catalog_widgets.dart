@@ -6,6 +6,7 @@ import '../../../core/extensions/context_extensions.dart';
 import '../../../core/extensions/money_extensions.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/photo.dart';
+import '../../../core/widgets/service_icons.dart';
 import '../../../core/widgets/ui.dart';
 import '../../jobs/domain/categories.dart';
 import '../domain/catalog.dart';
@@ -213,11 +214,14 @@ class CategoryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return PhotoTile(
-      photo: category.photo,
-      title: category.name,
-      icon: category.icon,
-      onTap: () => context.push('/services/${category.slug}'),
+    return GlyphHover(
+      child: PhotoTile(
+        photo: category.photo,
+        title: category.name,
+        leading: ServiceGlyph(categoryId: category.id, size: 22, tile: false),
+        accent: serviceAccent(category.id),
+        onTap: () => context.push('/services/${category.slug}'),
+      ),
     );
   }
 }

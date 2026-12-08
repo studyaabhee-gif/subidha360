@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:audioplayers/audioplayers.dart';
@@ -116,6 +117,19 @@ class VoiceNote extends ConsumerStatefulWidget {
 
 class _VoiceNoteState extends ConsumerState<VoiceNote> {
   AudioPlayer? _player;
+
+  Uint8List? _peaksFor;
+  List<double>? _peaksCache;
+
+  /// The note's loudness in bars, worked out once from its samples.
+  List<double>? _peaks(Uint8List data) {
+    if (!identical(data, _peaksFor)) {
+      _peaksFor = data;
+      _peaksCache = wavePeaks(data, 30);
+    }
+    return _peaksCache;
+  }
+
   var _playing = false;
   var _position = Duration.zero;
   final _subscriptions = <StreamSubscription<dynamic>>[];
@@ -212,13 +226,25 @@ class _VoiceNoteState extends ConsumerState<VoiceNote> {
           ),
           const SizedBox(width: AppTheme.gapSm + 2),
           Expanded(
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: 3,
-              color: widget.color,
-              backgroundColor: widget.color.withValues(alpha: 0.25),
-              borderRadius: BorderRadius.circular(4),
-            ),
+            child: switch (bytes.value) {
+              final data? when _peaks(data) != null => SizedBox(
+                height: 28,
+                child: CustomPaint(
+                  painter: _WavePainter(
+                    peaks: _peaks(data)!,
+                    progress: progress,
+                    color: widget.color,
+                  ),
+                ),
+              ),
+              _ => LinearProgressIndicator(
+                value: progress,
+                minHeight: 3,
+                color: widget.color,
+                backgroundColor: widget.color.withValues(alpha: 0.25),
+                borderRadius: BorderRadius.circular(4),
+              ),
+            },
           ),
           const SizedBox(width: AppTheme.gapSm),
           Text(
@@ -458,4 +484,88 @@ Uint8List wav(Uint8List pcm, int sampleRate) {
         ..add(header.buffer.asUint8List())
         ..add(pcm))
       .takeBytes();
+}
+
+/// Loudness of a 16-bit PCM WAV in [bars] equal slices, each 0 to 1, scaled
+/// so the loudest bar is full height. Null for anything that is not such a
+/// WAV, so other formats fall back to a plain progress line.
+List<double>? wavePeaks(Uint8List bytes, int bars) {
+  if (bytes.length < 44 || bars <= 0) return null;
+  String tag(int at) => String.fromCharCodes(bytes.sublist(at, at + 4));
+  if (tag(0) != 'RIFF' || tag(8) != 'WAVE') return null;
+  final view = ByteData.sublistView(bytes);
+  var bits = 0;
+  var at = 12;
+  while (at + 8 <= bytes.length) {
+    final id = tag(at);
+    final size = view.getUint32(at + 4, Endian.little);
+    final body = at + 8;
+    if (id == 'fmt ' && body + 16 <= bytes.length) {
+      bits = view.getUint16(body + 14, Endian.little);
+    } else if (id == 'data') {
+      if (bits != 16) return null;
+      final end = math.min(body + size, bytes.length);
+      final count = (end - body) ~/ 2;
+      if (count < bars) return null;
+      final per = count ~/ bars;
+      final out = List<double>.filled(bars, 0);
+      for (var b = 0; b < bars; b++) {
+        var sum = 0.0;
+        // Every fourth sample is plenty for the shape, and four times faster.
+        var n = 0;
+        for (var i = b * per; i < (b + 1) * per; i += 4) {
+          final s = view.getInt16(body + i * 2, Endian.little) / 32768;
+          sum += s * s;
+          n++;
+        }
+        out[b] = n == 0 ? 0 : math.sqrt(sum / n);
+      }
+      final top = out.reduce(math.max);
+      if (top <= 0) return List.filled(bars, 0.1);
+      return [for (final v in out) (v / top).clamp(0.1, 1.0)];
+    }
+    at = body + size + (size.isOdd ? 1 : 0);
+  }
+  return null;
+}
+
+/// Bars for a voice note; those already played are drawn solid.
+class _WavePainter extends CustomPainter {
+  _WavePainter({
+    required this.peaks,
+    required this.progress,
+    required this.color,
+  });
+
+  final List<double> peaks;
+  final double progress;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final gap = size.width / peaks.length;
+    final width = math.max(1.5, gap * 0.55);
+    final played = Paint()
+      ..color = color
+      ..strokeWidth = width
+      ..strokeCap = StrokeCap.round;
+    final ahead = Paint()
+      ..color = color.withValues(alpha: 0.35)
+      ..strokeWidth = width
+      ..strokeCap = StrokeCap.round;
+    final mid = size.height / 2;
+    for (var i = 0; i < peaks.length; i++) {
+      final x = gap * (i + 0.5);
+      final h = math.max(2.0, peaks[i] * (size.height - width));
+      canvas.drawLine(
+        Offset(x, mid - h / 2),
+        Offset(x, mid + h / 2),
+        (i + 0.5) / peaks.length <= progress ? played : ahead,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_WavePainter old) =>
+      old.progress != progress || old.peaks != peaks || old.color != color;
 }

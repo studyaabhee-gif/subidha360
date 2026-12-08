@@ -5,8 +5,10 @@ import 'package:go_router/go_router.dart';
 import '../../../core/extensions/context_extensions.dart';
 import '../../../core/extensions/money_extensions.dart';
 import '../../../core/l10n/tr.dart';
+import '../../../core/motion/effects.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/photo.dart';
+import '../../../core/widgets/service_icons.dart';
 import '../../../core/widgets/ui.dart';
 import '../../auth/providers/auth_controller.dart';
 import '../../chat/presentation/chat_widgets.dart';
@@ -165,7 +167,11 @@ class SeekerDashboard extends ConsumerWidget {
               children: [
                 for (final j in bookAgain.values.take(4))
                   ActionChip(
-                    avatar: Icon(categoryOf(j.categoryId).icon, size: 18),
+                    avatar: ServiceGlyph(
+                      categoryId: j.categoryId,
+                      size: 18,
+                      tile: false,
+                    ),
                     label: Text(categoryOf(j.categoryId).name),
                     onPressed: () => context.push('/jobs/new?repeat=${j.id}'),
                   ),
@@ -360,10 +366,21 @@ class _WalletCard extends ConsumerWidget {
                         style: TextStyle(color: on.withValues(alpha: 0.85)),
                       ),
                       const SizedBox(height: AppTheme.gapXs),
-                      Text(
-                        balance == null ? '…' : balance.asRupees,
-                        style: context.text.headlineSmall!.copyWith(color: on),
-                      ),
+                      if (balance == null)
+                        Text(
+                          '…',
+                          style: context.text.headlineSmall!.copyWith(
+                            color: on,
+                          ),
+                        )
+                      else
+                        CountUp(
+                          value: balance,
+                          format: (v) => v.round().asRupees,
+                          style: context.text.headlineSmall!.copyWith(
+                            color: on,
+                          ),
+                        ),
                       const SizedBox(height: AppTheme.gapXs),
                       Text(
                         tr('Payments for jobs are held safely from here.'),

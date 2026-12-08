@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,6 +12,8 @@ import '../../features/legal/legal_pages.dart';
 import '../extensions/context_extensions.dart';
 import '../extensions/layout_extensions.dart';
 import '../theme/app_theme.dart';
+import '../theme/theme_mode.dart';
+import 'festival.dart';
 import 'nepal_graphics.dart';
 import 'ui.dart';
 
@@ -59,13 +63,18 @@ class SiteScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: const _SiteHeader(),
+      // The page scrolls under the frosted header.
+      extendBodyBehindAppBar: true,
       endDrawer: context.isWide ? null : const _SiteDrawer(),
-      body: ListView(
-        padding: EdgeInsets.zero,
-        children: [
-          ...children,
-          _SiteFooter(flush: flushFooter),
-        ],
+      body: Builder(
+        builder: (context) => ListView(
+          padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
+          children: [
+            const FestivalStrip(),
+            ...children,
+            _SiteFooter(flush: flushFooter),
+          ],
+        ),
       ),
     );
   }
@@ -80,83 +89,97 @@ class _SiteHeader extends ConsumerWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final signedIn = ref.watch(authControllerProvider).value != null;
-    return Material(
-      color: context.colors.surface,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: context.palette.line)),
-        ),
-        child: SafeArea(
-          bottom: false,
-          child: SizedBox(
-            height: 67,
-            child: PageWidth(
-              child: Row(
-                children: [
-                  // Shrinks rather than overflowing on small phones with
-                  // large text.
-                  Expanded(
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Semantics(
-                        button: true,
-                        label: tr('Subidha360 home'),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(
-                            AppTheme.radiusSm,
-                          ),
-                          onTap: () => context.go('/'),
-                          child: const FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                BrandMark(size: 36),
-                                SizedBox(width: AppTheme.gapSm + 2),
-                                Wordmark(),
-                              ],
+    // Frosted glass: what scrolls beneath shows through, softly blurred.
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        child: Material(
+          color: context.colors.surface.withValues(alpha: 0.8),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: context.palette.line)),
+            ),
+            child: SafeArea(
+              bottom: false,
+              child: SizedBox(
+                height: 67,
+                child: PageWidth(
+                  child: Row(
+                    children: [
+                      // Shrinks rather than overflowing on small phones with
+                      // large text.
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Semantics(
+                            button: true,
+                            label: tr('Subidha360 home'),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(
+                                AppTheme.radiusSm,
+                              ),
+                              onTap: () => context.go('/'),
+                              child: const FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    BrandMark(size: 36),
+                                    SizedBox(width: AppTheme.gapSm + 2),
+                                    Wordmark(),
+                                  ],
+                                ),
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
+                      if (context.isWide) ...[
+                        _HeaderLink(
+                          tr('Services'),
+                          () => context.go('/services'),
+                        ),
+                        _HeaderLink(
+                          tr('Our guarantee'),
+                          () => context.go('/guarantee'),
+                        ),
+                        _HeaderLink(
+                          tr('Become a provider'),
+                          () => context.go('/become-provider'),
+                        ),
+                        const ThemeSwitch(compact: true),
+                        const LanguageSwitch(),
+                        const SizedBox(width: AppTheme.gapMd),
+                        FilledButton(
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(110, 44),
+                          ),
+                          onPressed: () =>
+                              context.go(signedIn ? '/home' : '/login'),
+                          child: Text(
+                            signedIn ? tr('My account') : tr('Log in'),
+                          ),
+                        ),
+                      ] else ...[
+                        const ThemeSwitch(compact: true),
+                        const LanguageSwitch(compact: true),
+                        TextButton(
+                          onPressed: () =>
+                              context.go(signedIn ? '/home' : '/login'),
+                          child: Text(signedIn ? tr('Account') : tr('Log in')),
+                        ),
+                        Builder(
+                          builder: (context) => IconButton(
+                            tooltip: tr('Menu'),
+                            icon: const Icon(Icons.menu_rounded),
+                            onPressed: () =>
+                                Scaffold.of(context).openEndDrawer(),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
-                  if (context.isWide) ...[
-                    _HeaderLink(tr('Services'), () => context.go('/services')),
-                    _HeaderLink(
-                      tr('Our guarantee'),
-                      () => context.go('/guarantee'),
-                    ),
-                    _HeaderLink(
-                      tr('Become a provider'),
-                      () => context.go('/become-provider'),
-                    ),
-                    const LanguageSwitch(),
-                    const SizedBox(width: AppTheme.gapMd),
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(110, 44),
-                      ),
-                      onPressed: () =>
-                          context.go(signedIn ? '/home' : '/login'),
-                      child: Text(signedIn ? tr('My account') : tr('Log in')),
-                    ),
-                  ] else ...[
-                    const LanguageSwitch(compact: true),
-                    TextButton(
-                      onPressed: () =>
-                          context.go(signedIn ? '/home' : '/login'),
-                      child: Text(signedIn ? tr('Account') : tr('Log in')),
-                    ),
-                    Builder(
-                      builder: (context) => IconButton(
-                        tooltip: tr('Menu'),
-                        icon: const Icon(Icons.menu_rounded),
-                        onPressed: () => Scaffold.of(context).openEndDrawer(),
-                      ),
-                    ),
-                  ],
-                ],
+                ),
               ),
             ),
           ),
@@ -166,18 +189,54 @@ class _SiteHeader extends ConsumerWidget implements PreferredSizeWidget {
   }
 }
 
-class _HeaderLink extends StatelessWidget {
+class _HeaderLink extends StatefulWidget {
   const _HeaderLink(this.label, this.onTap);
 
   final String label;
   final VoidCallback onTap;
 
   @override
+  State<_HeaderLink> createState() => _HeaderLinkState();
+}
+
+/// Under a mouse the link turns brand blue and an underline slides in.
+class _HeaderLinkState extends State<_HeaderLink> {
+  var _hover = false;
+
+  @override
   Widget build(BuildContext context) {
-    return TextButton(
-      style: TextButton.styleFrom(foregroundColor: context.colors.onSurface),
-      onPressed: onTap,
-      child: Text(label, style: context.text.titleSmall),
+    final colour = _hover ? context.colors.primary : context.colors.onSurface;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: TextButton(
+        style: TextButton.styleFrom(
+          foregroundColor: colour,
+          overlayColor: Colors.transparent,
+        ),
+        onPressed: widget.onTap,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnimatedDefaultTextStyle(
+              duration: const Duration(milliseconds: 180),
+              style: context.text.titleSmall!.copyWith(color: colour),
+              child: Text(widget.label),
+            ),
+            const SizedBox(height: 3),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              height: 2,
+              width: _hover ? 28 : 0,
+              decoration: BoxDecoration(
+                color: context.colors.primary,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

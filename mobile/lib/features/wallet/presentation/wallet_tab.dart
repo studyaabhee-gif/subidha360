@@ -1,12 +1,17 @@
+import '../../../core/widgets/brand_refresh.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/l10n/tr.dart';
 import '../../../core/extensions/context_extensions.dart';
+import '../../../core/extensions/layout_extensions.dart';
 import '../../../core/extensions/date_extensions.dart';
 import '../../../core/extensions/money_extensions.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/motion/celebrate.dart';
+import '../../../core/motion/effects.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/ui.dart';
@@ -31,6 +36,13 @@ class _WalletTabState extends ConsumerState<WalletTab> {
     try {
       await ref.read(walletRepositoryProvider).devTopUp(100000);
       ref.invalidate(walletProvider);
+      if (context.mounted) {
+        showSuccess(
+          context,
+          message: tr('Money added'),
+          kind: SuccessKind.lock,
+        );
+      }
     } catch (error) {
       if (context.mounted) context.showError(error);
     }
@@ -93,6 +105,45 @@ class _WalletTabState extends ConsumerState<WalletTab> {
     ];
   }
 
+  /// Phones stack the summary above the history. Wide screens put them side
+  /// by side, so the history doesn't stretch into very long rows.
+  List<Widget> _columns(
+    BuildContext context,
+    List<Widget> summary,
+    List<Widget> history,
+  ) {
+    if (!context.isWide) {
+      return [...summary, const SizedBox(height: AppTheme.gapXl), ...history];
+    }
+    return [
+      Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1120),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                flex: 5,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: summary,
+                ),
+              ),
+              const SizedBox(width: AppTheme.gapXl),
+              Expanded(
+                flex: 7,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: history,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final wallet = ref.watch(walletProvider);
@@ -102,7 +153,7 @@ class _WalletTabState extends ConsumerState<WalletTab> {
     final moneyOut = wallet.value?.transactions
         .where((t) => t.amountPaisa < 0)
         .fold(0, (s, t) => s - t.amountPaisa);
-    return RefreshIndicator(
+    return BrandRefresh(
       onRefresh: () => ref.refresh(walletProvider.future),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -113,96 +164,103 @@ class _WalletTabState extends ConsumerState<WalletTab> {
           AppTheme.gapXl,
         ),
         children: switch (wallet) {
-          AsyncData(:final value) => [
-            _BalanceCard(
-              balance: value.balancePaisa,
-              onTestTopUp: kDebugMode ? () => _testTopUp(context, ref) : null,
-            ),
-            const SizedBox(height: AppTheme.gapLg),
-            StatRow(
-              children: [
-                StatBox(
-                  icon: Icons.south_west_rounded,
-                  tone: Tone.success,
-                  label: tr('Money in'),
-                  value: (moneyIn ?? 0).asRupeesShort,
-                ),
-                StatBox(
-                  icon: Icons.north_east_rounded,
-                  tone: Tone.neutral,
-                  label: tr('Money out'),
-                  value: (moneyOut ?? 0).asRupeesShort,
-                ),
-              ],
-            ),
-            // Folded away by default, so the history sits near the top.
-            AppCard(
-              padding: EdgeInsets.zero,
-              child: ExpansionTile(
-                shape: const Border(),
-                collapsedShape: const Border(),
-                leading: const Icon(Icons.verified_user_outlined),
-                title: Text(tr('How your wallet keeps money safe')),
-                childrenPadding: const EdgeInsets.fromLTRB(
-                  AppTheme.gapLg,
-                  0,
-                  AppTheme.gapLg,
-                  AppTheme.gapLg,
-                ),
+          AsyncData(:final value) => _columns(
+            context,
+            [
+              _BalanceCard(
+                balance: value.balancePaisa,
+                onTestTopUp: kDebugMode ? () => _testTopUp(context, ref) : null,
+              ),
+              const SizedBox(height: AppTheme.gapLg),
+              StatRow(
                 children: [
-                  NumberedSteps(
-                    steps: [
-                      (
-                        tr('Held, not paid'),
-                        tr(
-                          'When you hire someone, the price is held here until '
-                          'you confirm the work is done.',
-                        ),
-                      ),
-                      (
-                        tr('Refunded if it falls through'),
-                        tr(
-                          'If a job is cancelled before work starts, the money '
-                          'comes back to this wallet.',
-                        ),
-                      ),
-                      (
-                        tr('Covered for 30 days'),
-                        tr(
-                          'If the work fails within 30 days, tell us through the '
-                          'job and we help put it right.',
-                        ),
-                      ),
-                    ],
+                  StatBox(
+                    icon: Icons.south_west_rounded,
+                    tone: Tone.success,
+                    label: tr('Money in'),
+                    value: (moneyIn ?? 0).asRupeesShort,
+                  ),
+                  StatBox(
+                    icon: Icons.north_east_rounded,
+                    tone: Tone.neutral,
+                    label: tr('Money out'),
+                    value: (moneyOut ?? 0).asRupeesShort,
                   ),
                 ],
               ),
-            ),
-            const SizedBox(height: AppTheme.gapXl),
-            if (value.transactions.isEmpty)
-              EmptyState(
-                icon: Icons.receipt_long_rounded,
-                title: tr('No transactions yet'),
-                message: tr('Your payments and earnings will appear here.'),
-              )
-            else ...[
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(tr('History'), style: context.text.titleMedium),
+              // Folded away by default, so the history sits near the top.
+              AppCard(
+                padding: EdgeInsets.zero,
+                child: ExpansionTile(
+                  shape: const Border(),
+                  collapsedShape: const Border(),
+                  leading: const Icon(Icons.verified_user_outlined),
+                  title: Text(tr('How your wallet keeps money safe')),
+                  childrenPadding: const EdgeInsets.fromLTRB(
+                    AppTheme.gapLg,
+                    0,
+                    AppTheme.gapLg,
+                    AppTheme.gapLg,
                   ),
-                ],
+                  children: [
+                    NumberedSteps(
+                      steps: [
+                        (
+                          tr('Held, not paid'),
+                          tr(
+                            'When you hire someone, the price is held here until '
+                            'you confirm the work is done.',
+                          ),
+                        ),
+                        (
+                          tr('Refunded if it falls through'),
+                          tr(
+                            'If a job is cancelled before work starts, the money '
+                            'comes back to this wallet.',
+                          ),
+                        ),
+                        (
+                          tr('Covered for 30 days'),
+                          tr(
+                            'If the work fails within 30 days, tell us through the '
+                            'job and we help put it right.',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: AppTheme.gapSm),
-              FilterRow(
-                labels: [tr('All'), tr('Money in'), tr('Money out')],
-                selected: _show.index,
-                onSelected: (i) => setState(() => _show = _Show.values[i]),
-              ),
-              const SizedBox(height: AppTheme.gapMd),
-              ..._history(value.transactions),
             ],
-          ],
+            [
+              if (value.transactions.isEmpty)
+                EmptyState(
+                  icon: Icons.receipt_long_rounded,
+                  title: tr('No transactions yet'),
+                  message: tr('Your payments and earnings will appear here.'),
+                )
+              else ...[
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        tr('History'),
+                        style: context.text.titleMedium,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppTheme.gapSm),
+                FilterRow(
+                  labels: [tr('All'), tr('Money in'), tr('Money out')],
+                  selected: _show.index,
+                  onSelected: (i) => setState(() => _show = _Show.values[i]),
+                ),
+                const SizedBox(height: AppTheme.gapMd),
+                ..._history(value.transactions),
+              ],
+            ],
+          ),
           AsyncError(:final error) => [
             EmptyState(
               icon: Icons.cloud_off_rounded,
@@ -255,8 +313,10 @@ class _BalanceCard extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(
-              balance.asRupees,
+            // Counts up on arrival and rolls to the new amount after a payment.
+            child: CountUp(
+              value: balance,
+              format: (v) => v.round().asRupees,
               style: context.text.displaySmall!.copyWith(color: onHero),
             ),
           ),

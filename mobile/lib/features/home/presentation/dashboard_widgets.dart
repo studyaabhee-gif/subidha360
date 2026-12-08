@@ -1,3 +1,5 @@
+import '../../../core/widgets/brand_refresh.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +11,7 @@ import '../../../core/l10n/tr.dart';
 import '../../../core/extensions/money_extensions.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/schedule_picker.dart';
+import '../../../core/widgets/service_icons.dart';
 import '../../../core/widgets/ui.dart';
 import '../../chat/providers/chat_providers.dart';
 import '../../jobs/domain/categories.dart';
@@ -35,7 +38,7 @@ class DashboardLayout extends StatelessWidget {
   Widget build(BuildContext context) {
     final wide = context.screenWidth >= 1100;
     final pad = context.isWide ? AppTheme.gapXl : AppTheme.gapLg;
-    return RefreshIndicator(
+    return BrandRefresh(
       onRefresh: onRefresh,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -444,7 +447,7 @@ class JobTrackerCard extends ConsumerWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                IconTile(icon: category.icon, size: 44),
+                ServiceGlyph(categoryId: category.id, size: 44),
                 const SizedBox(width: AppTheme.gapMd),
                 Expanded(
                   child: Column(

@@ -26,9 +26,36 @@
 
   <style>
     html, body { margin: 0; height: 100%; background: #F6F9FE; }
-    #boot { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
-    #boot div { width: 34px; height: 34px; border-radius: 50%; border: 3px solid #1565D833; border-top-color: #1565D8; animation: spin .8s linear infinite; }
-    @keyframes spin { to { transform: rotate(360deg); } }
+    /* The splash: the logo's ring draws itself around the home while the app
+       downloads, and a bar along the top fills as time passes. */
+    #boot { position: fixed; inset: 0; z-index: 9; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 18px;
+      background: radial-gradient(circle at 50% 40%, #2378EA 0%, #1257C4 70%);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      transition: opacity .45s ease; }
+    #boot.done { opacity: 0; pointer-events: none; }
+    #boot svg { width: 112px; height: 112px; filter: drop-shadow(0 14px 30px rgba(0,0,0,.25)); }
+    #boot .ring { stroke-dasharray: 1660; stroke-dashoffset: 1660;
+      animation: draw 1.3s cubic-bezier(.65,0,.35,1) .15s forwards; }
+    #boot .tip { opacity: 0; transform-origin: 245px 322px;
+      animation: pop .35s ease-out 1.35s forwards; }
+    #boot .home { opacity: 0; transform: translateY(24px);
+      animation: rise .6s cubic-bezier(.2,.8,.2,1) .05s forwards; }
+    #boot .name { color: #fff; font-size: 22px; font-weight: 800; letter-spacing: -.3px;
+      opacity: 0; animation: fade .6s ease .6s forwards; }
+    #boot .name b { color: #FFB81C; }
+    #bar { position: fixed; top: 0; left: 0; height: 3px; width: 0; z-index: 10;
+      background: linear-gradient(90deg, #FFB81C, #FFE08A); box-shadow: 0 0 10px #FFB81C;
+      transition: width .3s ease, opacity .4s ease; }
+    @keyframes draw { to { stroke-dashoffset: 0; } }
+    @keyframes pop { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
+    @keyframes rise { to { opacity: 1; transform: none; } }
+    @keyframes fade { to { opacity: 1; } }
+    /* People who turn animations off see the finished logo at once. */
+    @media (prefers-reduced-motion: reduce) {
+      #boot .ring, #boot .tip, #boot .home, #boot .name { animation: none; opacity: 1;
+        stroke-dashoffset: 0; transform: none; }
+    }
     /* Readable by search engines, which cannot read text Flutter draws.
        Visually hidden, and removed once the app has drawn. */
     #seo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
@@ -36,7 +63,27 @@
 </head>
 <body>
   <!-- Shown until Flutter draws its first frame. -->
-  <div id="boot"><div></div></div>
+  <div id="bar"></div>
+  <div id="boot" role="img" aria-label="Subidha360 is loading">
+    <svg viewBox="0 0 1024 1024" aria-hidden="true">
+      <defs>
+        <linearGradient id="bootbg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#1B6FE0"/><stop offset="1" stop-color="#1257C4"/>
+        </linearGradient>
+      </defs>
+      <rect width="1024" height="1024" rx="232" fill="url(#bootbg)"/>
+      <path class="ring" d="M 512 196 A 316 316 0 1 1 238.3 354" fill="none" stroke="#FFB81C"
+        stroke-width="64" stroke-linecap="round"/>
+      <path class="tip" d="M 306 236 L 280 392 L 186 338 Z" fill="#FFB81C" stroke="#FFB81C"
+        stroke-width="22" stroke-linejoin="round"/>
+      <g class="home">
+        <path d="M 512 330 L 704 488 L 704 690 Q 704 706 688 706 L 336 706 Q 320 706 320 690 L 320 488 Z"
+          fill="#FFFFFF" stroke="#FFFFFF" stroke-width="28" stroke-linejoin="round"/>
+        <rect x="462" y="560" width="100" height="146" rx="18" fill="#1565D8"/>
+      </g>
+    </svg>
+    <div class="name">Subidha<b>360</b></div>
+  </div>
   <main id="seo">
     <h1>Subidha360: fair quotes from local home service experts in Nepal</h1>
     <p>Tell us the problem. Nearby providers compete for the job with their own prices,
@@ -58,12 +105,28 @@
   </main>
   <noscript>Subidha360 needs JavaScript turned on.</noscript>
   <script>
-    window.addEventListener('flutter-first-frame', function () {
-      ['boot', 'seo'].forEach(function (id) {
-        var el = document.getElementById(id);
-        if (el) el.remove();
+    // The bar eases towards 90% while the app downloads, since the browser
+    // does not say how much is left, then fills and fades on the first frame.
+    (function () {
+      var bar = document.getElementById('bar');
+      var start = Date.now();
+      var timer = setInterval(function () {
+        var seconds = (Date.now() - start) / 1000;
+        bar.style.width = (90 * (1 - Math.exp(-seconds / 2.5))) + '%';
+      }, 120);
+      window.addEventListener('flutter-first-frame', function () {
+        clearInterval(timer);
+        bar.style.width = '100%';
+        var boot = document.getElementById('boot');
+        if (boot) boot.classList.add('done');
+        setTimeout(function () {
+          ['boot', 'seo', 'bar'].forEach(function (id) {
+            var el = document.getElementById(id);
+            if (el) el.remove();
+          });
+        }, 500);
       });
-    });
+    })();
   </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>

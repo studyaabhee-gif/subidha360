@@ -9,13 +9,38 @@ extension ContextHelpers on BuildContext {
   TextTheme get text => Theme.of(this).textTheme;
   AppPalette get palette => Theme.of(this).extension<AppPalette>()!;
 
-  void showMessage(String message) {
+  /// A short message that slides up from the bottom, with an icon and colour
+  /// for what it means.
+  void showMessage(String message, {Tone tone = Tone.success}) {
+    final (icon, accent) = switch (tone) {
+      Tone.success => (Icons.check_circle_rounded, const Color(0xFF3DDC84)),
+      Tone.danger => (Icons.error_rounded, const Color(0xFFFF6B7D)),
+      Tone.warning => (Icons.warning_amber_rounded, AppTheme.marigold),
+      _ => (Icons.info_rounded, const Color(0xFF7FB3FF)),
+    };
     ScaffoldMessenger.of(this)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(
+        SnackBar(
+          backgroundColor: const Color(0xFF162238),
+          content: Row(
+            children: [
+              Icon(icon, color: accent, size: 22),
+              const SizedBox(width: AppTheme.gapMd),
+              Expanded(
+                child: Text(
+                  message,
+                  style: text.bodyMedium!.copyWith(color: Colors.white),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
   }
 
-  void showError(Object error) => showMessage(ApiException.from(error).message);
+  void showError(Object error) =>
+      showMessage(ApiException.from(error).message, tone: Tone.danger);
 
   /// Asks for required text, such as a cancellation reason. Null if dismissed.
   Future<String?> askForText({

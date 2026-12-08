@@ -5,16 +5,20 @@ import '../../provider/data/provider_api.dart';
 import '../../provider/domain/provider_models.dart';
 import '../../provider/presentation/availability_screen.dart';
 import '../../provider/presentation/gallery_screen.dart';
+import '../../provider/presentation/provider_widgets.dart';
 
 import '../../../core/l10n/tr.dart';
 import '../../../core/extensions/context_extensions.dart';
 import '../../../core/extensions/date_extensions.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/motion/motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/ui.dart';
 import '../domain/provider_profile.dart';
 import '../providers/job_providers.dart';
 import 'favorites_screen.dart';
+import 'provider_showcase.dart';
+import '../../chat/presentation/chat_widgets.dart';
 
 /// "New" rather than a low score, because no rating isn't a bad rating.
 class RatingLabel extends StatelessWidget {
@@ -59,11 +63,14 @@ class VerifiedBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Tooltip(
     message: tr('Identity checked by Subidha360'),
-    child: Icon(
-      Icons.verified_rounded,
-      size: 18,
-      color: context.colors.primary,
-      semanticLabel: tr('Verified'),
+    // A glint of light passes over the badge now and then.
+    child: ShineSweep(
+      child: Icon(
+        Icons.verified_rounded,
+        size: 18,
+        color: context.colors.primary,
+        semanticLabel: tr('Verified'),
+      ),
     ),
   );
 }
@@ -100,10 +107,34 @@ class _ProviderSheet extends ConsumerWidget {
             AppTheme.gapXl,
           ),
           children: [
+            // The photo sits over the bottom edge of the cover.
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 38),
+                  child: ProviderCover(
+                    profile: profile,
+                    photo: _coverPhoto(ref, providerId),
+                  ),
+                ),
+                Positioned(
+                  left: AppTheme.gapMd,
+                  bottom: 0,
+                  child: Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      color: context.colors.surface,
+                      shape: BoxShape.circle,
+                    ),
+                    child: PersonAvatar(name: profile.name, size: 66),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppTheme.gapSm),
             Row(
               children: [
-                const IconTile(icon: Icons.person_rounded, size: 54),
-                const SizedBox(width: AppTheme.gapMd),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -129,6 +160,8 @@ class _ProviderSheet extends ConsumerWidget {
                 FavoriteButton(providerId: providerId),
               ],
             ),
+            const SizedBox(height: AppTheme.gapMd),
+            Achievements(profile: profile, reviews: reviews),
             if (profile.yearsExperience > 0) ...[
               const SizedBox(height: AppTheme.gapMd),
               Text(tr('{0} years of experience', [profile.yearsExperience])),
@@ -162,6 +195,8 @@ class _ProviderSheet extends ConsumerWidget {
             _PastWork(providerId: providerId),
             const SizedBox(height: AppTheme.gapXl),
             SectionTitle(tr('Reviews'), trailing: '${profile.reviewCount}'),
+            RatingBars(reviews: reviews, total: profile.reviewCount),
+            const SizedBox(height: AppTheme.gapLg),
             if (reviews.isEmpty)
               Text(
                 tr('No reviews yet.'),
@@ -224,7 +259,11 @@ class _ReviewTile extends StatelessWidget {
               runSpacing: AppTheme.gapXs,
               children: [
                 for (final tag in review.tags)
-                  Pill(label: tr(tag), tone: Tone.neutral),
+                  Pill(
+                    label: tr(tag),
+                    tone: Tone.success,
+                    icon: Icons.thumb_up_alt_outlined,
+                  ),
               ],
             ),
           ],
@@ -270,9 +309,21 @@ class _PastWork extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SectionTitle(tr('Past work'), trailing: '${photos.length}'),
-          GalleryGrid(providerId: providerId, photos: photos.take(6).toList()),
+          GalleryGrid(providerId: providerId, photos: photos, limit: 6),
         ],
       ),
     );
   }
+}
+
+/// A provider's best work for their cover: an "after" photo if they have
+/// one, otherwise their newest photo.
+Widget? _coverPhoto(WidgetRef ref, String providerId) {
+  final photos = ref.watch(galleryProvider(providerId)).value ?? const [];
+  final best =
+      photos.where((p) => p.before != null).firstOrNull ?? photos.firstOrNull;
+  if (best == null) return null;
+  return BytesImage(
+    bytes: ref.watch(galleryPhotoProvider((providerId, best.id))),
+  );
 }

@@ -8,6 +8,7 @@ import '../../../core/extensions/money_extensions.dart';
 import '../../../core/l10n/tr.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/schedule_picker.dart';
+import '../../../core/widgets/service_icons.dart';
 import '../../../core/widgets/ui.dart';
 import '../../auth/providers/auth_controller.dart';
 import '../../chat/presentation/chats_screen.dart';
@@ -313,7 +314,7 @@ class _FeedLine extends StatelessWidget {
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: AppTheme.gapLg),
       onTap: () => context.push('/jobs/${job.id}'),
-      leading: IconTile(icon: category.icon, size: 44),
+      leading: ServiceGlyph(categoryId: category.id, size: 44),
       title: Text(
         job.description,
         maxLines: 1,

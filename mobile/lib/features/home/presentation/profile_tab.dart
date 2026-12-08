@@ -7,6 +7,7 @@ import '../../../core/extensions/phone_extensions.dart';
 import '../../../core/l10n/language.dart';
 import '../../../core/l10n/tr.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/theme_mode.dart';
 import '../../../core/widgets/ui.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../auth/providers/auth_controller.dart';
@@ -147,6 +148,11 @@ class ProfileTab extends ConsumerWidget {
               icon: Icons.translate_rounded,
               title: tr('Language'),
               trailing: const LanguageSwitch(),
+            ),
+            _Row(
+              icon: Icons.contrast_rounded,
+              title: tr('Appearance'),
+              trailing: const ThemeSwitch(),
             ),
             _Row(
               icon: Icons.badge_outlined,

@@ -12,12 +12,13 @@ import '../../../core/extensions/context_extensions.dart';
 import '../../../core/extensions/date_extensions.dart';
 import '../../../core/l10n/tr.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/motion/motion.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/service_icons.dart';
 import '../../../core/widgets/ui.dart';
 import '../../auth/providers/auth_controller.dart';
 import '../../catalog/data/catalog_repository.dart';
 import '../../jobs/data/job_repository.dart';
-import '../../jobs/domain/categories.dart';
 import '../../jobs/domain/job.dart';
 import '../../jobs/providers/job_providers.dart';
 import '../../support/presentation/support_screens.dart';
@@ -122,27 +123,38 @@ class ChatScreen extends ConsumerWidget {
                   // Typing beats online, which beats what the chat is about.
                   AnimatedSwitcher(
                     duration: const Duration(milliseconds: 180),
-                    child: Text(
-                      chat.otherTyping
-                          ? tr('typing…')
-                          : c.otherOnline
-                          ? tr('Online')
-                          : c.iAmProvider
-                          ? tr('Customer')
-                          : tr('Provider'),
+                    child: Row(
                       key: ValueKey('${chat.otherTyping}${c.otherOnline}'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: muted.copyWith(
-                        color: chat.otherTyping
-                            ? context.colors.primary
-                            : c.otherOnline
-                            ? const Color(0xFF16A34A)
-                            : null,
-                        fontWeight: chat.otherTyping || c.otherOnline
-                            ? FontWeight.w600
-                            : null,
-                      ),
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (chat.otherTyping) ...[
+                          TypingDots(color: context.colors.primary, size: 5),
+                          const SizedBox(width: 6),
+                        ],
+                        Flexible(
+                          child: Text(
+                            chat.otherTyping
+                                ? tr('typing…')
+                                : c.otherOnline
+                                ? tr('Online')
+                                : c.iAmProvider
+                                ? tr('Customer')
+                                : tr('Provider'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: muted.copyWith(
+                              color: chat.otherTyping
+                                  ? context.colors.primary
+                                  : c.otherOnline
+                                  ? const Color(0xFF16A34A)
+                                  : null,
+                              fontWeight: chat.otherTyping || c.otherOnline
+                                  ? FontWeight.w600
+                                  : null,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -220,12 +232,10 @@ class _ContextBar extends StatelessWidget {
           ),
           child: Row(
             children: [
-              IconTile(
-                icon: c.direct
-                    ? Icons.bookmark_rounded
-                    : categoryOf(c.categoryId).icon,
-                size: 36,
-              ),
+              if (c.direct)
+                const IconTile(icon: Icons.bookmark_rounded, size: 36)
+              else
+                ServiceGlyph(categoryId: c.categoryId, size: 36),
               const SizedBox(width: AppTheme.gapMd),
               Expanded(
                 child: Column(
@@ -860,25 +870,9 @@ BorderRadius _bubbleRadius({required bool mine, required bool tail}) {
   );
 }
 
-class _TypingDots extends StatefulWidget {
+/// The other person's typing, as a chat bubble of bouncing dots.
+class _TypingDots extends StatelessWidget {
   const _TypingDots();
-
-  @override
-  State<_TypingDots> createState() => _TypingDotsState();
-}
-
-class _TypingDotsState extends State<_TypingDots>
-    with SingleTickerProviderStateMixin {
-  late final _pulse = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1100),
-  )..repeat();
-
-  @override
-  void dispose() {
-    _pulse.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -886,39 +880,17 @@ class _TypingDotsState extends State<_TypingDots>
       alignment: Alignment.centerLeft,
       child: Semantics(
         label: tr('typing…'),
-        child: Container(
-          margin: const EdgeInsets.only(bottom: AppTheme.gapSm),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            color: context.colors.surface,
-            boxShadow: _bubbleShadow(context),
-            borderRadius: _bubbleRadius(mine: false, tail: true),
-          ),
-          child: AnimatedBuilder(
-            animation: _pulse,
-            builder: (context, _) => Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var i = 0; i < 3; i++) ...[
-                  if (i > 0) const SizedBox(width: 4),
-                  Opacity(
-                    opacity:
-                        0.3 +
-                        0.7 *
-                            (1 - ((_pulse.value * 3 - i) % 3 - 0.5).abs() * 2)
-                                .clamp(0.0, 1.0),
-                    child: Container(
-                      width: 7,
-                      height: 7,
-                      decoration: BoxDecoration(
-                        color: context.palette.muted,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ),
-                ],
-              ],
+        child: Reveal(
+          offset: 10,
+          child: Container(
+            margin: const EdgeInsets.only(bottom: AppTheme.gapSm),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: context.colors.surface,
+              boxShadow: _bubbleShadow(context),
+              borderRadius: _bubbleRadius(mine: false, tail: true),
             ),
+            child: TypingDots(color: context.palette.muted),
           ),
         ),
       ),
@@ -1243,14 +1215,22 @@ class _Tick extends StatelessWidget {
       SendState.sent when seen => (Icons.done_all_rounded, tr('Seen')),
       SendState.sent => (Icons.done_rounded, tr('Sent')),
     };
+    // Each change of state pops in with a small bounce: sent, then seen.
     return Semantics(
       label: label,
-      child: Icon(
-        icon,
-        size: 14,
-        color: seen && state == SendState.sent
-            ? const Color(0xFF7FD3FF)
-            : color,
+      child: AnimatedSwitcher(
+        duration: Motion.medium,
+        switchInCurve: Curves.elasticOut,
+        transitionBuilder: (child, animation) =>
+            ScaleTransition(scale: animation, child: child),
+        child: Icon(
+          icon,
+          key: ValueKey(icon),
+          size: 14,
+          color: seen && state == SendState.sent
+              ? const Color(0xFF7FD3FF)
+              : color,
+        ),
       ),
     );
   }

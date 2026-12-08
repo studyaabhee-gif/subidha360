@@ -129,7 +129,10 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
                     const SizedBox(height: AppTheme.gapLg),
                     FilledButton(
                       onPressed: _busy ? null : _submit,
-                      child: Text(_busy ? tr('Sending...') : tr('Send code')),
+                      child: BusyLabel(
+                        _busy ? tr('Sending...') : tr('Send code'),
+                        busy: _busy,
+                      ),
                     ),
                     const SizedBox(height: AppTheme.gapMd),
                     const _Agreement(),

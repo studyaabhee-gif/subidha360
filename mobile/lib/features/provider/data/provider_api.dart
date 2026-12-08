@@ -90,15 +90,22 @@ class ProviderApi {
   Future<Uint8List> galleryPhoto(String providerId, String id) =>
       _bytes('/v1/providers/$providerId/gallery/$id');
 
-  Future<void> addGalleryPhoto(Uint8List bytes, String caption) =>
-      apiCall(() async {
-        await _dio.post<void>(
-          '/v1/me/gallery',
-          queryParameters: {if (caption.isNotEmpty) 'caption': caption},
-          data: bytes,
-          options: _binary,
-        );
-      });
+  /// Adds a photo; with [before] it is the "after" photo of that one.
+  Future<void> addGalleryPhoto(
+    Uint8List bytes,
+    String caption, {
+    String? before,
+  }) => apiCall(() async {
+    await _dio.post<void>(
+      '/v1/me/gallery',
+      queryParameters: {
+        if (caption.isNotEmpty) 'caption': caption,
+        'before': ?before,
+      },
+      data: bytes,
+      options: _binary,
+    );
+  });
 
   Future<void> deleteGalleryPhoto(String id) => apiCall(() async {
     await _dio.delete<void>('/v1/me/gallery/$id');

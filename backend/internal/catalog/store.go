@@ -35,7 +35,13 @@ type Settings struct {
 	PAN            string `bson:"pan" json:"pan"`
 	Address        string `bson:"address" json:"address"`
 	Email          string `bson:"email" json:"email"`
+	// Festival dresses the site for a festival, such as "dashain"; empty for
+	// none. One of Festivals.
+	Festival string `bson:"festival,omitempty" json:"festival"`
 }
+
+// Festivals the site can be dressed for.
+var Festivals = []string{"dashain", "tihar", "holi", "losar", "new_year"}
 
 // The live catalogue. Reads are far more common than edits, so every request
 // reads this copy and edits replace it whole.
@@ -377,6 +383,10 @@ func (s *Store) SaveSettings(ctx context.Context, in Settings) error {
 	}
 	if in.Email != "" && !emailPattern.MatchString(in.Email) {
 		return apperr.BadRequest("invalid_email", "enter a valid email address")
+	}
+	in.Festival = strings.TrimSpace(in.Festival)
+	if in.Festival != "" && !slices.Contains(Festivals, in.Festival) {
+		return apperr.BadRequest("invalid_festival", "choose one of the listed festivals")
 	}
 	if utf8.RuneCountInString(in.CompanyName) > 100 || utf8.RuneCountInString(in.RegistrationNo) > 40 || utf8.RuneCountInString(in.Address) > 160 {
 		return apperr.BadRequest("invalid_company", "company details are too long")

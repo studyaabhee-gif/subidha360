@@ -1,3 +1,5 @@
+import '../../../core/widgets/brand_refresh.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -230,7 +232,7 @@ class AdminPage extends StatelessWidget {
       ],
     );
     if (onRefresh == null) return list;
-    return RefreshIndicator(onRefresh: onRefresh!, child: list);
+    return BrandRefresh(onRefresh: onRefresh!, child: list);
   }
 }
 

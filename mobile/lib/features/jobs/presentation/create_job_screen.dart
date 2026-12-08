@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/l10n/tr.dart';
 import '../../../core/extensions/context_extensions.dart';
 import '../../../core/extensions/money_extensions.dart';
+import '../../../core/motion/celebrate.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/schedule_picker.dart';
@@ -144,7 +145,13 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
           );
       await _uploadPhotos(job.id);
       ref.invalidate(myJobsProvider);
-      if (mounted) context.pushReplacement('/jobs/${job.id}');
+      if (!mounted) return;
+      showSuccess(
+        context,
+        message: bookNow ? tr('Booked') : tr('Job posted'),
+        kind: bookNow ? SuccessKind.lock : SuccessKind.tick,
+      );
+      context.pushReplacement('/jobs/${job.id}');
     } catch (error) {
       if (mounted) {
         context.showError(error);
@@ -185,7 +192,7 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
             children: [
               FilledButton(
                 onPressed: _busy ? null : () => _submit(service),
-                child: Text(action),
+                child: BusyLabel(action, busy: _busy),
               ),
             ],
           ),

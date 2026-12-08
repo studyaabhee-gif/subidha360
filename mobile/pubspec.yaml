@@ -87,6 +87,7 @@ flutter:
   assets:
     - assets/photos/
     - assets/brand/logo.png
+    - assets/sounds/
 
   fonts:
     - family: PlusJakartaSans

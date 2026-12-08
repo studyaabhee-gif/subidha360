@@ -1,9 +1,12 @@
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 
 import '../extensions/context_extensions.dart';
 import '../extensions/layout_extensions.dart';
+import '../motion/effects.dart';
+import '../motion/motion.dart';
 import '../theme/app_theme.dart';
 
 /// Bundled photographs. Credits are in features/info/domain/photo_credits.dart.
@@ -64,12 +67,22 @@ class AppPhoto extends StatelessWidget {
       semanticLabel: alt,
       excludeFromSemantics: alt == null,
       frameBuilder: (context, child, frame, wasSynchronous) {
-        if (wasSynchronous) return child;
-        return AnimatedOpacity(
-          opacity: frame == null ? 0 : 1,
-          duration: const Duration(milliseconds: 320),
-          curve: Curves.easeOut,
+        if (wasSynchronous || Motion.reduced(context)) return child;
+        if (frame == null) return const SizedBox.expand();
+        // Arrives soft and blurred, then sharpens into focus.
+        return TweenAnimationBuilder<double>(
+          tween: Tween(begin: 1, end: 0),
+          duration: const Duration(milliseconds: 650),
+          curve: Curves.easeOutCubic,
           child: child,
+          builder: (_, t, child) => Opacity(
+            opacity: 1 - t * 0.7,
+            child: ImageFiltered(
+              enabled: t > 0.01,
+              imageFilter: ImageFilter.blur(sigmaX: 14 * t, sigmaY: 14 * t),
+              child: child,
+            ),
+          ),
         );
       },
       errorBuilder: (context, _, _) => const SizedBox.expand(),
@@ -130,6 +143,8 @@ class PhotoTile extends StatelessWidget {
     this.aspectRatio = 4 / 3,
     this.alignment = Alignment.center,
     this.icon,
+    this.leading,
+    this.accent,
     this.oneLineTitle = false,
     super.key,
   });
@@ -141,6 +156,12 @@ class PhotoTile extends StatelessWidget {
   final double aspectRatio;
   final Alignment alignment;
   final IconData? icon;
+
+  /// Drawn before the title in place of [icon], such as a service glyph.
+  final Widget? leading;
+
+  /// A thin line in this colour between the photo and the title.
+  final Color? accent;
 
   /// Shrinks a long title to one line, so tiles in a grid keep equal photos.
   final bool oneLineTitle;
@@ -172,6 +193,11 @@ class PhotoTile extends StatelessWidget {
                         cacheWidth: 800,
                       ),
                     ),
+                    if (accent != null)
+                      ColoredBox(
+                        color: accent!,
+                        child: const SizedBox(height: 3),
+                      ),
                     ColoredBox(
                       color: context.colors.surface,
                       child: Padding(
@@ -184,7 +210,10 @@ class PhotoTile extends StatelessWidget {
                           children: [
                             Row(
                               children: [
-                                if (icon != null) ...[
+                                if (leading != null) ...[
+                                  leading!,
+                                  const SizedBox(width: 6),
+                                ] else if (icon != null) ...[
                                   Icon(
                                     icon,
                                     size: 18,
@@ -299,7 +328,14 @@ class PhotoBanner extends StatelessWidget {
       constraints: BoxConstraints(minHeight: height),
       child: Stack(
         children: [
-          Positioned.fill(child: AppPhoto(photo, alignment: alignment)),
+          // A very slow zoom keeps the header photo alive, and the photo
+          // scrolls a little slower than the page, for depth.
+          Positioned.fill(
+            child: Parallax(
+              depth: 0.18,
+              child: KenBurns(child: AppPhoto(photo, alignment: alignment)),
+            ),
+          ),
           child,
         ],
       ),

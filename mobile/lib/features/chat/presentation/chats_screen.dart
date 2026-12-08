@@ -1,3 +1,5 @@
+import '../../../core/widgets/brand_refresh.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -132,7 +134,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
                           message: tr('Try another name or filter.'),
                         );
                       }
-                      return RefreshIndicator(
+                      return BrandRefresh(
                         onRefresh: () =>
                             ref.refresh(conversationsProvider.future),
                         child: ListView.builder(

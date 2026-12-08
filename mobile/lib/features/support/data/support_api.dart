@@ -86,15 +86,23 @@ SupportView _view(Json j) => (
 );
 
 class Helpline {
-  const Helpline({required this.phone, required this.hours});
+  const Helpline({
+    required this.phone,
+    required this.hours,
+    this.festival = '',
+  });
 
   factory Helpline.fromJson(Json j) => Helpline(
     phone: j['helpline_phone'] as String? ?? '',
     hours: j['helpline_hours'] as String? ?? '',
+    festival: j['festival'] as String? ?? '',
   );
 
   final String phone;
   final String hours;
+
+  /// The festival the site is dressed for, such as "dashain", or empty.
+  final String festival;
 }
 
 final supportApiProvider = Provider<SupportApi>(
@@ -177,3 +185,13 @@ final supportThreadProvider = FutureProvider.autoDispose
 final helplineProvider = FutureProvider.autoDispose<Helpline>(
   (ref) => ref.watch(supportApiProvider).helpline(),
 );
+
+/// The festival the team has dressed the site for, or empty. Kept for the
+/// session, and empty if the settings can't be read.
+final festivalProvider = FutureProvider<String>((ref) async {
+  try {
+    return (await ref.watch(supportApiProvider).helpline()).festival;
+  } catch (_) {
+    return '';
+  }
+});

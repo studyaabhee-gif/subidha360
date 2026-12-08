@@ -8,6 +8,7 @@ import '../../../core/extensions/date_extensions.dart';
 import '../../../core/extensions/money_extensions.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/schedule_picker.dart';
+import '../../../core/widgets/service_icons.dart';
 import '../../../core/widgets/ui.dart';
 import '../../chat/providers/chat_providers.dart';
 import '../domain/categories.dart';
@@ -39,7 +40,7 @@ class JobCard extends ConsumerWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                IconTile(icon: category.icon, size: 44),
+                ServiceGlyph(categoryId: category.id, size: 44),
                 const SizedBox(width: AppTheme.gapMd),
                 Expanded(
                   child: Column(

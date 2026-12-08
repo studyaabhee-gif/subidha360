@@ -123,7 +123,8 @@ func (s *Service) handleAddPhoto(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, err)
 		return
 	}
-	p, err := s.AddPhoto(r.Context(), auth.UserID(r.Context()), r.URL.Query().Get("caption"), data)
+	q := r.URL.Query()
+	p, err := s.AddPhoto(r.Context(), auth.UserID(r.Context()), q.Get("caption"), q.Get("before"), data)
 	if err != nil {
 		httpx.Error(w, err)
 		return
