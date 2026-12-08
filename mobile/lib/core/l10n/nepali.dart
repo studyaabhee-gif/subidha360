@@ -1218,4 +1218,13 @@ const nepaliText = <String, String>{
       'सिधा सन्देश पठाउन पहिले यो सेवा प्रदायकलाई सेभ गर्नुहोस्',
   'save this provider again to message them':
       'सन्देश पठाउन यो सेवा प्रदायकलाई फेरि सेभ गर्नुहोस्',
+  'Subidha360 works only in Nepal; choose a place in Nepal':
+      'Subidha360 नेपालमा मात्र चल्छ; नेपालभित्रको ठाउँ छान्नुहोस्',
+  'your work area must be in Nepal':
+      'तपाईंको कामको क्षेत्र नेपालभित्र हुनुपर्छ',
+  'too many codes were asked for from this network; try again in an hour':
+      'यो नेटवर्कबाट धेरै कोड मागियो; एक घण्टापछि फेरि प्रयास गर्नुहोस्',
+  'too many codes for this number today; try again tomorrow or contact support': 'आज यो नम्बरका लागि धेरै कोड मागियो; भोलि फेरि प्रयास गर्नुहोस् वा सहायतामा सम्पर्क गर्नुहोस्',
+  'logins are paused for a short while; please try again later':
+      'लगइन केही समयका लागि रोकिएको छ; कृपया पछि फेरि प्रयास गर्नुहोस्',
 };

@@ -71,3 +71,33 @@ func TestNewPolygonRejectsTooFewPoints(t *testing.T) {
 		t.Fatal("expected error for a ring with 2 distinct points")
 	}
 }
+
+func TestInNepal(t *testing.T) {
+	in := [][2]float64{
+		{27.7172, 85.3240}, // Kathmandu
+		{26.45, 87.27},     // Biratnagar
+		{28.21, 83.99},     // Pokhara
+		{28.69, 80.58},     // Mahendranagar, far west
+		{28.0, 86.92},      // Everest
+	}
+	for _, p := range in {
+		if !InNepal(p[0], p[1]) {
+			t.Errorf("%v should be in Nepal", p)
+		}
+	}
+	out := [][2]float64{
+		{51.5, -0.12},  // London
+		{28.61, 77.21}, // Delhi
+		{22.57, 88.36}, // Kolkata
+		{29.65, 91.1},  // Lhasa
+		{0, 0},
+	}
+	for _, p := range out {
+		if InNepal(p[0], p[1]) {
+			t.Errorf("%v should not be in Nepal", p)
+		}
+	}
+	if _, err := NewNepalPoint(51.5, -0.12); err == nil {
+		t.Fatal("London accepted")
+	}
+}

@@ -24,22 +24,27 @@ type Options struct {
 	AccessTTL  time.Duration
 	RefreshTTL time.Duration
 	OTPTTL     time.Duration
+	// TrustProxy reads the caller's address from X-Forwarded-For.
+	TrustProxy bool
+	OTPLimits  OTPLimits
 }
 
 type Service struct {
-	otps     *otps
-	tokens   *tokens
-	users    *user.Repo
-	accounts AccountCreator
+	otps       *otps
+	trustProxy bool
+	tokens     *tokens
+	users      *user.Repo
+	accounts   AccountCreator
 }
 
 func NewService(rdb *redis.Client, sms SMSSender, users *user.Repo, accounts AccountCreator, o Options) *Service {
 	secret := []byte(o.Secret)
 	return &Service{
-		otps:     &otps{rdb: rdb, sms: sms, secret: secret, ttl: o.OTPTTL},
-		tokens:   &tokens{secret: secret, accessTTL: o.AccessTTL, refreshTTL: o.RefreshTTL, rdb: rdb},
-		users:    users,
-		accounts: accounts,
+		otps:       &otps{rdb: rdb, sms: sms, secret: secret, ttl: o.OTPTTL, limits: o.OTPLimits, now: func() time.Time { return time.Now().UTC() }},
+		trustProxy: o.TrustProxy,
+		tokens:     &tokens{secret: secret, accessTTL: o.AccessTTL, refreshTTL: o.RefreshTTL, rdb: rdb},
+		users:      users,
+		accounts:   accounts,
 	}
 }
 

@@ -235,7 +235,7 @@ func (s *Service) Create(ctx context.Context, seekerID string, in CreateInput) (
 	if strings.TrimSpace(in.Description) == "" {
 		return nil, apperr.BadRequest("invalid_description", "description is required")
 	}
-	point, err := geo.NewPoint(in.Lat, in.Lng)
+	point, err := geo.NewNepalPoint(in.Lat, in.Lng)
 	if err != nil {
 		return nil, err
 	}

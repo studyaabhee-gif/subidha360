@@ -36,7 +36,7 @@ func (s *Service) handleRequestOTP(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, err)
 		return
 	}
-	if err := s.otps.request(r.Context(), req.Phone); err != nil {
+	if err := s.otps.request(r.Context(), req.Phone, httpx.ClientIP(r, s.trustProxy)); err != nil {
 		httpx.Error(w, err)
 		return
 	}
@@ -177,9 +177,21 @@ func (s *Service) handleProviderProfile(w http.ResponseWriter, r *http.Request) 
 	var err error
 	switch {
 	case req.Radius != nil && req.Polygon == nil:
+		if !geo.InNepal(req.Radius.Lat, req.Radius.Lng) {
+			err = apperr.BadRequest("outside_nepal", "your work area must be in Nepal")
+			break
+		}
 		area, err = geo.Circle(req.Radius.Lat, req.Radius.Lng, req.Radius.Meters)
 	case req.Radius == nil && req.Polygon != nil:
-		area, err = geo.NewPolygon(req.Polygon)
+		for _, p := range req.Polygon {
+			if !geo.InNepal(p[1], p[0]) {
+				err = apperr.BadRequest("outside_nepal", "your work area must be in Nepal")
+				break
+			}
+		}
+		if err == nil {
+			area, err = geo.NewPolygon(req.Polygon)
+		}
 	default:
 		err = apperr.BadRequest("invalid_service_area", "provide exactly one of radius or polygon")
 	}

@@ -247,13 +247,13 @@ class AdminPersonPage extends ConsumerWidget {
   ) async {
     final note = await context.askForText(
       title: verified
-          ? 'Verify ${d.user.label}?'
+          ? 'Restore the badge for ${d.user.label}?'
           : 'Remove the verified badge?',
       message: verified
-          ? 'Only after you have seen their citizenship card and it matches the person. Customers see a Verified badge on every bid.'
-          : 'Customers will no longer see the Verified badge.',
-      label: verified ? 'What did you check?' : 'Why?',
-      action: verified ? 'Verify' : 'Remove badge',
+          ? 'Their identity check was approved before. Customers will see the Verified badge again.'
+          : 'Customers will no longer see the Verified badge, and they will not be offered jobs. To earn it back they need an approved identity check.',
+      label: 'Why?',
+      action: verified ? 'Restore badge' : 'Remove badge',
       destructive: !verified,
     );
     if (note == null || !context.mounted) return;
@@ -261,7 +261,7 @@ class AdminPersonPage extends ConsumerWidget {
       context,
       ref,
       () => ref.read(adminApiProvider).setVerified(id, verified, note),
-      verified ? 'Provider verified' : 'Badge removed',
+      verified ? 'Badge restored' : 'Badge removed',
     );
   }
 
@@ -324,13 +324,15 @@ class AdminPersonPage extends ConsumerWidget {
                       spacing: AppTheme.gapSm,
                       runSpacing: AppTheme.gapSm,
                       children: [
+                        // A badge comes only from an approved identity check;
+                        // this only gives back one that was taken away.
                         if (u.isProvider &&
                             !u.isVerified &&
-                            u.check != 'PENDING')
+                            u.check == 'APPROVED')
                           FilledButton.icon(
                             onPressed: () => _verify(context, ref, d, true),
                             icon: const Icon(Icons.verified_rounded),
-                            label: const Text('Verify identity'),
+                            label: const Text('Restore badge'),
                           ),
                         if (u.isProvider && u.isVerified)
                           OutlinedButton(

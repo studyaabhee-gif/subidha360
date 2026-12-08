@@ -11,6 +11,7 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 
 	"subidha360/backend/internal/platform/mongodb"
+	"subidha360/backend/internal/user"
 	"subidha360/backend/internal/wallet"
 )
 
@@ -151,14 +152,41 @@ func TestVerifyingAProviderIsAudited(t *testing.T) {
 	seeker := h.login()
 
 	h.must(404, "PUT", "/v1/admin/providers/"+seeker.id+"/verified", admin.access, map[string]bool{"verified": true})
-	h.must(204, "PUT", "/v1/admin/providers/"+provider.id+"/verified", admin.access, map[string]any{"verified": true, "note": "Citizenship seen"})
-	if h.must(200, "GET", "/v1/providers/"+provider.id, seeker.access, nil)["profile"].(map[string]any)["verified"] != true {
-		t.Fatal("provider not shown as verified")
+	h.must(204, "PUT", "/v1/admin/providers/"+provider.id+"/verified", admin.access, map[string]any{"verified": false, "note": "Card expired"})
+	if h.must(200, "GET", "/v1/providers/"+provider.id, seeker.access, nil)["profile"].(map[string]any)["verified"] != false {
+		t.Fatal("provider still shown as verified")
 	}
 	rows := items(h.must(200, "GET", "/v1/admin/actions", admin.access, nil))
-	if len(rows) != 1 || rows[0]["action"] != "provider.verify" || rows[0]["admin_name"] != "Asha Admin" || rows[0]["detail"] != "Citizenship seen" {
+	if len(rows) != 1 || rows[0]["action"] != "provider.unverify" || rows[0]["admin_name"] != "Asha Admin" || rows[0]["detail"] != "Card expired" {
 		t.Fatalf("audit = %v", rows)
 	}
+}
+
+// The badge means an admin compared the person with their citizenship card,
+// so it cannot be handed out without an approved identity check.
+func TestBadgeNeedsAnApprovedCheck(t *testing.T) {
+	h := newHarness(t)
+	admin := h.admin()
+	provider := h.unverifiedProvider(ktmLat, ktmLng, 2000, plumbing)
+	path := "/v1/admin/providers/" + provider.id + "/verified"
+
+	status, body := h.call("PUT", path, admin.access, map[string]bool{"verified": true})
+	if status != 409 || errorCode(body) != "check_required" {
+		t.Fatalf("badge without a check = %d %v", status, body)
+	}
+	if rows := items(h.must(200, "GET", "/v1/admin/actions", admin.access, nil)); len(rows) != 0 {
+		t.Fatalf("refused badge was audited: %v", rows)
+	}
+
+	// After an approved check, a removed badge can be given back.
+	_, err := h.db.Collection(mongodb.Users).UpdateOne(context.Background(),
+		bson.M{"_id": provider.id}, bson.M{"$set": bson.M{"verification.status": user.CheckApproved}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.must(204, "PUT", path, admin.access, map[string]bool{"verified": true})
+	h.must(204, "PUT", path, admin.access, map[string]bool{"verified": false})
+	h.must(204, "PUT", path, admin.access, map[string]bool{"verified": true})
 }
 
 func TestEscrowDecisionIsAudited(t *testing.T) {

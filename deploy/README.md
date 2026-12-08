@@ -25,6 +25,30 @@ You need to buy or set up:
    `https://YOUR-DOMAIN/healthz` every minute and emails or texts you when it
    fails.
 
+## Quick deploy from Windows
+
+`deploy.ps1` does the steps below in one go, and every update after that.
+
+1. Make an SSH key once: `ssh-keygen -t ed25519 -f $HOME\.ssh\subidha360_deploy`
+2. Create a DigitalOcean Droplet: Ubuntu 24.04, Basic, 2 GB memory, region
+   Bangalore. Under Authentication choose SSH key and paste the contents of
+   `$HOME\.ssh\subidha360_deploy.pub`.
+3. Add the Droplet's IP address to Atlas: Security > Database & Network
+   Access > IP Access List.
+4. From the repository: `.\deploy\deploy.ps1 -Server DROPLET-IP`
+
+Without a domain the site is at `https://DROPLET-IP.sslip.io`. Once a domain
+points at the server, add `-Domain your-domain.com`. MongoDB, Redis and
+Firebase settings come from your Windows environment variables; the server
+makes its own login secret.
+
+Login codes are not texted until Sparrow SMS is connected; in development
+mode they appear in the server log:
+
+```powershell
+ssh -i $HOME\.ssh\subidha360_deploy root@DROPLET-IP "cd /opt/subidha360/deploy && docker compose logs api --since 10m" | Select-String "dev sms"
+```
+
 ## First deploy
 
 1. Point the domain's `A` record (and `www`) at the server's IP address.

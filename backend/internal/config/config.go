@@ -55,6 +55,13 @@ type Config struct {
 	// only behind a proxy that sets that header, such as the Caddy setup in
 	// deploy/.
 	TrustProxy bool
+	// Login-code limits. Every code is a paid SMS, so these stop anyone from
+	// running up the bill by asking for codes for many numbers. Zero means no
+	// limit. OTPPerIPHour is generous because many people on mobile data
+	// share one address.
+	OTPPerIPHour   int
+	OTPPerPhoneDay int
+	OTPPerDay      int
 	// SiteURL is the public address, such as https://subidha360.com, used in
 	// the sitemap.
 	SiteURL string
@@ -152,6 +159,15 @@ func Load() (Config, error) {
 	if c.CommissionBPS < 0 || c.CommissionBPS > 10000 {
 		return c, errors.New("COMMISSION_BPS must be between 0 and 10000")
 	}
+	if c.OTPPerIPHour, err = count("OTP_PER_IP_HOUR", 20); err != nil {
+		return c, err
+	}
+	if c.OTPPerPhoneDay, err = count("OTP_PER_PHONE_DAY", 5); err != nil {
+		return c, err
+	}
+	if c.OTPPerDay, err = count("OTP_PER_DAY", 2000); err != nil {
+		return c, err
+	}
 	return c, nil
 }
 
@@ -171,6 +187,19 @@ func get(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+// count reads a whole number of zero or more; 0 turns a limit off.
+func count(key string, fallback int) (int, error) {
+	v := os.Getenv(key)
+	if v == "" {
+		return fallback, nil
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 0 {
+		return 0, fmt.Errorf("%s must be a whole number, 0 or more", key)
+	}
+	return n, nil
 }
 
 func duration(key string, fallback time.Duration) (time.Duration, error) {

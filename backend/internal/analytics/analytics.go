@@ -10,7 +10,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
-	"net"
 	"net/http"
 	"slices"
 	"sort"
@@ -62,15 +61,7 @@ func NewService(db *mongo.Database, rdb *redis.Client, trustProxy bool) *Service
 // allowed reports whether one more view from this address is fine. The
 // address is hashed and forgotten within two minutes.
 func (s *Service) allowed(ctx context.Context, r *http.Request) bool {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		host = r.RemoteAddr
-	}
-	if fwd := r.Header.Get("X-Forwarded-For"); s.trustProxy && fwd != "" {
-		// The last entry is the one our own proxy added.
-		parts := strings.Split(fwd, ",")
-		host = strings.TrimSpace(parts[len(parts)-1])
-	}
+	host := httpx.ClientIP(r, s.trustProxy)
 	sum := sha256.Sum256([]byte(host))
 	key := fmt.Sprintf("views:%s:%d", hex.EncodeToString(sum[:8]), s.now().Unix()/60)
 	n, err := s.rdb.Incr(ctx, key).Result()

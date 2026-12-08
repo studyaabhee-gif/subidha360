@@ -47,11 +47,77 @@ type otps struct {
 	sms    SMSSender
 	secret []byte
 	ttl    time.Duration
+	limits OTPLimits
+	now    func() time.Time
+}
+
+// OTPLimits caps how many login codes are sent. Each code is a paid SMS.
+// Zero turns a limit off.
+type OTPLimits struct {
+	PerIPHour   int
+	PerPhoneDay int
+	PerDay      int
 }
 
 func otpKey(phone string) string      { return "otp:code:" + phone }
 func attemptsKey(phone string) string { return "otp:attempts:" + phone }
 func cooldownKey(phone string) string { return "otp:cooldown:" + phone }
+
+// ipKey hashes the address, so Redis never holds where people log in from.
+func ipKey(ip string, hour int64) string {
+	sum := sha256.Sum256([]byte(ip))
+	return fmt.Sprintf("otp:ip:%s:%d", hex.EncodeToString(sum[:8]), hour)
+}
+
+// under counts one more use of key and reports whether it is still within
+// limit. The key expires after window, starting from its first use.
+func (o *otps) under(ctx context.Context, key string, limit int, window time.Duration) (bool, error) {
+	if limit <= 0 {
+		return true, nil
+	}
+	n, err := o.rdb.Incr(ctx, key).Result()
+	if err != nil {
+		return false, fmt.Errorf("count otp: %w", err)
+	}
+	if n == 1 {
+		if err := o.rdb.Expire(ctx, key, window).Err(); err != nil {
+			return false, fmt.Errorf("expire otp count: %w", err)
+		}
+	}
+	return n <= int64(limit), nil
+}
+
+// allow applies the limits, cheapest to break first. Refused requests still
+// count, so retrying does not help.
+func (o *otps) allow(ctx context.Context, phone, ip string) error {
+	now := time.Now().UTC()
+	if o.now != nil {
+		now = o.now()
+	}
+	ok, err := o.under(ctx, ipKey(ip, now.Unix()/3600), o.limits.PerIPHour, time.Hour)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return apperr.TooManyRequests("otp_ip_limit", "too many codes were asked for from this network; try again in an hour")
+	}
+	ok, err = o.under(ctx, "otp:phone-day:"+phone, o.limits.PerPhoneDay, 24*time.Hour)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return apperr.TooManyRequests("otp_phone_limit", "too many codes for this number today; try again tomorrow or contact support")
+	}
+	ok, err = o.under(ctx, "otp:day:"+now.Format("2006-01-02"), o.limits.PerDay, 24*time.Hour)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		slog.Error("daily login code limit reached; logins are paused until tomorrow", "limit", o.limits.PerDay)
+		return apperr.New(http.StatusServiceUnavailable, "otp_paused", "logins are paused for a short while; please try again later")
+	}
+	return nil
+}
 
 // hash keys the digest with a server secret, since an unkeyed hash of a 6-digit
 // code could be reversed instantly by anyone who can read Redis.
@@ -61,7 +127,7 @@ func (o *otps) hash(phone, code string) string {
 	return hex.EncodeToString(mac.Sum(nil))
 }
 
-func (o *otps) request(ctx context.Context, phone string) error {
+func (o *otps) request(ctx context.Context, phone, ip string) error {
 	if !nepalMobile.MatchString(phone) {
 		return apperr.BadRequest("invalid_phone", "phone must look like +9779XXXXXXXXX")
 	}
@@ -71,6 +137,9 @@ func (o *otps) request(ctx context.Context, phone string) error {
 	}
 	if !allowed {
 		return apperr.TooManyRequests("otp_cooldown", "wait a minute before requesting another code")
+	}
+	if err := o.allow(ctx, phone, ip); err != nil {
+		return err
 	}
 
 	n, err := rand.Int(rand.Reader, big.NewInt(1000000))

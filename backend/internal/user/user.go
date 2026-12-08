@@ -272,18 +272,29 @@ func (r *Repo) SetDisplayName(ctx context.Context, id, name string) error {
 }
 
 // SetVerified records the outcome of an admin's identity check.
+//
+// The badge can be removed at any time, but given back only to someone whose
+// identity check was approved: a badge always means an admin saw their card.
 func (r *Repo) SetVerified(ctx context.Context, id string, verified bool) error {
-	res, err := r.users.UpdateOne(ctx,
-		bson.M{"_id": id, "has_provider_profile": true},
-		bson.M{"$set": bson.M{"is_verified": verified}},
-	)
+	filter := bson.M{"_id": id, "has_provider_profile": true}
+	if verified {
+		filter["verification.status"] = CheckApproved
+	}
+	res, err := r.users.UpdateOne(ctx, filter, bson.M{"$set": bson.M{"is_verified": verified}})
 	if err != nil {
 		return fmt.Errorf("set verified: %w", err)
 	}
-	if res.MatchedCount == 0 {
+	if res.MatchedCount > 0 {
+		return nil
+	}
+	n, err := r.users.CountDocuments(ctx, bson.M{"_id": id, "has_provider_profile": true})
+	if err != nil {
+		return fmt.Errorf("find provider: %w", err)
+	}
+	if n == 0 {
 		return apperr.NotFound("provider_not_found", "provider not found")
 	}
-	return nil
+	return apperr.Conflict("check_required", "the badge comes only from an approved identity check; review their check instead")
 }
 
 // SetSuspension locks an account. Admins cannot be suspended, so one admin

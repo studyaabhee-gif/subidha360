@@ -231,11 +231,11 @@ func TestOnlyAdminsCanVerifyProviders(t *testing.T) {
 	admin := h.admin()
 	path := "/v1/admin/providers/" + provider.id + "/verified"
 
-	h.must(403, "PUT", path, provider.access, map[string]bool{"verified": true})
-	h.must(204, "PUT", path, admin.access, map[string]bool{"verified": true})
+	h.must(403, "PUT", path, provider.access, map[string]bool{"verified": false})
+	h.must(204, "PUT", path, admin.access, map[string]bool{"verified": false})
 
 	p := h.must(200, "GET", "/v1/providers/"+provider.id, admin.access, nil)["profile"].(map[string]any)
-	if p["verified"] != true {
+	if p["verified"] != false {
 		t.Fatalf("profile = %v", p)
 	}
 }

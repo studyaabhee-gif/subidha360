@@ -36,6 +36,35 @@ func NewPoint(lat, lng float64) (Point, error) {
 	return Point{Type: "Point", Coordinates: [2]float64{lng, lat}}, nil
 }
 
+// Nepal's bounding box with a few kilometres to spare, so places right on
+// the border are never refused. It is a box, not the outline, so a point just
+// over the border in India or China can still pass; that is enough to stop
+// jobs being posted from another country by mistake or on purpose.
+const (
+	nepalMinLat = 26.30
+	nepalMaxLat = 30.50
+	nepalMinLng = 80.00
+	nepalMaxLng = 88.25
+)
+
+// InNepal reports whether a point falls inside Nepal's bounding box.
+func InNepal(lat, lng float64) bool {
+	return lat >= nepalMinLat && lat <= nepalMaxLat && lng >= nepalMinLng && lng <= nepalMaxLng
+}
+
+// NewNepalPoint is NewPoint for places where work happens, which must be in
+// Nepal.
+func NewNepalPoint(lat, lng float64) (Point, error) {
+	p, err := NewPoint(lat, lng)
+	if err != nil {
+		return Point{}, err
+	}
+	if !InNepal(lat, lng) {
+		return Point{}, apperr.BadRequest("outside_nepal", "Subidha360 works only in Nepal; choose a place in Nepal")
+	}
+	return p, nil
+}
+
 // NewPolygon builds a polygon from a single outer ring, closing it if needed.
 func NewPolygon(ring [][2]float64) (Polygon, error) {
 	if len(ring) < 3 {

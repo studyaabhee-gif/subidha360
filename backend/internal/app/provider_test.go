@@ -253,7 +253,7 @@ func TestWithdrawals(t *testing.T) {
 	if status != 403 || errorCode(body) != "verification_required" {
 		t.Fatalf("unverified withdrawal = %d %v", status, body)
 	}
-	h.must(204, "PUT", "/v1/admin/providers/"+p.id+"/verified", admin.access, map[string]bool{"verified": true})
+	h.markVerified(p)
 
 	h.must(400, "POST", "/v1/me/withdrawals", p.access, map[string]any{"amount_paisa": 9999, "destination": esewa})
 	h.must(400, "POST", "/v1/me/withdrawals", p.access, map[string]any{"amount_paisa": 20000,

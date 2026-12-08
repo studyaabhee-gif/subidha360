@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:subidha360/core/network/auth_interceptor.dart';
 import 'package:subidha360/core/widgets/schedule_picker.dart';
+import 'package:subidha360/features/admin/data/admin_api.dart';
 import 'package:subidha360/features/auth/data/auth_repository.dart';
 import 'package:subidha360/features/catalog/domain/catalog.dart';
 import 'package:subidha360/features/chat/data/chat_repository.dart';
@@ -12,16 +13,73 @@ import 'package:subidha360/features/jobs/data/job_repository.dart';
 import 'package:subidha360/features/jobs/domain/bid.dart';
 import 'package:subidha360/features/jobs/domain/job.dart';
 import 'package:subidha360/features/notifications/data/notification_repository.dart';
+import 'package:subidha360/features/provider/data/provider_api.dart';
+import 'package:subidha360/features/provider/domain/provider_models.dart';
 import 'package:subidha360/features/wallet/data/wallet_repository.dart';
 
 import 'support/memory_token_storage.dart';
 
 /// Runs the app's real data layer against a running development server. Set
-/// LIVE_API_URL, and LIVE_API_LOG to the server's log so OTP codes can be read.
+/// LIVE_API_URL; LIVE_API_LOG to the server's log so OTP codes can be read;
+/// and LIVE_API_ADMIN_PHONE to an admin's number on that server, who approves
+/// the test providers' identity checks (make one with `go run ./cmd/admin`).
+/// Start that server with OTP_PER_IP_HOUR=0, as every test login comes from
+/// one address.
 void main() {
   final url = Platform.environment['LIVE_API_URL'];
   final logPath = Platform.environment['LIVE_API_LOG'];
-  final skip = url == null ? 'set LIVE_API_URL to run' : false;
+  final adminPhone = Platform.environment['LIVE_API_ADMIN_PHONE'];
+  final skip = url == null
+      ? 'set LIVE_API_URL to run'
+      : adminPhone == null
+      ? 'set LIVE_API_ADMIN_PHONE to run'
+      : false;
+
+  // Logged in once: a number can only get one code a minute.
+  _Client? admin;
+
+  // A provider who has passed the identity check, as every provider must
+  // before being offered work.
+  Future<_Client> verifiedProvider() async {
+    admin ??= await _Client.login(url!, logPath!, phone: adminPhone);
+    final provider = await _Client.login(url!, logPath!);
+    await provider.auth.updateName('Ram Shrestha');
+    await provider.auth.saveProviderProfile(
+      categoryIds: [1],
+      lat: 27.7172,
+      lng: 85.3240,
+      radiusMeters: 5000,
+      bio: 'Plumbing across the valley',
+      yearsExperience: 8,
+    );
+    final photo = File('assets/photos/cat_plumbing.jpg').readAsBytesSync();
+    for (final kind in [
+      'citizenship_front',
+      'citizenship_back',
+      'selfie_with_card',
+    ]) {
+      await provider.providerApi.addDocument(kind, photo);
+    }
+    await provider.providerApi.submitCheck(
+      CardDetails(
+        fullName: 'Ram Shrestha',
+        number: '27-01-${10000 + _Client._random.nextInt(89999)}',
+        dateOfBirth: '2045-05-10',
+        district: 'Kathmandu',
+      ),
+    );
+    await AdminApi(admin!.dio).decideCheck(
+      provider.userId,
+      approve: true,
+      checklist: const [
+        'face_matches',
+        'details_match',
+        'card_genuine',
+        'adult',
+      ],
+    );
+    return provider;
+  }
 
   test('the catalogue is public and searchable', () async {
     final response = await Dio(BaseOptions(baseUrl: url!))
@@ -38,18 +96,9 @@ void main() {
 
   test('a whole job from login to review and guarantee claim', () async {
     final seeker = await _Client.login(url!, logPath!);
-    final provider = await _Client.login(url, logPath);
+    final provider = await verifiedProvider();
 
     await seeker.auth.updateName('Sita Gurung');
-    await provider.auth.updateName('Ram Shrestha');
-    await provider.auth.saveProviderProfile(
-      categoryIds: [1],
-      lat: 27.7172,
-      lng: 85.3240,
-      radiusMeters: 5000,
-      bio: 'Plumbing across the valley',
-      yearsExperience: 8,
-    );
     await seeker.wallet.devTopUp(100000);
 
     final tomorrow = isoDate(DateTime.now().add(const Duration(days: 1)));
@@ -152,16 +201,7 @@ void main() {
 
   test('photos, new times, live location and favourites', () async {
     final seeker = await _Client.login(url!, logPath!);
-    final provider = await _Client.login(url, logPath);
-    await provider.auth.updateName('Ram Shrestha');
-    await provider.auth.saveProviderProfile(
-      categoryIds: [1],
-      lat: 27.7172,
-      lng: 85.3240,
-      radiusMeters: 5000,
-      bio: 'Plumbing across the valley',
-      yearsExperience: 8,
-    );
+    final provider = await verifiedProvider();
     await seeker.wallet.devTopUp(100000);
 
     final created = await seeker.jobs.create(
@@ -233,7 +273,8 @@ class _Client {
     : auth = AuthRepository(dio),
       jobs = JobRepository(dio),
       chats = ChatRepository(dio),
-      wallet = WalletRepository(dio);
+      wallet = WalletRepository(dio),
+      providerApi = ProviderApi(dio);
 
   final Dio dio;
   final MemoryTokenStorage storage;
@@ -241,10 +282,16 @@ class _Client {
   final JobRepository jobs;
   final ChatRepository chats;
   final WalletRepository wallet;
+  final ProviderApi providerApi;
+  late final String userId;
 
   static final _random = Random();
 
-  static Future<_Client> login(String url, String logPath) async {
+  static Future<_Client> login(
+    String url,
+    String logPath, {
+    String? phone,
+  }) async {
     final storage = MemoryTokenStorage();
     final options = BaseOptions(baseUrl: url);
     final dio = Dio(options)
@@ -257,17 +304,18 @@ class _Client {
       );
     final client = _Client(dio, storage);
 
-    final digits = _random.nextInt(900000000) + 100000000;
-    final phone = '+9779$digits';
+    phone ??= '+9779${_random.nextInt(900000000) + 100000000}';
     await client.auth.requestOtp(phone);
     await Future<void>.delayed(const Duration(milliseconds: 300));
 
+    // The newest code: a fixed number, like the admin's, has older ones too.
     final log = await File(logPath).readAsString();
     final code = RegExp(
       'to=${RegExp.escape(phone)} message="Your Subidha360 code is (\\d{6})"',
-    ).firstMatch(log)![1]!;
-    final (_, tokens) = await client.auth.verifyOtp(phone, code);
+    ).allMatches(log).last[1]!;
+    final (user, tokens) = await client.auth.verifyOtp(phone, code);
     await storage.save(tokens);
+    client.userId = user.id;
     return client;
   }
 }

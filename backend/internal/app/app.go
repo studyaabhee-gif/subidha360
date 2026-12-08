@@ -78,6 +78,8 @@ func New(ctx context.Context, d Deps) (*App, error) {
 		AccessTTL:  cfg.AccessTTL,
 		RefreshTTL: cfg.RefreshTTL,
 		OTPTTL:     cfg.OTPTTL,
+		TrustProxy: cfg.TrustProxy,
+		OTPLimits:  auth.OTPLimits{PerIPHour: cfg.OTPPerIPHour, PerPhoneDay: cfg.OTPPerPhoneDay, PerDay: cfg.OTPPerDay},
 	})
 	notifications := notify.NewService(db, users, d.Push, d.SMS)
 	jobs := job.NewService(d.Mongo, db, users, ledger, notifications, job.Options{
