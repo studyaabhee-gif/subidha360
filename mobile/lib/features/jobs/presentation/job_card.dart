@@ -40,7 +40,11 @@ class JobCard extends ConsumerWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ServiceGlyph(categoryId: category.id, size: 44),
+                // Flies into place on the job page when the card is opened.
+                Hero(
+                  tag: jobHeroTag(job.id),
+                  child: ServiceGlyph(categoryId: category.id, size: 44),
+                ),
                 const SizedBox(width: AppTheme.gapMd),
                 Expanded(
                   child: Column(
@@ -120,3 +124,7 @@ class JobCard extends ConsumerWidget {
     };
   }
 }
+
+/// Links a job's icon on a card to the same icon on its page, so opening the
+/// card carries the icon across.
+String jobHeroTag(String jobId) => 'job-icon-$jobId';

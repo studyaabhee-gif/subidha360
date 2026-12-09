@@ -150,8 +150,14 @@ class _Header extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // In the service's own colour, so plumbing reads teal and
+                // electrical amber everywhere.
                 TextButton.icon(
-                  style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    foregroundColor: serviceAccent(category.id),
+                    backgroundColor: serviceTint(context, category.id),
+                  ),
                   onPressed: () => context.go('/services/${category.slug}'),
                   icon: ServiceGlyph(
                     categoryId: category.id,
@@ -160,6 +166,7 @@ class _Header extends StatelessWidget {
                   ),
                   label: Text(category.name),
                 ),
+                const SizedBox(height: AppTheme.gapSm),
                 Text(service.displayName, style: context.text.headlineLarge),
                 const SizedBox(height: AppTheme.gapSm),
                 ConstrainedBox(

@@ -8,6 +8,7 @@ import '../../../core/l10n/tr.dart';
 import '../../../core/extensions/context_extensions.dart';
 import '../../../core/extensions/money_extensions.dart';
 import '../../../core/motion/celebrate.dart';
+import '../../../core/motion/motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/schedule_picker.dart';
@@ -66,6 +67,9 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
   var _categoryMissing = false;
   var _locationMissing = false;
   var _busy = false;
+
+  /// The job went through: the button shows a tick for a moment.
+  var _done = false;
 
   @override
   void initState() {
@@ -146,6 +150,11 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
       await _uploadPhotos(job.id);
       ref.invalidate(myJobsProvider);
       if (!mounted) return;
+      setState(() => _done = true);
+      if (!Motion.reduced(context)) {
+        await Future<void>.delayed(const Duration(milliseconds: 450));
+        if (!mounted) return;
+      }
       showSuccess(
         context,
         message: bookNow ? tr('Booked') : tr('Job posted'),
@@ -192,7 +201,7 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
             children: [
               FilledButton(
                 onPressed: _busy ? null : () => _submit(service),
-                child: BusyLabel(action, busy: _busy),
+                child: BusyLabel(action, busy: _busy && !_done, done: _done),
               ),
             ],
           ),

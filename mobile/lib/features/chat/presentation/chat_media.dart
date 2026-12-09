@@ -52,7 +52,7 @@ class ChatPhoto extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final bytes = messageBytes(ref, message);
     return ClipRRect(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxHeight: 280, minWidth: 200),
         child: switch (bytes) {
@@ -277,7 +277,7 @@ class LocationCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ClipRRect(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
             child: SizedBox(
               height: 130,
               child: IgnorePointer(

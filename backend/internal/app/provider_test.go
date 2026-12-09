@@ -247,11 +247,11 @@ func TestWithdrawals(t *testing.T) {
 	h.wantBalance(wallet.UserAccount(p.id), 45000)
 	esewa := map[string]string{"method": "esewa", "wallet_id": "9812345678", "account_name": "Ram Thapa"}
 
-	// Winning the job needed a badge; without one, nothing can be withdrawn.
+	// Without a badge, withdrawals are capped like a customer's.
 	h.must(204, "PUT", "/v1/admin/providers/"+p.id+"/verified", admin.access, map[string]bool{"verified": false})
-	status, body := h.call("POST", "/v1/me/withdrawals", p.access, map[string]any{"amount_paisa": 20000, "destination": esewa})
-	if status != 403 || errorCode(body) != "verification_required" {
-		t.Fatalf("unverified withdrawal = %d %v", status, body)
+	status, body := h.call("POST", "/v1/me/withdrawals", p.access, map[string]any{"amount_paisa": 1_100_000, "destination": esewa})
+	if status != 403 || errorCode(body) != "over_unchecked_limit" {
+		t.Fatalf("unverified withdrawal over the cap = %d %v", status, body)
 	}
 	h.markVerified(p)
 
@@ -443,4 +443,31 @@ func TestGalleryBeforeAfter(t *testing.T) {
 	if len(rows) != 1 || rows[0].(map[string]any)["before"] != nil {
 		t.Fatalf("gallery after delete = %v", rows)
 	}
+}
+
+func TestCustomerWithdrawsRefund(t *testing.T) {
+	h := newHarness(t)
+	admin := h.admin()
+	seeker := h.login()
+	h.topUp(seeker, 500_000)
+	esewa := map[string]string{"method": "esewa", "wallet_id": "9812345678", "account_name": "Sita Gurung"}
+
+	mine := h.must(200, "GET", "/v1/me/withdrawals", seeker.access, nil)
+	if mine["left_paisa"] != float64(1_000_000) || mine["min_paisa"] != float64(10_000) {
+		t.Fatalf("limits = %v", mine)
+	}
+	w := h.must(201, "POST", "/v1/me/withdrawals", seeker.access, map[string]any{"amount_paisa": 300_000, "destination": esewa})
+	h.wantBalance(wallet.UserAccount(seeker.id), 200_000)
+
+	// The admin sends it; the money then counts against the 30-day cap.
+	h.must(200, "POST", "/v1/admin/withdrawals/"+w["id"].(string)+"/pay", admin.access, map[string]string{"note": "ESW-1234"})
+	mine = h.must(200, "GET", "/v1/me/withdrawals", seeker.access, nil)
+	if mine["left_paisa"] != float64(700_000) || len(mine["items"].([]any)) != 1 {
+		t.Fatalf("after paying = %v", mine)
+	}
+	status, body := h.call("POST", "/v1/me/withdrawals", seeker.access, map[string]any{"amount_paisa": 800_000, "destination": esewa})
+	if status != 403 || errorCode(body) != "over_unchecked_limit" {
+		t.Fatalf("over the cap = %d %v", status, body)
+	}
+	h.assertBooksBalance()
 }

@@ -117,6 +117,7 @@ class _ServicesPageState extends ConsumerState<ServicesPage> {
                         ),
                         for (final item in serviceCategories)
                           _CategoryChip(
+                            categoryId: item.id,
                             label: item.name,
                             selected: widget.slug == item.slug,
                             onTap: () => context.go('/services/${item.slug}'),
@@ -230,11 +231,13 @@ class _ServicesPageState extends ConsumerState<ServicesPage> {
 class _CategoryChip extends StatelessWidget {
   const _CategoryChip({
     required this.label,
+    this.categoryId,
     required this.selected,
     required this.onTap,
   });
 
   final String label;
+  final int? categoryId;
   final bool selected;
   final VoidCallback onTap;
 
@@ -243,12 +246,22 @@ class _CategoryChip extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(right: AppTheme.gapSm),
       child: ChoiceChip(
+        avatar: categoryId == null
+            ? null
+            : ServiceGlyph(categoryId: categoryId!, size: 18, tile: false),
         label: Text(label),
         selected: selected,
         showCheckmark: false,
-        selectedColor: context.colors.primaryContainer,
+        // A chosen service takes on its own colour.
+        selectedColor: categoryId == null
+            ? context.colors.primaryContainer
+            : serviceTint(context, categoryId!),
         backgroundColor: context.colors.surface,
-        side: BorderSide(color: context.palette.line),
+        side: BorderSide(
+          color: selected && categoryId != null
+              ? serviceAccent(categoryId!)
+              : context.palette.line,
+        ),
         onSelected: (_) => onTap(),
       ),
     );

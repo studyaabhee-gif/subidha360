@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/widgets/glass_sheet.dart';
 import '../../provider/data/provider_api.dart';
 import '../../provider/domain/provider_models.dart';
 import '../../provider/presentation/availability_screen.dart';
@@ -77,7 +78,7 @@ class VerifiedBadge extends StatelessWidget {
 
 /// Opens a provider's profile and recent reviews.
 void showProviderSheet(BuildContext context, String providerId) {
-  showModalBottomSheet<void>(
+  showGlassSheet<void>(
     context: context,
     isScrollControlled: true,
     constraints: const BoxConstraints(maxWidth: 560),

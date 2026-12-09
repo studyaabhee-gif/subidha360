@@ -1,9 +1,8 @@
-import '../../../core/widgets/brand_refresh.dart';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/widgets/brand_refresh.dart';
 import '../../../core/extensions/context_extensions.dart';
 import '../../../core/extensions/layout_extensions.dart';
 import '../../../core/extensions/money_extensions.dart';

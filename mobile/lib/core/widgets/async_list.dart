@@ -1,11 +1,10 @@
-import 'brand_refresh.dart';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/l10n/tr.dart';
 import '../network/api_exception.dart';
 import '../theme/app_theme.dart';
+import 'brand_refresh.dart';
 import 'ui.dart';
 
 /// A scrolling page for a loaded list: skeletons while loading, a friendly empty

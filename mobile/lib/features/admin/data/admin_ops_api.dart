@@ -241,10 +241,16 @@ CatalogAdminView _catalog(Json j) {
     helplineHours: s['helpline_hours'] as String? ?? '',
     settings: {
       for (final e in s.entries)
-        if (e.value is String) e.key: e.value as String,
+        if (e.value is String)
+          e.key: e.value as String
+        else if (e.value is bool)
+          e.key: '${e.value}',
     },
   );
 }
+
+/// Settings that are on or off; the map carries them as 'true' or 'false'.
+const _boolSettings = {'vat_registered'};
 
 class AdminOpsApi {
   const AdminOpsApi(this._dio);
@@ -339,7 +345,12 @@ class AdminOpsApi {
       apiCall(() async {
         final response = await _dio.put<Json>(
           '/v1/admin/settings',
-          data: settings,
+          data: {
+            for (final e in settings.entries)
+              e.key: _boolSettings.contains(e.key)
+                  ? e.value == 'true'
+                  : e.value,
+          },
         );
         return _catalog(response.data!);
       });

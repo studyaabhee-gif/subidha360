@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/widgets/glass_sheet.dart';
 import '../../../core/extensions/context_extensions.dart';
 import '../../../core/l10n/tr.dart';
 import '../../../core/motion/motion.dart';
@@ -162,12 +163,11 @@ class _StartCodeCardState extends ConsumerState<StartCodeCard> {
 }
 
 /// Asks the provider for the customer's 4-digit start code.
-Future<String?> askStartCode(BuildContext context) =>
-    showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => const _StartCodeSheet(),
-    );
+Future<String?> askStartCode(BuildContext context) => showGlassSheet<String>(
+  context: context,
+  isScrollControlled: true,
+  builder: (_) => const _StartCodeSheet(),
+);
 
 class _StartCodeSheet extends StatefulWidget {
   const _StartCodeSheet();
@@ -286,7 +286,7 @@ class SosButton extends ConsumerWidget {
 /// police.
 Future<void> showSos(BuildContext context, WidgetRef ref, Job job) async {
   final contact = ref.read(authControllerProvider).value?.emergencyContact;
-  final choice = await showModalBottomSheet<String>(
+  final choice = await showGlassSheet<String>(
     context: context,
     builder: (sheet) => SafeArea(
       child: Padding(
@@ -421,7 +421,7 @@ Future<void> _sendSos(BuildContext context, WidgetRef ref, Job job) async {
 
 /// Lets a person set or remove who is texted when they press SOS.
 Future<void> showEmergencyContactSheet(BuildContext context) =>
-    showModalBottomSheet<void>(
+    showGlassSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (_) => const _EmergencyContactSheet(),

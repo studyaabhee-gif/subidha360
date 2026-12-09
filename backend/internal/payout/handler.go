@@ -12,6 +12,8 @@ import (
 func (s *Service) Routes(mux *http.ServeMux, a *auth.Service) {
 	mux.Handle("GET /v1/me/earnings", a.Require(s.handleEarnings))
 	mux.Handle("POST /v1/me/withdrawals", a.Require(s.handleRequest))
+	mux.Handle("GET /v1/me/withdrawals", a.Require(s.handleMine))
+	mux.Handle("GET /v1/jobs/{id}/receipt", a.Require(s.handleReceipt))
 }
 
 func (s *Service) handleEarnings(w http.ResponseWriter, r *http.Request) {
@@ -38,4 +40,22 @@ func (s *Service) handleRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.JSON(w, http.StatusCreated, wd)
+}
+
+func (s *Service) handleMine(w http.ResponseWriter, r *http.Request) {
+	out, err := s.Mine(r.Context(), auth.UserID(r.Context()))
+	if err != nil {
+		httpx.Error(w, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, out)
+}
+
+func (s *Service) handleReceipt(w http.ResponseWriter, r *http.Request) {
+	out, err := s.Receipt(r.Context(), auth.UserID(r.Context()), r.PathValue("id"))
+	if err != nil {
+		httpx.Error(w, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, out)
 }

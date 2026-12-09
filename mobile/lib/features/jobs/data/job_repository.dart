@@ -10,6 +10,7 @@ import '../domain/job.dart';
 import '../domain/past_work.dart';
 import '../domain/sos.dart';
 import '../domain/provider_profile.dart';
+import '../domain/receipt.dart';
 
 part 'job_repository.g.dart';
 
@@ -44,6 +45,13 @@ class JobRepository {
   Future<Job> job(String id) => apiCall(() async {
     final response = await _dio.get<Map<String, dynamic>>('/v1/jobs/$id');
     return Job.fromJson(response.data!);
+  });
+
+  Future<Receipt> receipt(String id) => apiCall(() async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/v1/jobs/$id/receipt',
+    );
+    return Receipt.fromJson(response.data!);
   });
 
   Future<Job> create({

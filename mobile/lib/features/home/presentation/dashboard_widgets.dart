@@ -1,9 +1,8 @@
-import '../../../core/widgets/brand_refresh.dart';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/widgets/brand_refresh.dart';
 import '../../../core/extensions/context_extensions.dart';
 import '../../../core/extensions/date_extensions.dart';
 import '../../../core/extensions/layout_extensions.dart';
@@ -378,7 +377,7 @@ class JobProgress extends StatelessWidget {
                       line(i < step, hidden: i == _steps.length - 1),
                     ],
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: AppTheme.gapXs),
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
@@ -485,7 +484,7 @@ class JobTrackerCard extends ConsumerWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(icon, size: 16, color: context.palette.muted),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: AppTheme.gapXs),
                       Text(text, style: muted),
                     ],
                   ),
@@ -498,7 +497,7 @@ class JobTrackerCard extends ConsumerWidget {
                         size: 16,
                         color: context.colors.primary,
                       ),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: AppTheme.gapXs),
                       Text(
                         unread == 1
                             ? tr('1 new message')

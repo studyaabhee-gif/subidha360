@@ -293,6 +293,11 @@ const nepaliText = <String, String>{
   'Save new time': 'नयाँ समय सुरक्षित गर्नुहोस्',
   'Saving...': 'सुरक्षित हुँदैछ...',
   'Search': 'खोज्नुहोस्',
+  'Withdraw from your wallet': 'वालेटबाट रकम निकाल्नुहोस्',
+  'Withdrawal requested. We send it within 2 working days.':
+      'रकम निकाल्ने अनुरोध गरियो। हामी २ कार्यदिनभित्र पठाउँछौं।',
+  'Without an identity check you can withdraw {0} more this month':
+      'पहिचान जाँच बिना यो महिना तपाईं थप {0} निकाल्न सक्नुहुन्छ',
   'Happy Dashain from all of us at Subidha360':
       'सुविधा३६० परिवारको तर्फबाट विजया दशमीको शुभकामना',
   'Happy Tihar! May your home be full of light':
@@ -1266,4 +1271,25 @@ const nepaliText = <String, String>{
   'too many codes for this number today; try again tomorrow or contact support': 'आज यो नम्बरका लागि धेरै कोड मागियो; भोलि फेरि प्रयास गर्नुहोस् वा सहायतामा सम्पर्क गर्नुहोस्',
   'logins are paused for a short while; please try again later':
       'लगइन केही समयका लागि रोकिएको छ; कृपया पछि फेरि प्रयास गर्नुहोस्',
+  'Paid into escrow': 'एस्क्रोमा तिरिएको',
+  'Refunded to you': 'तपाईंलाई फिर्ता',
+  'Total paid for the job': 'कामका लागि जम्मा तिरिएको',
+  'Job amount': 'कामको रकम',
+  'Service fee before VAT': 'भ्याट अघिको सेवा शुल्क',
+  'VAT 13%': 'भ्याट १३%',
+  'Service fee': 'सेवा शुल्क',
+  'You received': 'तपाईंले पाउनुभएको',
+  'Tax invoice': 'कर बिजक',
+  'Receipt': 'रसिद',
+  'VAT no.': 'भ्याट नं.',
+  'PAN': 'प्यान',
+  'Print or save as PDF': 'प्रिन्ट गर्नुहोस् वा PDF मा सेभ गर्नुहोस्',
+  'No receipt yet': 'अहिलेसम्म रसिद छैन',
+  'Could not load the receipt': 'रसिद खोल्न सकिएन',
+  'A receipt is ready once the payment is released or refunded.':
+      'भुक्तानी छोडिएपछि वा फिर्ता भएपछि रसिद तयार हुन्छ।',
+  'a receipt is ready once the payment is released or refunded':
+      'भुक्तानी छोडिएपछि वा फिर्ता भएपछि रसिद तयार हुन्छ',
+  'The service fee is what Subidha360 keeps for arranging the job. The work itself is between you and the customer.': 'सेवा शुल्क काम मिलाइदिएबापत Subidha360 ले राख्ने रकम हो। काम आफैँ तपाईं र ग्राहकबीचको हो।',
+  'Payment was held safely by Subidha360 and released to the provider when the job was confirmed.': 'भुक्तानी Subidha360 ले सुरक्षित राख्यो र काम पुष्टि भएपछि सेवा प्रदायकलाई छोडियो।',
 };

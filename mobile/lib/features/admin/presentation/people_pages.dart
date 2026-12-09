@@ -308,7 +308,7 @@ class AdminPersonPage extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(u.label, style: context.text.headlineSmall),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: AppTheme.gapXs),
                           SelectableText(
                             u.phone.asDisplayPhone,
                             style: context.text.bodyLarge,

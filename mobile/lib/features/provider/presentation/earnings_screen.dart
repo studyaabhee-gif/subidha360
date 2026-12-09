@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/widgets/glass_sheet.dart';
 import '../../../core/extensions/context_extensions.dart';
 import '../../../core/extensions/date_extensions.dart';
 import '../../../core/extensions/money_extensions.dart';
@@ -47,11 +48,14 @@ class EarningsScreen extends ConsumerWidget {
     WidgetRef ref,
     Earnings e,
   ) async {
-    final sent = await showModalBottomSheet<bool>(
+    final sent = await showGlassSheet<bool>(
       context: context,
       isScrollControlled: true,
       constraints: const BoxConstraints(maxWidth: 560),
-      builder: (_) => WithdrawSheet(earnings: e),
+      builder: (_) => WithdrawSheet(
+        availablePaisa: e.availablePaisa,
+        minPaisa: e.minWithdrawalPaisa,
+      ),
     );
     if (sent == true) {
       ref.invalidate(earningsProvider);
@@ -361,7 +365,7 @@ class MonthBars extends StatelessWidget {
                       ),
                     ),
                     Divider(height: 1, color: context.palette.line),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: AppTheme.gapXs),
                     Text(_monthLabel(m.month), style: muted),
                   ],
                 ),
@@ -451,9 +455,22 @@ class _PaymentTile extends StatelessWidget {
 
 /// Asks how much to withdraw and where to send it.
 class WithdrawSheet extends ConsumerStatefulWidget {
-  const WithdrawSheet({required this.earnings, super.key});
+  const WithdrawSheet({
+    required this.availablePaisa,
+    required this.minPaisa,
+    this.leftPaisa,
+    this.title,
+    super.key,
+  });
 
-  final Earnings earnings;
+  final int availablePaisa;
+  final int minPaisa;
+
+  /// What can still go out in 30 days without an identity check, if capped.
+  final int? leftPaisa;
+
+  /// Defaults to "Withdraw earnings".
+  final String? title;
 
   @override
   ConsumerState<WithdrawSheet> createState() => _WithdrawSheetState();
@@ -462,7 +479,7 @@ class WithdrawSheet extends ConsumerStatefulWidget {
 class _WithdrawSheetState extends ConsumerState<WithdrawSheet> {
   final _form = GlobalKey<FormState>();
   late final _amount = TextEditingController(
-    text: (widget.earnings.availablePaisa ~/ 100).toString(),
+    text: (widget.availablePaisa ~/ 100).toString(),
   );
   final _bank = TextEditingController();
   final _name = TextEditingController();
@@ -482,15 +499,20 @@ class _WithdrawSheetState extends ConsumerState<WithdrawSheet> {
   String? _amountError(String? text) {
     final paisa = (text ?? '').toPaisa;
     if (paisa == null) return tr('Enter an amount in rupees');
-    if (paisa < widget.earnings.minWithdrawalPaisa) {
+    if (paisa < widget.minPaisa) {
       return tr('The smallest withdrawal is {0}.', [
-        widget.earnings.minWithdrawalPaisa.asRupeesShort,
+        widget.minPaisa.asRupeesShort,
       ]);
     }
-    if (paisa > widget.earnings.availablePaisa) {
-      return tr('You have {0} to withdraw', [
-        widget.earnings.availablePaisa.asRupees,
-      ]);
+    if (paisa > widget.availablePaisa) {
+      return tr('You have {0} to withdraw', [widget.availablePaisa.asRupees]);
+    }
+    final left = widget.leftPaisa;
+    if (left != null && paisa > left) {
+      return tr(
+        'Without an identity check you can withdraw {0} more this month',
+        [left.asRupees],
+      );
     }
     return null;
   }
@@ -540,7 +562,10 @@ class _WithdrawSheetState extends ConsumerState<WithdrawSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(tr('Withdraw earnings'), style: context.text.titleLarge),
+              Text(
+                widget.title ?? tr('Withdraw earnings'),
+                style: context.text.titleLarge,
+              ),
               const SizedBox(height: AppTheme.gapLg),
               TextFormField(
                 controller: _amount,
@@ -550,7 +575,7 @@ class _WithdrawSheetState extends ConsumerState<WithdrawSheet> {
                 decoration: InputDecoration(
                   labelText: tr('Amount (Rs)'),
                   helperText: tr('Available: {0}', [
-                    widget.earnings.availablePaisa.asRupees,
+                    widget.availablePaisa.asRupees,
                   ]),
                 ),
                 validator: _amountError,

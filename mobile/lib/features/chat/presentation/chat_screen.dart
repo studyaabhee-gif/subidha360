@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../core/widgets/glass_sheet.dart';
 import '../../../core/extensions/context_extensions.dart';
 import '../../../core/extensions/date_extensions.dart';
 import '../../../core/l10n/tr.dart';
@@ -1042,14 +1043,14 @@ class _Bubble extends ConsumerWidget {
                           color: faint,
                         ),
                       ),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: AppTheme.gapXs),
                     ],
                     if (m.editedAt != null && !m.deleted) ...[
                       Text(
                         tr('Edited'),
                         style: context.text.labelSmall!.copyWith(color: faint),
                       ),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: AppTheme.gapXs),
                     ],
                     Text(
                       _clock(m.createdAt),
@@ -1174,7 +1175,7 @@ class _Bubble extends ConsumerWidget {
     ];
     if (actions.isEmpty) return;
 
-    final chosen = await showModalBottomSheet<int>(
+    final chosen = await showGlassSheet<int>(
       context: context,
       showDragHandle: true,
       builder: (sheet) => SafeArea(
@@ -1337,7 +1338,7 @@ class _ComposerState extends ConsumerState<_Composer> {
   }
 
   Future<void> _attach() async {
-    final choice = await showModalBottomSheet<String>(
+    final choice = await showGlassSheet<String>(
       context: context,
       showDragHandle: true,
       builder: (sheet) {

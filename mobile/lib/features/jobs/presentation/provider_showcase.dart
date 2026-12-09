@@ -77,7 +77,9 @@ class ProviderCover extends StatelessWidget {
                           padding: const EdgeInsets.all(5),
                           decoration: BoxDecoration(
                             color: Colors.white.withValues(alpha: 0.9),
-                            borderRadius: BorderRadius.circular(9),
+                            borderRadius: BorderRadius.circular(
+                              AppTheme.radiusSm,
+                            ),
                           ),
                           child: ServiceGlyph(
                             categoryId: id,

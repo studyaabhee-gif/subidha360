@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/widgets/glass_sheet.dart';
 import '../../../core/extensions/context_extensions.dart';
 import '../../../core/extensions/phone_extensions.dart';
 import '../../../core/l10n/language.dart';
@@ -239,7 +240,7 @@ class ProfileTab extends ConsumerWidget {
               title: tr('Delete account'),
               subtitle: tr('Remove your account and personal details'),
               danger: true,
-              onTap: () => showModalBottomSheet<void>(
+              onTap: () => showGlassSheet<void>(
                 context: context,
                 isScrollControlled: true,
                 constraints: const BoxConstraints(maxWidth: 560),

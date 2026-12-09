@@ -1,9 +1,8 @@
-import '../../../core/widgets/brand_refresh.dart';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/widgets/brand_refresh.dart';
 import '../../../core/l10n/tr.dart';
 import '../../../core/extensions/context_extensions.dart';
 import '../../../core/extensions/layout_extensions.dart';
@@ -16,6 +15,8 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/ui.dart';
 import '../../home/presentation/dashboard_widgets.dart';
+import '../../../core/widgets/glass_sheet.dart';
+import '../../provider/presentation/earnings_screen.dart';
 import '../data/wallet_repository.dart';
 import '../domain/wallet.dart';
 
@@ -45,6 +46,44 @@ class _WalletTabState extends ConsumerState<WalletTab> {
       }
     } catch (error) {
       if (context.mounted) context.showError(error);
+    }
+  }
+
+  Future<void> _withdraw(BuildContext context, int balance) async {
+    WithdrawalLimits limits;
+    try {
+      limits = await ref.read(withdrawalLimitsProvider.future);
+    } catch (error) {
+      if (context.mounted) context.showError(error);
+      return;
+    }
+    if (!context.mounted) return;
+    if (balance < limits.minPaisa) {
+      context.showMessage(
+        tr('The smallest withdrawal is {0}.', [limits.minPaisa.asRupeesShort]),
+        tone: Tone.warning,
+      );
+      return;
+    }
+    final sent = await showGlassSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      constraints: const BoxConstraints(maxWidth: 560),
+      builder: (_) => WithdrawSheet(
+        availablePaisa: balance,
+        minPaisa: limits.minPaisa,
+        leftPaisa: limits.leftPaisa,
+        title: tr('Withdraw from your wallet'),
+      ),
+    );
+    ref
+      ..invalidate(walletProvider)
+      ..invalidate(withdrawalLimitsProvider);
+    if (sent == true && context.mounted) {
+      showSuccess(
+        context,
+        message: tr('Withdrawal requested. We send it within 2 working days.'),
+      );
     }
   }
 
@@ -170,6 +209,9 @@ class _WalletTabState extends ConsumerState<WalletTab> {
               _BalanceCard(
                 balance: value.balancePaisa,
                 onTestTopUp: kDebugMode ? () => _testTopUp(context, ref) : null,
+                onWithdraw: value.balancePaisa > 0
+                    ? () => _withdraw(context, value.balancePaisa)
+                    : null,
               ),
               const SizedBox(height: AppTheme.gapLg),
               StatRow(
@@ -280,7 +322,14 @@ class _WalletTabState extends ConsumerState<WalletTab> {
 }
 
 class _BalanceCard extends StatelessWidget {
-  const _BalanceCard({required this.balance, this.onTestTopUp});
+  const _BalanceCard({
+    required this.balance,
+    required this.onWithdraw,
+    this.onTestTopUp,
+  });
+
+  /// Null while there is too little to take out.
+  final VoidCallback? onWithdraw;
 
   final int balance;
   final VoidCallback? onTestTopUp;
@@ -321,6 +370,18 @@ class _BalanceCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppTheme.gapLg),
+          // Refunds and unused money can go back to eSewa, Khalti or a bank.
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: onHero,
+              foregroundColor: context.colors.primary,
+              minimumSize: const Size(0, 44),
+            ),
+            onPressed: onWithdraw,
+            icon: const Icon(Icons.north_east_rounded, size: 18),
+            label: Text(tr('Withdraw')),
+          ),
+          const SizedBox(height: AppTheme.gapSm),
           if (onTestTopUp != null)
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(

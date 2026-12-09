@@ -1,9 +1,8 @@
-import '../../../core/widgets/brand_refresh.dart';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/widgets/brand_refresh.dart';
 import '../../../core/extensions/context_extensions.dart';
 import '../../../core/extensions/date_extensions.dart';
 import '../../../core/l10n/tr.dart';
@@ -279,7 +278,7 @@ class ConversationTile extends ConsumerWidget {
                           size: 15,
                           color: context.palette.muted,
                         ),
-                        const SizedBox(width: 4),
+                        const SizedBox(width: AppTheme.gapXs),
                       ],
                       Expanded(
                         child: Text(
@@ -303,7 +302,7 @@ class ConversationTile extends ConsumerWidget {
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
                             color: context.colors.primary,
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(999),
                           ),
                           child: Text(
                             c.unread > 99 ? '99+' : '${c.unread}',

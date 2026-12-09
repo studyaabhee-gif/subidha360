@@ -332,7 +332,12 @@ void main() {
       MaterialApp(
         theme: AppTheme.light(),
         home: Scaffold(
-          body: ProviderScope(child: WithdrawSheet(earnings: earnings)),
+          body: ProviderScope(
+            child: WithdrawSheet(
+              availablePaisa: earnings.availablePaisa,
+              minPaisa: earnings.minWithdrawalPaisa,
+            ),
+          ),
         ),
       ),
     );

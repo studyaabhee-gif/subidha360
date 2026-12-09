@@ -281,6 +281,10 @@ abstract final class AppTheme {
           textStyle: text.labelMedium,
         ),
       ),
+      // Everything clickable shows a soft brand tint under a mouse, and a
+      // clear ring when reached with the keyboard.
+      hoverColor: scheme.primary.withValues(alpha: 0.06),
+      focusColor: scheme.primary.withValues(alpha: 0.12),
       badgeTheme: BadgeThemeData(
         backgroundColor: scheme.secondary,
         textStyle: text.labelSmall!.copyWith(color: Colors.white),
@@ -290,6 +294,7 @@ abstract final class AppTheme {
           minimumSize: buttonSize,
           shape: shape,
           textStyle: text.labelLarge,
+          foregroundBuilder: _dip,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -298,6 +303,7 @@ abstract final class AppTheme {
           shape: shape,
           side: BorderSide(color: scheme.outline),
           textStyle: text.labelLarge,
+          foregroundBuilder: _dip,
         ),
       ),
       textButtonTheme: TextButtonThemeData(
@@ -305,6 +311,7 @@ abstract final class AppTheme {
           minimumSize: const Size(48, 48),
           shape: shape,
           textStyle: text.labelLarge,
+          foregroundBuilder: _dip,
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
@@ -368,4 +375,16 @@ abstract final class AppTheme {
       progressIndicatorTheme: ProgressIndicatorThemeData(color: scheme.primary),
     );
   }
+}
+
+/// Button contents sink a little while pressed, so a tap feels physical.
+/// Still for people who ask their device for less motion.
+Widget _dip(BuildContext context, Set<WidgetState> states, Widget? child) {
+  final calm = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+  return AnimatedScale(
+    scale: states.contains(WidgetState.pressed) && !calm ? 0.94 : 1,
+    duration: const Duration(milliseconds: 110),
+    curve: Curves.easeOut,
+    child: child,
+  );
 }

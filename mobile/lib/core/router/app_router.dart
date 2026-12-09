@@ -28,6 +28,7 @@ import '../../features/chat/presentation/chats_screen.dart';
 import '../../features/jobs/presentation/create_job_screen.dart';
 import '../../features/jobs/presentation/favorites_screen.dart';
 import '../../features/jobs/presentation/job_detail_screen.dart';
+import '../../features/jobs/presentation/receipt_screen.dart';
 import '../../features/legal/legal_pages.dart';
 import '../../features/provider/presentation/availability_screen.dart';
 import '../../features/provider/presentation/earnings_screen.dart';
@@ -175,6 +176,11 @@ GoRouter router(Ref ref) {
         path: '/jobs/:id',
         builder: (_, state) =>
             JobDetailScreen(jobId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/jobs/:id/receipt',
+        builder: (_, state) =>
+            ReceiptScreen(jobId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/jobs/:id/chat',

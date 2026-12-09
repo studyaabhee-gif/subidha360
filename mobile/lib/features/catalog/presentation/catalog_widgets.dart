@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/l10n/tr.dart';
 import '../../../core/extensions/context_extensions.dart';
 import '../../../core/extensions/money_extensions.dart';
+import '../../../core/motion/motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/service_icons.dart';
@@ -189,20 +190,29 @@ class GuidePrice extends StatelessWidget {
         ],
       );
     }
-    return Text.rich(
+    // The range counts up from zero when it first appears. Rounded to
+    // whole rupees while moving, and exact when it stops.
+    Widget range(double t) => Text.rich(
       TextSpan(
         style: context.text.bodySmall!.copyWith(color: context.palette.muted),
         children: [
           TextSpan(text: tr('Usually ')),
           TextSpan(
             text: tr('{0} to {1}', [
-              service.guideFromPaisa.asRupeesShort,
-              service.guideToPaisa.asRupeesShort,
+              _step(service.guideFromPaisa, t).asRupeesShort,
+              _step(service.guideToPaisa, t).asRupeesShort,
             ]),
             style: context.text.labelMedium,
           ),
         ],
       ),
+    );
+    if (Motion.reduced(context)) return range(1);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 900),
+      curve: Curves.easeOutCubic,
+      builder: (_, t, _) => range(t),
     );
   }
 }
@@ -232,3 +242,7 @@ Alignment _thumbCrop(String serviceId) {
   const crops = [Alignment.centerLeft, Alignment.center, Alignment.centerRight];
   return crops[serviceId.codeUnits.fold(0, (sum, unit) => sum + unit) % 3];
 }
+
+/// A price part-way through counting up, in whole tens of rupees until done.
+int _step(int paisa, double t) =>
+    t >= 1 ? paisa : ((paisa * t) / 1000).round() * 1000;

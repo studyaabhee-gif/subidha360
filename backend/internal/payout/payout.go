@@ -45,6 +45,13 @@ const (
 // MinWithdrawal keeps transfer fees and admin effort worth it.
 const MinWithdrawal = 100 * 100
 
+// UncheckedLimit is how much someone without an identity check, such as a
+// customer taking out a refund, can withdraw in any 30 days. An admin still
+// reviews and sends every withdrawal by hand.
+const UncheckedLimit = 10_000 * 100
+
+const limitWindow = 30 * 24 * time.Hour
+
 const (
 	historyRows = 20
 	monthsShown = 6
@@ -139,8 +146,8 @@ func NewService(client *mongo.Client, db *mongo.Database, ledger *wallet.Ledger,
 }
 
 // Request takes money out of the wallet and queues it for an admin to send.
-// Only providers with a verified identity can withdraw, so money always
-// leaves to a person someone has checked.
+// People with a checked identity can withdraw any amount; others, such as
+// customers taking out a refund, up to UncheckedLimit in 30 days.
 func (s *Service) Request(ctx context.Context, userID string, amount int64, dest Destination) (*Withdrawal, error) {
 	if amount < MinWithdrawal {
 		return nil, apperr.BadRequest("amount_too_small", "the smallest withdrawal is Rs 100")
@@ -155,7 +162,13 @@ func (s *Service) Request(ctx context.Context, userID string, amount int64, dest
 			return err
 		}
 		if !u.IsVerified {
-			return apperr.Forbidden("verification_required", "get your identity verified before withdrawing")
+			used, err := s.recentlyWithdrawn(ctx, userID)
+			if err != nil {
+				return err
+			}
+			if used+amount > UncheckedLimit {
+				return apperr.Forbidden("over_unchecked_limit", fmt.Sprintf("without an identity check you can withdraw up to Rs %s in 30 days; Rs %s is left", rupees(UncheckedLimit), rupees(max(0, UncheckedLimit-used))))
+			}
 		}
 		_, err = s.rows.InsertOne(ctx, w)
 		if mongo.IsDuplicateKeyError(err) {
@@ -402,4 +415,60 @@ func (s *Service) Earnings(ctx context.Context, userID string) (*Earnings, error
 		}
 	}
 	return e, nil
+}
+
+// recentlyWithdrawn adds up what someone asked to withdraw in the last 30
+// days, leaving out refused requests, whose money came back.
+func (s *Service) recentlyWithdrawn(ctx context.Context, userID string) (int64, error) {
+	cur, err := s.rows.Aggregate(ctx, mongo.Pipeline{
+		{{Key: "$match", Value: bson.M{
+			"user_id":    userID,
+			"status":     bson.M{"$ne": StatusRejected},
+			"created_at": bson.M{"$gte": s.now().Add(-limitWindow)},
+		}}},
+		{{Key: "$group", Value: bson.M{"_id": nil, "total": bson.M{"$sum": "$amount"}}}},
+	})
+	if err != nil {
+		return 0, fmt.Errorf("sum withdrawals: %w", err)
+	}
+	var rows []struct {
+		Total int64 `bson:"total"`
+	}
+	if err := cur.All(ctx, &rows); err != nil {
+		return 0, fmt.Errorf("read withdrawal sum: %w", err)
+	}
+	if len(rows) == 0 {
+		return 0, nil
+	}
+	return rows[0].Total, nil
+}
+
+// Withdrawals is what the wallet screen needs to offer a withdrawal.
+type Withdrawals struct {
+	MinPaisa int64 `json:"min_paisa"`
+	// LeftPaisa is what can still be withdrawn in this 30 days without an
+	// identity check; null for someone whose identity is checked.
+	LeftPaisa *int64       `json:"left_paisa"`
+	Items     []Withdrawal `json:"items"`
+}
+
+// Mine lists someone's own withdrawals with their limits.
+func (s *Service) Mine(ctx context.Context, userID string) (*Withdrawals, error) {
+	u, err := s.users.Get(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	out := &Withdrawals{MinPaisa: MinWithdrawal}
+	if !u.IsVerified {
+		used, err := s.recentlyWithdrawn(ctx, userID)
+		if err != nil {
+			return nil, err
+		}
+		left := max(0, UncheckedLimit-used)
+		out.LeftPaisa = &left
+	}
+	if out.Items, err = s.List(ctx, userID, "", historyRows); err != nil {
+		return nil, err
+	}
+	return out, nil
 }

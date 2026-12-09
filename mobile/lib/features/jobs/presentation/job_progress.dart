@@ -8,20 +8,21 @@ import '../domain/job.dart';
 
 /// Where a job is on its normal path. Off-path endings such as cancellation
 /// have no step, so the page explains those in its banner instead.
-int? progressStep(JobStatus status) => switch (status) {
+/// An open job moves from "Posted" to "Bids" once the first bid arrives.
+int? progressStep(Job job) => switch (job.status) {
   JobStatus.broadcasting ||
   JobStatus.escalating ||
-  JobStatus.manualFallback => 0,
-  JobStatus.accepted => 1,
-  JobStatus.inProgress => 2,
-  JobStatus.completed => 3,
+  JobStatus.manualFallback => job.bidCount > 0 ? 1 : 0,
+  JobStatus.accepted => 2,
+  JobStatus.inProgress => 3,
+  JobStatus.completed => 4,
   _ => null,
 };
 
 class JobProgress extends StatelessWidget {
   const JobProgress({required this.step, super.key});
 
-  static const _labels = ['Posted', 'Assigned', 'Working', 'Done'];
+  static const _labels = ['Posted', 'Bids', 'Hired', 'Working', 'Done'];
 
   final int step;
 
@@ -72,7 +73,7 @@ class JobProgress extends StatelessWidget {
                               child: const SizedBox.square(dimension: 7),
                             ),
                           ),
-                          const SizedBox(width: 4),
+                          const SizedBox(width: AppTheme.gapXs),
                         ],
                         Flexible(
                           child: Text(
@@ -118,7 +119,7 @@ class _Fill extends StatelessWidget {
       return FractionallySizedBox(widthFactor: reached ? 1 : 0, child: bar);
     }
     const each = 260;
-    final start = delay * each / (each * 4 + each);
+    final start = delay / 5;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: reached ? 1 : 0),
       duration: const Duration(milliseconds: each * 5),

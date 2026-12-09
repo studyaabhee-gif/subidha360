@@ -1,3 +1,4 @@
+import '../../../core/widgets/glass_sheet.dart';
 import '../../../core/widgets/brand_refresh.dart';
 
 import 'package:flutter/material.dart';
@@ -29,6 +30,7 @@ import '../providers/job_providers.dart';
 import 'bid_sheet.dart';
 import 'favorites_screen.dart';
 import 'job_map.dart';
+import 'job_card.dart';
 import 'job_progress.dart';
 import 'problem_photos.dart';
 import 'provider_summary.dart';
@@ -112,7 +114,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
   }
 
   Future<void> _bid(Job job) async {
-    final draft = await showModalBottomSheet<BidDraft>(
+    final draft = await showGlassSheet<BidDraft>(
       context: context,
       isScrollControlled: true,
       constraints: const BoxConstraints(maxWidth: 560),
@@ -211,7 +213,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
   }
 
   Future<void> _reschedule(Job job) async {
-    final time = await showModalBottomSheet<NewTime>(
+    final time = await showGlassSheet<NewTime>(
       context: context,
       isScrollControlled: true,
       constraints: const BoxConstraints(maxWidth: 560),
@@ -230,7 +232,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
   }
 
   Future<void> _review(Job job) async {
-    final draft = await showModalBottomSheet<ReviewDraft>(
+    final draft = await showGlassSheet<ReviewDraft>(
       context: context,
       isScrollControlled: true,
       constraints: const BoxConstraints(maxWidth: 560),
@@ -388,6 +390,16 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
           onPressed: _busy ? null : () => _review(job),
           child: Text(tr('Rate your provider')),
         ),
+      // Once money has been released or refunded there is a receipt.
+      if ((seeker || assigned) &&
+          (completed ||
+              (job.status == JobStatus.cancelled &&
+                  (job.providerId ?? '').isNotEmpty)))
+        OutlinedButton.icon(
+          onPressed: () => context.push('/jobs/${job.id}/receipt'),
+          icon: const Icon(Icons.receipt_long_rounded, size: 18),
+          label: Text(tr('Receipt')),
+        ),
       if (job.status.chatOpen && (seeker || assigned))
         OutlinedButton.icon(
           onPressed: () => context.push('/jobs/${job.id}/chat'),
@@ -477,7 +489,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
     final hasBid = bids.value?.isNotEmpty ?? false;
     final guidance = guidanceFor(job, seeker: seeker, hasBid: hasBid);
     final category = categoryOf(job.categoryId);
-    final step = progressStep(job.status);
+    final step = progressStep(job);
     final muted = context.text.bodySmall!.copyWith(
       color: context.palette.muted,
     );
@@ -507,7 +519,10 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
           children: [
             Row(
               children: [
-                ServiceGlyph(categoryId: category.id),
+                Hero(
+                  tag: jobHeroTag(job.id),
+                  child: ServiceGlyph(categoryId: category.id),
+                ),
                 const SizedBox(width: AppTheme.gapMd),
                 Expanded(
                   child: Column(

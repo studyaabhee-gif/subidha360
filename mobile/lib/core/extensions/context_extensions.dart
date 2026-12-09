@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/glass_sheet.dart';
 import '../network/api_exception.dart';
 import '../theme/app_theme.dart';
 import '../widgets/sheets.dart';
@@ -50,7 +51,7 @@ extension ContextHelpers on BuildContext {
     required String action,
     bool destructive = false,
     String initial = '',
-  }) => showModalBottomSheet<String>(
+  }) => showGlassSheet<String>(
     context: this,
     isScrollControlled: true,
     builder: (_) => TextSheet(
@@ -70,7 +71,7 @@ extension ContextHelpers on BuildContext {
     required String action,
     bool destructive = false,
   }) async {
-    final result = await showModalBottomSheet<bool>(
+    final result = await showGlassSheet<bool>(
       context: this,
       builder: (_) => ConfirmSheet(
         title: title,

@@ -1,3 +1,4 @@
+import '../../../core/widgets/glass_sheet.dart';
 import '../../../core/widgets/brand_refresh.dart';
 
 import 'dart:async';
@@ -24,7 +25,7 @@ class HelpScreen extends ConsumerWidget {
   final String? jobId;
 
   Future<void> _start(BuildContext context, WidgetRef ref) async {
-    final view = await showModalBottomSheet<SupportView>(
+    final view = await showGlassSheet<SupportView>(
       context: context,
       isScrollControlled: true,
       constraints: const BoxConstraints(maxWidth: 560),
@@ -475,7 +476,7 @@ Future<void> _showReport(
   String? jobId,
   Future<void> Function(String reason, String details)? submit,
 }) async {
-  final sent = await showModalBottomSheet<bool>(
+  final sent = await showGlassSheet<bool>(
     context: context,
     isScrollControlled: true,
     constraints: const BoxConstraints(maxWidth: 560),

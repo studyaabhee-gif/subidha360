@@ -35,6 +35,9 @@ type Settings struct {
 	PAN            string `bson:"pan" json:"pan"`
 	Address        string `bson:"address" json:"address"`
 	Email          string `bson:"email" json:"email"`
+	// VATRegistered shows VAT on receipts for the service fee. Turn it on
+	// only once the company is registered for VAT with the IRD.
+	VATRegistered bool `bson:"vat_registered,omitempty" json:"vat_registered"`
 	// Festival dresses the site for a festival, such as "dashain"; empty for
 	// none. One of Festivals.
 	Festival string `bson:"festival,omitempty" json:"festival"`

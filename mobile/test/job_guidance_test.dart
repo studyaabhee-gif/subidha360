@@ -103,10 +103,12 @@ void main() {
   });
 
   test('progress covers the normal path only', () {
-    expect(progressStep(JobStatus.escalating), 0);
-    expect(progressStep(JobStatus.completed), 3);
-    expect(progressStep(JobStatus.cancelled), isNull);
-    expect(progressStep(JobStatus.disputed), isNull);
+    expect(progressStep(job(JobStatus.escalating)), 0);
+    expect(progressStep(job(JobStatus.broadcasting, bids: 2)), 1);
+    expect(progressStep(job(JobStatus.accepted)), 2);
+    expect(progressStep(job(JobStatus.completed)), 4);
+    expect(progressStep(job(JobStatus.cancelled)), isNull);
+    expect(progressStep(job(JobStatus.disputed)), isNull);
   });
 
   test('take-home matches the backend commission, rounding in its favour', () {

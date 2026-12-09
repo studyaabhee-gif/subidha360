@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/widgets/glass_sheet.dart';
 import '../../../core/extensions/context_extensions.dart';
 import '../../../core/extensions/money_extensions.dart';
 import '../../../core/theme/app_theme.dart';
@@ -469,7 +470,7 @@ class AdminServicesPage extends ConsumerWidget {
     CatalogAdminView catalog,
     EditableService? service,
   ) async {
-    final saved = await showModalBottomSheet<bool>(
+    final saved = await showGlassSheet<bool>(
       context: context,
       isScrollControlled: true,
       constraints: const BoxConstraints(maxWidth: 640),
@@ -488,7 +489,7 @@ class AdminServicesPage extends ConsumerWidget {
     WidgetRef ref,
     EditableCategory c,
   ) async {
-    final saved = await showModalBottomSheet<bool>(
+    final saved = await showGlassSheet<bool>(
       context: context,
       isScrollControlled: true,
       constraints: const BoxConstraints(maxWidth: 560),
@@ -502,7 +503,7 @@ class AdminServicesPage extends ConsumerWidget {
     WidgetRef ref,
     CatalogAdminView v,
   ) async {
-    final saved = await showModalBottomSheet<bool>(
+    final saved = await showGlassSheet<bool>(
       context: context,
       isScrollControlled: true,
       constraints: const BoxConstraints(maxWidth: 560),
@@ -1042,6 +1043,7 @@ class _SettingsSheetState extends ConsumerState<_SettingsSheet> {
       key: TextEditingController(text: widget.settings[key] ?? ''),
   };
   late var _festival = widget.settings['festival'] ?? '';
+  late var _vat = widget.settings['vat_registered'] == 'true';
   var _busy = false;
 
   @override
@@ -1059,6 +1061,7 @@ class _SettingsSheetState extends ConsumerState<_SettingsSheet> {
         ...widget.settings,
         for (final e in _fields.entries) e.key: e.value.text.trim(),
         'festival': _festival,
+        'vat_registered': '$_vat',
       });
       ref.invalidate(festivalProvider);
       if (mounted) Navigator.pop(context, true);
@@ -1119,6 +1122,16 @@ class _SettingsSheetState extends ConsumerState<_SettingsSheet> {
                   DropdownMenuItem(value: f.key, child: Text(f.name)),
               ],
               onChanged: (v) => setState(() => _festival = v ?? ''),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _vat,
+              onChanged: (v) => setState(() => _vat = v),
+              title: const Text('Registered for VAT'),
+              subtitle: const Text(
+                'Shows 13% VAT on the service fee in provider receipts. '
+                'Turn on only once the IRD has registered the company for VAT.',
+              ),
             ),
             const SizedBox(height: AppTheme.gapLg),
             FilledButton(
