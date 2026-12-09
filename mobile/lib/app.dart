@@ -8,6 +8,7 @@ import 'features/chat/presentation/call.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_mode.dart';
+import 'core/widgets/intro_gate.dart';
 
 import 'core/l10n/tr.dart';
 
@@ -34,7 +35,7 @@ class App extends ConsumerWidget {
       themeMode: ref.watch(themeModeProvider),
       routerConfig: ref.watch(routerProvider),
       // The rebuilt screens fade in, so a language switch feels smooth.
-      builder: (context, child) => _FadeIn(child: child!),
+      builder: (context, child) => IntroGate(child: _FadeIn(child: child!)),
     );
   }
 }

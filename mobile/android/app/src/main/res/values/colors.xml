@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The sky blue of the intro photo, so the launch screen hands over
+         to the app's intro without a flash. -->
+    <color name="launch_blue">#0B44B8</color>
+</resources>

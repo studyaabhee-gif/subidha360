@@ -1292,4 +1292,10 @@ const nepaliText = <String, String>{
       'भुक्तानी छोडिएपछि वा फिर्ता भएपछि रसिद तयार हुन्छ',
   'The service fee is what Subidha360 keeps for arranging the job. The work itself is between you and the customer.': 'सेवा शुल्क काम मिलाइदिएबापत Subidha360 ले राख्ने रकम हो। काम आफैँ तपाईं र ग्राहकबीचको हो।',
   'Payment was held safely by Subidha360 and released to the provider when the job was confirmed.': 'भुक्तानी Subidha360 ले सुरक्षित राख्यो र काम पुष्टि भएपछि सेवा प्रदायकलाई छोडियो।',
+  'The Himalaya above Pokhara': 'पोखरामाथिको हिमालय',
+  'Trusted help for every home in Nepal':
+      'नेपालका हरेक घरका लागि भरपर्दो सहयोग',
+  'Plumbers, electricians, cleaners and more':
+      'प्लम्बर, इलेक्ट्रिसियन, सफाइकर्मी र अरू धेरै',
+  'Made in Nepal': 'नेपालमा बनेको',
 };
