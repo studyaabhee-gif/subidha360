@@ -14,7 +14,7 @@ void main() {
   final enabled = Platform.environment['PREVIEW'] == '1';
   setUpAll(loadFonts);
 
-  for (final (name, at) in [('intro_start', 700), ('intro_end', 3200)]) {
+  for (final (name, at) in [('intro_start', 900), ('intro_end', 4000)]) {
     testWidgets(name, (tester) async {
       Motion.loops = false;
       tester.view.physicalSize = const Size(390, 844) * 2;
@@ -31,7 +31,9 @@ void main() {
         for (final element in find.byType(Image).evaluate()) {
           await precacheImage((element.widget as Image).image, element);
         }
+        await Future<void>.delayed(const Duration(milliseconds: 50));
       });
+      await tester.pump();
       await tester.pump(Duration(milliseconds: at));
       await tester.pump();
       await expectLater(

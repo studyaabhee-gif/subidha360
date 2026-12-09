@@ -20,22 +20,24 @@ class App extends ConsumerWidget {
     final language = ref.watch(languageProvider);
     // Listens for incoming calls on any screen while signed in.
     ref.watch(callManagerProvider);
-    return MaterialApp.router(
-      // A new key rebuilds every screen in the chosen language.
-      key: ValueKey(language),
-      title: tr('Subidha360'),
-      // Flutter marks development builds with a DEBUG ribbon. Release builds
-      // never show it; hiding it here keeps test screenshots clean too.
-      debugShowCheckedModeBanner: false,
-      locale: Locale(language.code),
-      supportedLocales: const [Locale('en'), Locale('ne')],
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
-      themeMode: ref.watch(themeModeProvider),
-      routerConfig: ref.watch(routerProvider),
-      // The rebuilt screens fade in, so a language switch feels smooth.
-      builder: (context, child) => IntroGate(child: _FadeIn(child: child!)),
+    return IntroGate(
+      child: MaterialApp.router(
+        // A new key rebuilds every screen in the chosen language.
+        key: ValueKey(language),
+        title: tr('Subidha360'),
+        // Flutter marks development builds with a DEBUG ribbon. Release builds
+        // never show it; hiding it here keeps test screenshots clean too.
+        debugShowCheckedModeBanner: false,
+        locale: Locale(language.code),
+        supportedLocales: const [Locale('en'), Locale('ne')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
+        themeMode: ref.watch(themeModeProvider),
+        routerConfig: ref.watch(routerProvider),
+        // The rebuilt screens fade in, so a language switch feels smooth.
+        builder: (context, child) => _FadeIn(child: child!),
+      ),
     );
   }
 }

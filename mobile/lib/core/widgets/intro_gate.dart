@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../l10n/tr.dart';
 import '../motion/effects.dart';
 import '../motion/motion.dart';
+import '../theme/app_theme.dart';
 import 'photo.dart';
 import 'ui.dart';
 
@@ -14,76 +15,88 @@ import 'ui.dart';
 /// uses the same colour, so the hand-over from it is seamless.
 const introBlue = Color(0xFF0B44B8);
 
-/// Shows a short branded intro over the app the first time it opens, while
-/// the app signs in and loads underneath. Only in the phone apps: on the web
-/// the landing page is the welcome.
+/// Shows a short branded intro over the app each time it opens, while the
+/// app signs in and loads underneath. Only in the phone apps: on the web the
+/// landing page is the welcome.
+///
+/// It wraps the whole MaterialApp, so it lives through the app rebuilding
+/// itself once the saved language has loaded.
 class IntroGate extends StatefulWidget {
   const IntroGate({required this.child, super.key});
 
   final Widget child;
 
-  /// How long the intro stays before fading away.
-  static const hold = Duration(milliseconds: 3200);
-
-  // Once per launch, even if the app rebuilds itself on a language switch.
-  static var _shown = kIsWeb;
+  /// How long the intro plays, once its photo is on screen.
+  static const hold = Duration(seconds: 4);
 
   @override
   State<IntroGate> createState() => _IntroGateState();
 }
 
 class _IntroGateState extends State<IntroGate> {
-  late var _showing = !IntroGate._shown && Motion.enabled;
+  var _showing = !kIsWeb && Motion.enabled;
   var _leaving = false;
-  Timer? _timer;
+  Timer? _safety;
 
   @override
   void initState() {
     super.initState();
-    IntroGate._shown = true;
-    if (_showing) _timer = Timer(IntroGate.hold, _leave);
+    // Should the photo never load, the app still opens.
+    if (_showing) _safety = Timer(const Duration(seconds: 9), _leave);
   }
 
   void _leave() {
-    _timer?.cancel();
+    _safety?.cancel();
     if (mounted && !_leaving) setState(() => _leaving = true);
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _safety?.cancel();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     if (!_showing) return widget.child;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        widget.child,
-        AnimatedOpacity(
-          opacity: _leaving ? 0 : 1,
-          duration: const Duration(milliseconds: 550),
-          curve: Curves.easeOut,
-          onEnd: () => setState(() => _showing = false),
-          child: IgnorePointer(
-            ignoring: _leaving,
-            child: GestureDetector(
-              // A tap skips the rest of the intro.
-              onTap: _leave,
-              child: const IntroScreen(),
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          widget.child,
+          MediaQuery.fromView(
+            view: View.of(context),
+            child: Theme(
+              data: AppTheme.light(),
+              child: AnimatedOpacity(
+                opacity: _leaving ? 0 : 1,
+                duration: const Duration(milliseconds: 600),
+                curve: Curves.easeOut,
+                onEnd: () => setState(() => _showing = false),
+                child: IgnorePointer(
+                  ignoring: _leaving,
+                  child: GestureDetector(
+                    // A tap skips the rest of the intro.
+                    onTap: _leave,
+                    child: IntroScreen(onDone: _leave),
+                  ),
+                ),
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
 
-/// The intro itself: the Himalaya at dawn blue, the logo and what we do.
+/// The intro itself: the Himalaya, the logo and what we do.
 class IntroScreen extends StatefulWidget {
-  const IntroScreen({super.key});
+  const IntroScreen({this.onDone, super.key});
+
+  /// Called when the intro has played through.
+  final VoidCallback? onDone;
 
   @override
   State<IntroScreen> createState() => _IntroScreenState();
@@ -91,12 +104,22 @@ class IntroScreen extends StatefulWidget {
 
 class _IntroScreenState extends State<IntroScreen>
     with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(vsync: this, duration: IntroGate.hold);
+  late final _c = AnimationController(vsync: this, duration: IntroGate.hold)
+    ..addStatusListener((s) {
+      if (s == AnimationStatus.completed) widget.onDone?.call();
+    });
+  var _started = false;
 
   @override
-  void initState() {
-    super.initState();
-    _c.forward();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    // Start the clock only once the photo is decoded, so the whole intro
+    // is seen even when the phone is slow to start.
+    precacheImage(const AssetImage(Photos.himalaya), context).whenComplete(() {
+      if (mounted) _c.forward();
+    });
   }
 
   @override
@@ -136,7 +159,7 @@ class _IntroScreenState extends State<IntroScreen>
               left: 0,
               right: 0,
               bottom: 0,
-              height: size.height * 0.62,
+              height: size.height * 0.74,
               child: KenBurns(
                 zoom: 0.12,
                 child: Image.asset(
@@ -153,7 +176,7 @@ class _IntroScreenState extends State<IntroScreen>
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  stops: [0, 0.42, 0.62, 1],
+                  stops: [0, 0.3, 0.5, 1],
                   colors: [
                     introBlue,
                     introBlue,
