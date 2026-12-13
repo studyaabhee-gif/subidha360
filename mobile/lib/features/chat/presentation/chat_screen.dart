@@ -1012,10 +1012,13 @@ class _Bubble extends ConsumerWidget {
             color: mine ? colors.primary : colors.surface,
             // A gentle top-to-bottom shade gives sent messages some depth.
             gradient: mine
-                ? const LinearGradient(
+                ? LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [Color(0xFF2B7BEA), Color(0xFF1259C3)],
+                    colors: [
+                      Color.lerp(colors.primary, colors.secondary, 0.3)!,
+                      colors.primary,
+                    ],
                   )
                 : null,
             boxShadow: mine ? null : _bubbleShadow(context),

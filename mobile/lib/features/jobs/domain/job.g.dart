@@ -75,6 +75,9 @@ _Job _$JobFromJson(Map<String, dynamic> json) => _Job(
   photoIds:
       (json['photo_ids'] as List<dynamic>?)?.map((e) => e as String).toList() ??
       const <String>[],
+  videoIds:
+      (json['video_ids'] as List<dynamic>?)?.map((e) => e as String).toList() ??
+      const <String>[],
   rescheduleCount: (json['reschedule_count'] as num?)?.toInt() ?? 0,
   reviewed: json['reviewed'] as bool? ?? false,
   escrowReviewRequired: json['escrow_review_required'] as bool? ?? false,
@@ -104,6 +107,7 @@ Map<String, dynamic> _$JobToJson(_Job instance) => <String, dynamic>{
   'warranty_claim': instance.warrantyClaim?.toJson(),
   'job_location': instance.jobLocation?.toJson(),
   'photo_ids': instance.photoIds,
+  'video_ids': instance.videoIds,
   'reschedule_count': instance.rescheduleCount,
   'reviewed': instance.reviewed,
   'escrow_review_required': instance.escrowReviewRequired,

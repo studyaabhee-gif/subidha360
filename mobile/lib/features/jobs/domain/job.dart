@@ -111,6 +111,7 @@ abstract class Job with _$Job {
     WarrantyClaim? warrantyClaim,
     GeoPoint? jobLocation,
     @Default(<String>[]) List<String> photoIds,
+    @Default(<String>[]) List<String> videoIds,
     @Default(0) int rescheduleCount,
     @Default(false) bool reviewed,
     @Default(false) bool escrowReviewRequired,

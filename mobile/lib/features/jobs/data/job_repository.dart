@@ -98,6 +98,39 @@ class JobRepository {
     await _dio.delete<void>('/v1/jobs/$jobId/photos/$photoId');
   });
 
+  /// Sends a clip of the problem. [onProgress] gets the share sent, 0 to 1.
+  Future<void> uploadVideo(
+    String jobId,
+    Uint8List bytes, {
+    void Function(double sent)? onProgress,
+  }) => apiCall(() async {
+    await _dio.post<void>(
+      '/v1/jobs/$jobId/videos',
+      data: bytes,
+      options: Options(
+        contentType: 'application/octet-stream',
+        // A clip can take a while on mobile data.
+        sendTimeout: const Duration(minutes: 5),
+      ),
+      onSendProgress: onProgress == null
+          ? null
+          : (sent, total) => onProgress(total > 0 ? sent / total : 0),
+    );
+  });
+
+  /// A short-lived address a video player can stream from without logging in.
+  Future<Uri> videoLink(String jobId, String videoId) => apiCall(() async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/v1/jobs/$jobId/videos/$videoId/link',
+    );
+    return Uri.parse(_dio.options.baseUrl)
+        .resolve(response.data!['url'] as String);
+  });
+
+  Future<void> deleteVideo(String jobId, String videoId) => apiCall(() async {
+    await _dio.delete<void>('/v1/jobs/$jobId/videos/$videoId');
+  });
+
   /// A null date means as soon as possible.
   Future<Job> reschedule(String id, {String? date, String? slot}) => _action(
     '/v1/jobs/$id/reschedule',

@@ -23,6 +23,9 @@ const (
 	Reviews        = "reviews"
 	Messages       = "messages"
 	JobPhotos      = "job_photos"
+	// JobVideos is a file store (GridFS) for clips of the problem, which are
+	// too large for one document.
+	JobVideos = "job_videos"
 	// ProviderDocuments holds identity documents. Only the owner and admins
 	// may read them.
 	ProviderDocuments = "provider_documents"

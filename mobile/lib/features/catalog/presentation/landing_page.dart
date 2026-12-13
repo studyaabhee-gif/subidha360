@@ -8,7 +8,6 @@ import '../../../core/extensions/layout_extensions.dart';
 import '../../../core/motion/effects.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/nepal_graphics.dart';
 import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/site_scaffold.dart';
 import '../../../core/widgets/ui.dart';
@@ -27,7 +26,6 @@ class LandingPage extends ConsumerWidget {
       flushFooter: true,
       children: [
         _Hero(catalog: catalog),
-        const DhakaBand(),
         _Section(
           eyebrow: tr('Services'),
           title: tr('What do you need help with?'),
@@ -141,6 +139,9 @@ class _Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final wide = context.isWide;
+    // On computers the words sit right on the brand sweep, so they are white.
+    // On phones they sit on a white panel below the photo.
+    final Color? ink = wide ? Colors.white : null;
     final copy = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       // Each line rises in just after the one before it.
@@ -159,7 +160,11 @@ class _Hero extends StatelessWidget {
             tr('Fair quotes from local experts.'),
             style:
                 (wide ? context.text.displaySmall : context.text.headlineLarge)!
-                    .copyWith(fontSize: wide ? 50 : null, height: 1.08),
+                    .copyWith(
+                      fontSize: wide ? 50 : null,
+                      height: 1.08,
+                      color: ink,
+                    ),
           ),
         ),
         const SizedBox(height: AppTheme.gapMd + 2),
@@ -171,13 +176,16 @@ class _Hero extends StatelessWidget {
               'your payment stays on hold until the work is done.',
             ),
             style: context.text.bodyLarge!.copyWith(
-              color: context.palette.muted,
+              color: ink?.withValues(alpha: 0.86) ?? context.palette.muted,
               fontSize: wide ? 18 : null,
             ),
           ),
         ),
         const SizedBox(height: AppTheme.gapXl),
-        Reveal(index: 3, child: _HeroSearch(catalog: catalog)),
+        Reveal(
+          index: 3,
+          child: _HeroSearch(catalog: catalog, onBrand: wide),
+        ),
       ],
     );
 
@@ -188,13 +196,7 @@ class _Hero extends StatelessWidget {
       // On computers the photo has its own frame, so no card covers the
       // people in it, however wide the window is.
       return DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [context.colors.primaryContainer, context.palette.page],
-          ),
-        ),
+        decoration: BoxDecoration(gradient: context.palette.hero),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 64),
           child: PageWidth(
@@ -242,8 +244,10 @@ class _Hero extends StatelessWidget {
         ),
       );
     }
-    return ConstrainedBox(
+    return Container(
       constraints: const BoxConstraints(minHeight: 520),
+      // The brand sweep shows around the white panel under the photo.
+      decoration: BoxDecoration(gradient: context.palette.hero),
       child: Stack(
         children: [
           Positioned(
@@ -263,7 +267,7 @@ class _Hero extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.only(top: 244, bottom: AppTheme.gapLg),
+            padding: const EdgeInsets.only(top: 244, bottom: AppTheme.gapXl),
             child: PageWidth(child: PhotoPanel(child: copy)),
           ),
         ],
@@ -274,9 +278,12 @@ class _Hero extends StatelessWidget {
 
 /// Search that takes the person's own words, not a category name.
 class _HeroSearch extends StatefulWidget {
-  const _HeroSearch({required this.catalog});
+  const _HeroSearch({required this.catalog, this.onBrand = false});
 
   final List<CatalogCategory> catalog;
+
+  /// Sits on the brand sweep, so the example chips are frosted white.
+  final bool onBrand;
 
   @override
   State<_HeroSearch> createState() => _HeroSearchState();
@@ -366,6 +373,7 @@ class _HeroSearchState extends State<_HeroSearch> {
                     leading: PhotoThumb(
                       categoryOf(service.categoryId).photo,
                       size: 40,
+                      alignment: categoryOf(service.categoryId).focus,
                     ),
                     title: Text(
                       service.displayName,
@@ -384,8 +392,14 @@ class _HeroSearchState extends State<_HeroSearch> {
           children: [
             for (final example in _examples)
               Material(
-                color: context.colors.primaryContainer,
-                borderRadius: BorderRadius.circular(999),
+                color: widget.onBrand
+                    ? Colors.white.withValues(alpha: 0.16)
+                    : context.colors.primaryContainer,
+                shape: StadiumBorder(
+                  side: widget.onBrand
+                      ? BorderSide(color: Colors.white.withValues(alpha: 0.3))
+                      : BorderSide.none,
+                ),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   onTap: () => _search(example),
@@ -397,7 +411,9 @@ class _HeroSearchState extends State<_HeroSearch> {
                     child: Text(
                       tr(example),
                       style: context.text.labelMedium!.copyWith(
-                        color: context.colors.onPrimaryContainer,
+                        color: widget.onBrand
+                            ? Colors.white
+                            : context.colors.onPrimaryContainer,
                       ),
                     ),
                   ),
@@ -903,13 +919,6 @@ class _Faq extends StatelessWidget {
           'Before work starts you can cancel for a full refund. If you cancel '
           'after work has started, the payment is held for review and may be '
           'split with the provider.',
-        ),
-      ),
-      (
-        tr('What do the guide prices mean?'),
-        tr(
-          'They show what jobs like this usually cost, to help you judge bids. '
-          'The real price is the bid you accept.',
         ),
       ),
     ];

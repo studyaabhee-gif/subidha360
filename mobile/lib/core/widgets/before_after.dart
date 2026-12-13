@@ -98,7 +98,7 @@ class _BeforeAfterState extends State<BeforeAfter> {
                           child: const Icon(
                             Icons.compare_arrows_rounded,
                             size: 18,
-                            color: Color(0xFF162238),
+                            color: Color(0xFF1E1F33),
                           ),
                         ),
                       ),

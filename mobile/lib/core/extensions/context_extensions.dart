@@ -17,13 +17,13 @@ extension ContextHelpers on BuildContext {
       Tone.success => (Icons.check_circle_rounded, const Color(0xFF3DDC84)),
       Tone.danger => (Icons.error_rounded, const Color(0xFFFF6B7D)),
       Tone.warning => (Icons.warning_amber_rounded, AppTheme.marigold),
-      _ => (Icons.info_rounded, const Color(0xFF7FB3FF)),
+      _ => (Icons.info_rounded, const Color(0xFFB7B0F2)),
     };
     ScaffoldMessenger.of(this)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          backgroundColor: const Color(0xFF162238),
+          backgroundColor: const Color(0xFF1E1F33),
           content: Row(
             children: [
               Icon(icon, color: accent, size: 22),

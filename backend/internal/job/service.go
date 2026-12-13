@@ -99,6 +99,8 @@ type Job struct {
 	Cancellation         *Cancellation     `bson:"cancellation,omitempty" json:"cancellation,omitempty"`
 	// PhotoIDs are pictures of the problem, served by their own route.
 	PhotoIDs []string `bson:"photo_ids,omitempty" json:"photo_ids,omitempty"`
+	// VideoIDs are short clips of the problem, kept in the job_videos file store.
+	VideoIDs []string `bson:"video_ids,omitempty" json:"video_ids,omitempty"`
 	// RescheduleCount counts how often the seeker has moved the time.
 	RescheduleCount int `bson:"reschedule_count,omitempty" json:"reschedule_count"`
 	// ProviderLocation has its own route, so it never appears in job lists.
@@ -162,12 +164,15 @@ type Options struct {
 	WarrantyDays       int
 	EscalationMeters   float64
 	CommissionBPS      int64
+	// LinkSecret signs the short-lived links that video players stream from.
+	LinkSecret string
 }
 
 type Service struct {
 	client *mongo.Client
 	jobs   *mongo.Collection
 	photos *mongo.Collection
+	videos *mongo.GridFSBucket
 	users  *user.Repo
 	ledger *wallet.Ledger
 	notify *notify.Service
@@ -176,7 +181,7 @@ type Service struct {
 }
 
 func NewService(client *mongo.Client, db *mongo.Database, users *user.Repo, ledger *wallet.Ledger, n *notify.Service, o Options) *Service {
-	return &Service{client: client, jobs: db.Collection(mongodb.Jobs), photos: db.Collection(mongodb.JobPhotos), users: users, ledger: ledger, notify: n, opts: o}
+	return &Service{client: client, jobs: db.Collection(mongodb.Jobs), photos: db.Collection(mongodb.JobPhotos), videos: db.GridFSBucket(options.GridFSBucket().SetName(mongodb.JobVideos)), users: users, ledger: ledger, notify: n, opts: o}
 }
 
 // SetBidCloser completes wiring once the bid service exists.

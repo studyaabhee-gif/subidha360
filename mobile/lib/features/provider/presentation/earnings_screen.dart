@@ -215,14 +215,12 @@ class _Balance extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final on = context.colors.onPrimary;
+    const on = Colors.white;
     final soft = on.withValues(alpha: 0.85);
     return Container(
       padding: const EdgeInsets.all(AppTheme.gapXl),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [context.palette.heroStart, context.palette.heroEnd],
-        ),
+        gradient: context.palette.hero,
         borderRadius: BorderRadius.circular(AppTheme.radiusLg),
       ),
       child: Column(

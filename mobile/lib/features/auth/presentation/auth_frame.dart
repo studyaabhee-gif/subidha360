@@ -4,7 +4,6 @@ import '../../../core/l10n/tr.dart';
 import '../../../core/extensions/context_extensions.dart';
 import '../../../core/extensions/layout_extensions.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/nepal_graphics.dart';
 import '../../../core/widgets/photo.dart';
 
 /// Puts sign-in screens beside a photo on desktop, and under one on phones.
@@ -28,7 +27,6 @@ class AuthFrame extends StatelessWidget {
                 alignment: Alignment(0.15, -0.35),
               ),
             ),
-            const DhakaBand(height: 10),
           ],
           Expanded(child: SafeArea(top: false, child: child)),
         ],

@@ -464,14 +464,14 @@ class _CallScreenState extends State<CallScreen> {
     return PopScope(
       canPop: s.phase == CallPhase.ended,
       child: Scaffold(
-        backgroundColor: const Color(0xFF12203A),
-        // A soft glow of brand blue behind the photo, fading into night.
+        backgroundColor: const Color(0xFF111220),
+        // A soft glow of brand indigo behind the photo, fading into night.
         body: DecoratedBox(
           decoration: const BoxDecoration(
             gradient: RadialGradient(
               center: Alignment(0, -0.35),
               radius: 1.1,
-              colors: [Color(0xFF2B5BA8), Color(0xFF16284A), Color(0xFF0B1426)],
+              colors: [Color(0xFF3B3D8F), Color(0xFF221C44), Color(0xFF0E0F1C)],
               stops: [0, 0.45, 1],
             ),
           ),
@@ -508,7 +508,7 @@ class _CallScreenState extends State<CallScreen> {
                         child: Center(
                           child: reaching
                               ? PulseRing(
-                                  color: const Color(0xFF6AA6FF),
+                                  color: const Color(0xFFB7B0F2),
                                   size: 96,
                                   rings: 3,
                                   child: avatar,

@@ -33,6 +33,7 @@ import 'job_map.dart';
 import 'job_card.dart';
 import 'job_progress.dart';
 import 'problem_photos.dart';
+import 'problem_videos.dart';
 import 'provider_summary.dart';
 import '../../support/presentation/support_screens.dart';
 import 'reschedule_sheet.dart';
@@ -583,6 +584,10 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
       if (job.photoIds.isNotEmpty || (seeker && job.canChange)) ...[
         const SizedBox(height: AppTheme.gapLg),
         JobPhotos(job: job, seeker: seeker),
+      ],
+      if (job.videoIds.isNotEmpty || (seeker && job.canChange)) ...[
+        const SizedBox(height: AppTheme.gapLg),
+        JobVideos(job: job, seeker: seeker),
       ],
       if (!job.status.finished) ...[
         const SizedBox(height: AppTheme.gapMd),

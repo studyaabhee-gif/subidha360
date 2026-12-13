@@ -6,7 +6,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Compare fair quotes from local home service providers in Nepal. Your payment stays on hold until the job is done.">
-  <meta name="theme-color" content="#1565D8">
+  <meta name="theme-color" content="#283F94" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111220" media="(prefers-color-scheme: dark)">
   <meta property="og:title" content="Subidha360: home services with fair, competing prices">
   <meta property="og:description" content="Post your job, compare bids from nearby providers, and pay only when the work is done.">
   <meta property="og:type" content="website">
@@ -25,36 +26,36 @@
   <link rel="manifest" href="manifest.json">
 
   <style>
-    html, body { margin: 0; height: 100%; background: #F6F9FE; }
-    /* The splash: the logo's ring draws itself around the home while the app
-       downloads, and a bar along the top fills as time passes. */
+    html, body { margin: 0; height: 100%; background: #F5F4FA; }
+    @media (prefers-color-scheme: dark) { html, body { background: #111220; } }
+    /* The splash: the temple of the logo builds itself tier by tier while the
+       app downloads, and a bar along the top fills as time passes. */
     #boot { position: fixed; inset: 0; z-index: 9; display: flex; flex-direction: column;
       align-items: center; justify-content: center; gap: 18px;
-      background: radial-gradient(circle at 50% 40%, #2378EA 0%, #1257C4 70%);
+      /* The brand sweep: dusk plum, night indigo, glacier teal. */
+      background: linear-gradient(135deg, #7A2A5E 0%, #17366F 50%, #08807A 100%);
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       transition: opacity .45s ease; }
     #boot.done { opacity: 0; pointer-events: none; }
     #boot svg { width: 112px; height: 112px; filter: drop-shadow(0 14px 30px rgba(0,0,0,.25)); }
-    #boot .ring { stroke-dasharray: 1660; stroke-dashoffset: 1660;
-      animation: draw 1.3s cubic-bezier(.65,0,.35,1) .15s forwards; }
-    #boot .tip { opacity: 0; transform-origin: 245px 322px;
-      animation: pop .35s ease-out 1.35s forwards; }
-    #boot .home { opacity: 0; transform: translateY(24px);
-      animation: rise .6s cubic-bezier(.2,.8,.2,1) .05s forwards; }
+    #boot .tier { opacity: 0; transform: translateY(40px);
+      animation: rise .55s cubic-bezier(.2,.8,.2,1) forwards; }
+    #boot .t1 { animation-delay: .05s; } #boot .t2 { animation-delay: .2s; }
+    #boot .t3 { animation-delay: .35s; } #boot .t4 { animation-delay: .5s; }
+    #boot .gajur { opacity: 0; transform-origin: 512px 280px;
+      animation: pop .4s ease-out .85s forwards; }
     #boot .name { color: #fff; font-size: 22px; font-weight: 800; letter-spacing: -.3px;
       opacity: 0; animation: fade .6s ease .6s forwards; }
     #boot .name b { color: #FFB81C; }
     #bar { position: fixed; top: 0; left: 0; height: 3px; width: 0; z-index: 10;
       background: linear-gradient(90deg, #FFB81C, #FFE08A); box-shadow: 0 0 10px #FFB81C;
       transition: width .3s ease, opacity .4s ease; }
-    @keyframes draw { to { stroke-dashoffset: 0; } }
     @keyframes pop { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
     @keyframes rise { to { opacity: 1; transform: none; } }
     @keyframes fade { to { opacity: 1; } }
     /* People who turn animations off see the finished logo at once. */
     @media (prefers-reduced-motion: reduce) {
-      #boot .ring, #boot .tip, #boot .home, #boot .name { animation: none; opacity: 1;
-        stroke-dashoffset: 0; transform: none; }
+      #boot .tier, #boot .gajur, #boot .name { animation: none; opacity: 1; transform: none; }
     }
     /* Readable by search engines, which cannot read text Flutter draws.
        Visually hidden, and removed once the app has drawn. */
@@ -67,20 +68,21 @@
   <div id="boot" role="img" aria-label="Subidha360 is loading">
     <svg viewBox="0 0 1024 1024" aria-hidden="true">
       <defs>
-        <linearGradient id="bootbg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#1B6FE0"/><stop offset="1" stop-color="#1257C4"/>
+        <linearGradient id="bootbg" x1="0" y1="0" x2="1024" y2="1024" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#7A2A5E"/><stop offset=".5" stop-color="#17366F"/><stop offset="1" stop-color="#08807A"/>
         </linearGradient>
       </defs>
       <rect width="1024" height="1024" rx="232" fill="url(#bootbg)"/>
-      <path class="ring" d="M 512 196 A 316 316 0 1 1 238.3 354" fill="none" stroke="#FFB81C"
-        stroke-width="64" stroke-linecap="round"/>
-      <path class="tip" d="M 306 236 L 280 392 L 186 338 Z" fill="#FFB81C" stroke="#FFB81C"
-        stroke-width="22" stroke-linejoin="round"/>
-      <g class="home">
-        <path d="M 512 330 L 704 488 L 704 690 Q 704 706 688 706 L 336 706 Q 320 706 320 690 L 320 488 Z"
-          fill="#FFFFFF" stroke="#FFFFFF" stroke-width="28" stroke-linejoin="round"/>
-        <rect x="462" y="560" width="100" height="146" rx="18" fill="#1565D8"/>
+      <g fill="#fff">
+        <rect class="tier t1" x="242" y="692" width="540" height="60" rx="16"/>
+        <path class="tier t2" d="M268 668 L304 592 H720 L756 668 Z"/>
+        <path class="tier t3" d="M330 568 L362 496 H662 L694 568 Z"/>
+        <g class="tier t4">
+          <path d="M272 430 L512 352 L752 430 L712 472 H312 Z"/>
+          <rect x="490" y="318" width="44" height="48" rx="10"/>
+        </g>
       </g>
+      <circle class="gajur" cx="512" cy="280" r="50" fill="#FFB81C"/>
     </svg>
     <div class="name">Subidha<b>360</b></div>
   </div>

@@ -95,10 +95,9 @@ class _SiteHeader extends ConsumerWidget implements PreferredSizeWidget {
         filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
         child: Material(
           color: context.colors.surface.withValues(alpha: 0.8),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: context.palette.line)),
-            ),
+          // A thin line of the brand sweep along the bottom edge.
+          child: CustomPaint(
+            foregroundPainter: _BrandLine(context.palette.hero),
             child: SafeArea(
               bottom: false,
               child: SizedBox(
@@ -311,7 +310,6 @@ class _SiteFooter extends StatelessWidget {
               farColor: context.palette.line,
               height: 90,
             ),
-          const DhakaBand(height: 12),
           Container(
             color: context.colors.surface,
             padding: const EdgeInsets.symmetric(vertical: AppTheme.gapXxl + 8),
@@ -398,4 +396,19 @@ class _CompanyLine extends ConsumerWidget {
       ),
     );
   }
+}
+
+class _BrandLine extends CustomPainter {
+  const _BrandLine(this.gradient);
+
+  final Gradient gradient;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final line = Rect.fromLTWH(0, size.height - 3, size.width, 3);
+    canvas.drawRect(line, Paint()..shader = gradient.createShader(line));
+  }
+
+  @override
+  bool shouldRepaint(_BrandLine old) => old.gradient != gradient;
 }

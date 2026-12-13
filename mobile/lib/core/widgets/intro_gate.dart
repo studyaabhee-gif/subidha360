@@ -11,9 +11,10 @@ import '../theme/app_theme.dart';
 import 'photo.dart';
 import 'ui.dart';
 
-/// The blue of the Himalayan sky in the intro photo. The Android launch screen
-/// uses the same colour, so the hand-over from it is seamless.
-const introBlue = Color(0xFF0B44B8);
+/// The night indigo of the brand, fading into the Himalayan sky of the intro
+/// photo. The Android launch screen uses the same colour, so the hand-over
+/// from it is seamless.
+const introIndigo = Color(0xFF17366F);
 
 /// Shows a short branded intro over the app each time it opens, while the
 /// app signs in and loads underneath. Only in the phone apps: on the web the
@@ -149,7 +150,7 @@ class _IntroScreenState extends State<IntroScreen>
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Material(
-        color: introBlue,
+        color: introIndigo,
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -178,10 +179,10 @@ class _IntroScreenState extends State<IntroScreen>
                   end: Alignment.bottomCenter,
                   stops: [0, 0.3, 0.5, 1],
                   colors: [
-                    introBlue,
-                    introBlue,
-                    Color(0x000B44B8),
-                    Color(0xCC061A45),
+                    introIndigo,
+                    introIndigo,
+                    Color(0x0017366F),
+                    Color(0xCC3A1236),
                   ],
                 ),
               ),

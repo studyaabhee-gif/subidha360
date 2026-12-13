@@ -54,9 +54,8 @@ const terms = LegalDocument(
           'of their work.',
     ]),
     LegalSection('Jobs, bids and prices', [
-      'Customers describe a job and providers offer a price. Guide prices on the '
-          'site are only typical ranges; the price is the one in the bid the '
-          'customer accepts.',
+      'Customers describe a job and providers offer a price. The price is the '
+          'one in the bid the customer accepts.',
       'A bid says whether parts are included. Extra work or parts not in the bid '
           'must be agreed in the app chat before they are done.',
     ]),

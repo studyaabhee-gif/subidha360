@@ -20,6 +20,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.muted,
     required this.tones,
     required this.heroStart,
+    required this.heroMid,
     required this.heroEnd,
     required this.skeleton,
   });
@@ -29,10 +30,19 @@ class AppPalette extends ThemeExtension<AppPalette> {
   final Color muted;
   final Map<Tone, ToneColors> tones;
   final Color heroStart;
+  final Color heroMid;
   final Color heroEnd;
   final Color skeleton;
 
   ToneColors tone(Tone tone) => tones[tone]!;
+
+  /// The brand sweep: Himalayan dusk plum, through night indigo, to glacier
+  /// teal. White text reads on every part of it.
+  LinearGradient get hero => LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [heroStart, heroMid, heroEnd],
+  );
 
   @override
   AppPalette copyWith() => this;
@@ -64,87 +74,99 @@ abstract final class AppTheme {
   static const marigold = Color(0xFFFFB81C);
   static const onMarigold = Color(0xFF3A2400);
 
-  /// Laid over a photo so white text stays readable at 4.5:1 or better.
-  static const heroTint = Color(0xD91257C4);
+  /// Laid over a photo so white text stays readable at 4.5:1 or better:
+  /// the night indigo from the middle of the brand sweep.
+  static const heroTint = Color(0xD9182F6B);
 
-  // A calm, neutral base with one brand blue. Colour is kept for meaning
-  // (status, money in and out), not decoration.
+  // The brand comes from a Himalayan evening: dusk plum, night indigo and
+  // glacier teal. Indigo does the work (buttons, links, selection); plum and
+  // teal are accents. Status colours stay green, amber and red for meaning.
   static const _lightPalette = AppPalette(
-    page: Color(0xFFF4F6F9),
-    line: Color(0xFFE3E7ED),
-    muted: Color(0xFF5B6576),
-    heroStart: Color(0xFF1B6FE0),
-    heroEnd: Color(0xFF1257C4),
-    skeleton: Color(0xFFE7EBF0),
+    page: Color(0xFFF5F4FA),
+    line: Color(0xFFE5E3EE),
+    muted: Color(0xFF5C5A72),
+    heroStart: Color(0xFF7A2A5E),
+    heroMid: Color(0xFF17366F),
+    heroEnd: Color(0xFF08807A),
+    skeleton: Color(0xFFE9E7F1),
     tones: {
-      Tone.neutral: ToneColors(Color(0xFFF0F2F5), Color(0xFF3B4556)),
-      Tone.brand: ToneColors(Color(0xFFE6EFFC), Color(0xFF1152B5)),
+      Tone.neutral: ToneColors(Color(0xFFF0EFF5), Color(0xFF3C3A52)),
+      Tone.brand: ToneColors(Color(0xFFE7E8F7), Color(0xFF213887)),
       Tone.success: ToneColors(Color(0xFFE3F4EA), Color(0xFF0B6B3A)),
       Tone.warning: ToneColors(Color(0xFFFFF3D6), Color(0xFF7A4A00)),
-      Tone.danger: ToneColors(Color(0xFFFCE8EA), Color(0xFFA8122E)),
-      Tone.info: ToneColors(Color(0xFFE8F2FA), Color(0xFF0B5A8A)),
+      Tone.danger: ToneColors(Color(0xFFFCE8EC), Color(0xFFA8122E)),
+      Tone.info: ToneColors(Color(0xFFDDF3F1), Color(0xFF065E59)),
     },
   );
 
   static const _lightScheme = ColorScheme(
     brightness: Brightness.light,
-    primary: Color(0xFF1565D8),
+    primary: Color(0xFF283F94),
     onPrimary: Colors.white,
-    primaryContainer: Color(0xFFE6EFFC),
-    onPrimaryContainer: Color(0xFF1152B5),
-    secondary: Color(0xFFC8102E),
+    primaryContainer: Color(0xFFE7E8F7),
+    onPrimaryContainer: Color(0xFF1C2C70),
+    secondary: Color(0xFF8C2A63),
     onSecondary: Colors.white,
     // Material uses this for selected chips, tabs and segments: keep them
-    // in the brand blue rather than a second accent.
-    secondaryContainer: Color(0xFFE6EFFC),
-    onSecondaryContainer: Color(0xFF1152B5),
+    // in the brand indigo rather than a second accent.
+    secondaryContainer: Color(0xFFE7E8F7),
+    onSecondaryContainer: Color(0xFF1C2C70),
+    tertiary: Color(0xFF087A74),
+    onTertiary: Colors.white,
+    tertiaryContainer: Color(0xFFD6F2EF),
+    onTertiaryContainer: Color(0xFF04504C),
     error: Color(0xFFB3261E),
     onError: Colors.white,
     surface: Colors.white,
-    onSurface: Color(0xFF111827),
-    onSurfaceVariant: Color(0xFF5B6576),
-    outline: Color(0xFFCDD3DC),
-    outlineVariant: Color(0xFFE3E7ED),
+    onSurface: Color(0xFF16152B),
+    onSurfaceVariant: Color(0xFF5C5A72),
+    outline: Color(0xFFCFCCDD),
+    outlineVariant: Color(0xFFE5E3EE),
   );
 
   static ThemeData light() => _build(_lightScheme, _lightPalette);
 
-  // Deep navy rather than black: easier on the eyes at night, and the brand
-  // blue still reads as the brand.
+  // A deep ink with a hint of indigo rather than pure black, and soft
+  // lavender for the brand: it glows on the dark page without glaring.
   static const _darkPalette = AppPalette(
-    page: Color(0xFF0D1422),
-    line: Color(0xFF243149),
-    muted: Color(0xFF9AA7BC),
-    heroStart: Color(0xFF2265C9),
-    heroEnd: Color(0xFF153F8C),
-    skeleton: Color(0xFF1C2740),
+    page: Color(0xFF111220),
+    line: Color(0xFF2A2C42),
+    muted: Color(0xFFA3A1BE),
+    heroStart: Color(0xFF6E2556),
+    heroMid: Color(0xFF17366F),
+    heroEnd: Color(0xFF077770),
+    skeleton: Color(0xFF23253A),
     tones: {
-      Tone.neutral: ToneColors(Color(0xFF1C2638), Color(0xFFC9D2E0)),
-      Tone.brand: ToneColors(Color(0xFF16305C), Color(0xFFAFCBFF)),
+      Tone.neutral: ToneColors(Color(0xFF22233A), Color(0xFFD0CEE4)),
+      Tone.brand: ToneColors(Color(0xFF2B2D66), Color(0xFFCBC5FF)),
       Tone.success: ToneColors(Color(0xFF0F3A26), Color(0xFF8FE0B4)),
       Tone.warning: ToneColors(Color(0xFF3D2C07), Color(0xFFFFD27A)),
       Tone.danger: ToneColors(Color(0xFF451520), Color(0xFFFFA9B5)),
-      Tone.info: ToneColors(Color(0xFF0F2F48), Color(0xFF9ED2F5)),
+      Tone.info: ToneColors(Color(0xFF0E3A38), Color(0xFF8FE3D9)),
     },
   );
 
   static const _darkScheme = ColorScheme(
     brightness: Brightness.dark,
-    primary: Color(0xFF6AA6FF),
-    onPrimary: Color(0xFF06214D),
-    primaryContainer: Color(0xFF16305C),
-    onPrimaryContainer: Color(0xFFCFE0FF),
-    secondary: Color(0xFFFF6B7D),
-    onSecondary: Color(0xFF3D0010),
-    secondaryContainer: Color(0xFF16305C),
-    onSecondaryContainer: Color(0xFFCFE0FF),
+    primary: Color(0xFFB7B0F2),
+    onPrimary: Color(0xFF221C5A),
+    primaryContainer: Color(0xFF2B2D66),
+    onPrimaryContainer: Color(0xFFE4E0FF),
+    secondary: Color(0xFFF291C6),
+    onSecondary: Color(0xFF4A0A30),
+    secondaryContainer: Color(0xFF2B2D66),
+    onSecondaryContainer: Color(0xFFE4E0FF),
+    tertiary: Color(0xFF55D3C6),
+    onTertiary: Color(0xFF00332F),
+    tertiaryContainer: Color(0xFF0E4642),
+    onTertiaryContainer: Color(0xFFA9F1E9),
     error: Color(0xFFFF8A80),
     onError: Color(0xFF3D0000),
-    surface: Color(0xFF151F33),
-    onSurface: Color(0xFFE7ECF4),
-    onSurfaceVariant: Color(0xFF9AA7BC),
-    outline: Color(0xFF34435F),
-    outlineVariant: Color(0xFF243149),
+    surface: Color(0xFF1A1B2C),
+    onSurface: Color(0xFFECEAF6),
+    onSurfaceVariant: Color(0xFFA3A1BE),
+    outline: Color(0xFF3A3C57),
+    outlineVariant: Color(0xFF2A2C42),
   );
 
   static ThemeData dark() => _build(_darkScheme, _darkPalette);
@@ -287,7 +309,7 @@ abstract final class AppTheme {
       focusColor: scheme.primary.withValues(alpha: 0.12),
       badgeTheme: BadgeThemeData(
         backgroundColor: scheme.secondary,
-        textStyle: text.labelSmall!.copyWith(color: Colors.white),
+        textStyle: text.labelSmall!.copyWith(color: scheme.onSecondary),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(

@@ -7,8 +7,9 @@ import '../theme/app_theme.dart';
 import 'illustrations.dart';
 import 'photo.dart';
 
-/// The app's mark: a home inside a "360" ring. The master artwork is
-/// assets/brand/logo.svg; the app icons are made from it too.
+/// The app's mark: a tiered Nepali temple crowned by a marigold finial.
+/// The master artwork is assets/brand/logo.svg; the app icons are made
+/// from it too.
 class BrandMark extends StatelessWidget {
   const BrandMark({this.size = 56, super.key});
 
@@ -16,14 +17,117 @@ class BrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Image.asset(
-      'assets/brand/logo.png',
-      width: size,
-      height: size,
-      filterQuality: FilterQuality.medium,
-      semanticLabel: 'Subidha360',
+    return Semantics(
+      label: 'Subidha360',
+      image: true,
+      child: CustomPaint(
+        size: Size.square(size),
+        painter: const BrandMarkPainter(),
+      ),
     );
   }
+}
+
+/// Draws the mark from assets/brand/logo.svg: the brand sweep of dusk plum,
+/// night indigo and glacier teal, a white tiered temple and a marigold gajur (finial). Also used
+/// by tool/make_icons_test.dart to draw the app icons.
+class BrandMarkPainter extends CustomPainter {
+  const BrandMarkPainter({this.fullBleed = false, this.content = 1});
+
+  /// Fills the whole square with no rounded corners, for icons the system
+  /// masks itself (iOS and maskable web icons).
+  final bool fullBleed;
+
+  /// How large the temple is, from 0 to 1. Maskable icons need a
+  /// margin so no shape crops into them.
+  final double content;
+
+  static const plum = Color(0xFF7A2A5E);
+  static const indigo = Color(0xFF17366F);
+  static const teal = Color(0xFF08807A);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width / 1024;
+    canvas.scale(s);
+    const square = Rect.fromLTWH(0, 0, 1024, 1024);
+    final background = Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [plum, indigo, teal],
+      ).createShader(square);
+    if (fullBleed) {
+      canvas.drawRect(square, background);
+    } else {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(square, const Radius.circular(232)),
+        background,
+      );
+    }
+
+    canvas
+      ..translate(512, 512)
+      ..scale(content)
+      ..translate(-512, -512);
+
+    const gold = AppTheme.marigold;
+    final white = Paint()..color = Colors.white;
+    canvas
+      // Foundation.
+      ..drawRRect(
+        RRect.fromRectAndRadius(
+          const Rect.fromLTWH(242, 692, 540, 60),
+          const Radius.circular(16),
+        ),
+        white,
+      )
+      // Base tier.
+      ..drawPath(
+        Path()
+          ..moveTo(268, 668)
+          ..lineTo(304, 592)
+          ..lineTo(720, 592)
+          ..lineTo(756, 668)
+          ..close(),
+        white,
+      )
+      // Middle tier.
+      ..drawPath(
+        Path()
+          ..moveTo(330, 568)
+          ..lineTo(362, 496)
+          ..lineTo(662, 496)
+          ..lineTo(694, 568)
+          ..close(),
+        white,
+      )
+      // Pitched pagoda roof: straight slopes, flat underside, tips flick up.
+      ..drawPath(
+        Path()
+          ..moveTo(272, 430)
+          ..lineTo(512, 352)
+          ..lineTo(752, 430)
+          ..lineTo(712, 472)
+          ..lineTo(312, 472)
+          ..close(),
+        white,
+      )
+      // Finial neck.
+      ..drawRRect(
+        RRect.fromRectAndRadius(
+          const Rect.fromLTWH(490, 318, 44, 48),
+          const Radius.circular(10),
+        ),
+        white,
+      )
+      // The marigold gajur.
+      ..drawCircle(const Offset(512, 280), 50, Paint()..color = gold);
+  }
+
+  @override
+  bool shouldRepaint(BrandMarkPainter old) =>
+      old.fullBleed != fullBleed || old.content != content;
 }
 
 class Wordmark extends StatelessWidget {

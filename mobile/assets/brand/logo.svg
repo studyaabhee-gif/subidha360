@@ -1,20 +1,29 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <!-- Subidha360 mark: a home inside a ring that almost closes, read as "360":
-       every part of the job, start to finish. Brand blue, marigold accent. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Subidha360">
+  <!-- Subidha360 mark: a tiered Nepali temple (mandir) for shelter and home,
+       its steps for post, bid and guaranteed work, crowned by a marigold
+       gajur (finial). On the brand sweep: dusk plum, night indigo, glacier
+       teal. The gold stays in the upper part of the tile, where it has
+       contrast; it is too faint over the teal corner. -->
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#1B6FE0"/>
-      <stop offset="1" stop-color="#1257C4"/>
+    <linearGradient id="sky" x1="0" y1="0" x2="1024" y2="1024" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7A2A5E"/>
+      <stop offset=".5" stop-color="#17366F"/>
+      <stop offset="1" stop-color="#08807A"/>
     </linearGradient>
   </defs>
-  <rect width="1024" height="1024" rx="232" fill="url(#bg)"/>
-  <!-- The ring: 300 degrees of a circle, with an arrow head closing the loop. -->
-  <path d="M 512 196 A 316 316 0 1 1 238.3 354" fill="none" stroke="#FFB81C"
-        stroke-width="64" stroke-linecap="round"/>
-  <path d="M 306 236 L 280 392 L 186 338 Z" fill="#FFB81C" stroke="#FFB81C"
-        stroke-width="22" stroke-linejoin="round"/>
-  <!-- The home. -->
-  <path d="M 512 330 L 704 488 L 704 690 Q 704 706 688 706 L 336 706 Q 320 706 320 690 L 320 488 Z"
-        fill="#FFFFFF" stroke="#FFFFFF" stroke-width="28" stroke-linejoin="round"/>
-  <rect x="462" y="560" width="100" height="146" rx="18" fill="#1565D8"/>
+  <rect width="1024" height="1024" rx="232" fill="url(#sky)"/>
+  <g fill="#fff">
+    <!-- foundation -->
+    <rect x="242" y="692" width="540" height="60" rx="16"/>
+    <!-- base tier -->
+    <path d="M268 668 L304 592 H720 L756 668 Z"/>
+    <!-- middle tier -->
+    <path d="M330 568 L362 496 H662 L694 568 Z"/>
+    <!-- pitched pagoda roof: straight slopes, flat underside, tips flick up -->
+    <path d="M272 430 L512 352 L752 430 L712 472 H312 Z"/>
+    <!-- finial neck -->
+    <rect x="490" y="318" width="44" height="48" rx="10"/>
+  </g>
+  <!-- marigold gajur -->
+  <circle cx="512" cy="280" r="50" fill="#FFB81C"/>
 </svg>

@@ -90,6 +90,7 @@ func New(ctx context.Context, d Deps) (*App, error) {
 		WarrantyDays:       cfg.WarrantyDays,
 		EscalationMeters:   cfg.EscalationMeters,
 		CommissionBPS:      cfg.CommissionBPS,
+		LinkSecret:         cfg.JWTSecret,
 	})
 	bids := bid.NewService(d.Mongo, db, jobs, ledger, users)
 	jobs.SetBidCloser(bids)

@@ -45,7 +45,7 @@ enum Festival {
     Festival.tihar => (const Color(0xFF2B1240), const Color(0xFF5A2A6E)),
     Festival.holi => (const Color(0xFF7B2FBF), const Color(0xFFE0457B)),
     Festival.losar => (const Color(0xFF0F4C81), const Color(0xFF2A7DB8)),
-    Festival.newYear => (const Color(0xFF0B2545), const Color(0xFF1565D8)),
+    Festival.newYear => (const Color(0xFF17366F), const Color(0xFF7A2A5E)),
   };
 }
 

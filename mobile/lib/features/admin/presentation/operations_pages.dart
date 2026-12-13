@@ -572,7 +572,7 @@ class AdminServicesPage extends ConsumerWidget {
                 ),
               ),
               Text(
-                'Guide prices set customer expectations; providers still bid. '
+                'Guide prices are for staff only and bound the fixed price; customers never see them. '
                 'New categories need an app update, because each has its own icon and photo.',
                 style: muted,
               ),

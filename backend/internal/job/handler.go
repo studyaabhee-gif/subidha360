@@ -20,6 +20,11 @@ func (s *Service) Routes(mux *http.ServeMux, a *auth.Service) {
 	mux.Handle("POST /v1/jobs/{id}/photos", a.Require(s.handleAddPhoto))
 	mux.Handle("GET /v1/jobs/{id}/photos/{photoID}", a.Require(s.handlePhoto))
 	mux.Handle("DELETE /v1/jobs/{id}/photos/{photoID}", a.Require(s.handleDeletePhoto))
+	mux.Handle("POST /v1/jobs/{id}/videos", a.Require(s.handleAddVideo))
+	mux.Handle("GET /v1/jobs/{id}/videos/{videoID}/link", a.Require(s.handleVideoLink))
+	mux.Handle("DELETE /v1/jobs/{id}/videos/{videoID}", a.Require(s.handleDeleteVideo))
+	// Video players cannot send a login token, so they use a signed link.
+	mux.HandleFunc("GET /v1/media/videos/{videoID}", s.handleStreamVideo)
 	mux.Handle("POST /v1/jobs/{id}/reschedule", a.Require(s.handleReschedule))
 	mux.Handle("PUT /v1/jobs/{id}/tracking", a.Require(s.handleShareLocation))
 	mux.Handle("DELETE /v1/jobs/{id}/tracking", a.Require(s.handleStopSharing))

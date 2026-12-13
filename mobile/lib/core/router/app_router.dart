@@ -28,7 +28,9 @@ import '../../features/chat/presentation/chats_screen.dart';
 import '../../features/jobs/presentation/create_job_screen.dart';
 import '../../features/jobs/presentation/favorites_screen.dart';
 import '../../features/jobs/presentation/job_detail_screen.dart';
+import '../../features/jobs/presentation/problem_videos.dart';
 import '../../features/jobs/presentation/receipt_screen.dart';
+import '../../features/jobs/presentation/show_problem_screen.dart';
 import '../../features/legal/legal_pages.dart';
 import '../../features/provider/presentation/availability_screen.dart';
 import '../../features/provider/presentation/earnings_screen.dart';
@@ -168,8 +170,16 @@ GoRouter router(Ref ref) {
             repeatJobId: query['repeat'],
             providerId: query['provider'],
             bookNow: query['book'] == '1',
+            media: state.extra is ProblemMedia
+                ? state.extra! as ProblemMedia
+                : null,
           );
         },
+      ),
+      // The camera button: choose a category, then photos and videos.
+      GoRoute(
+        path: '/jobs/camera',
+        builder: (_, _) => const ShowProblemScreen(),
       ),
       GoRoute(path: '/favorites', builder: (_, _) => const FavoritesScreen()),
       GoRoute(

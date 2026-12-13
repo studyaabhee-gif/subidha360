@@ -256,8 +256,7 @@ class _Details extends StatelessWidget {
                 )
               : tr(
                   'You choose the price by choosing a bid. Each bid says whether parts '
-                  'are included, so you can compare fairly. The guide price is only '
-                  'there to help you judge what is reasonable.',
+                  'are included, so you can compare fairly.',
                 ),
           style: muted,
         ),
@@ -356,20 +355,6 @@ class _BookingCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            tr('Guide price'),
-            style: context.text.labelMedium!.copyWith(
-              color: context.palette.muted,
-            ),
-          ),
-          Text(
-            tr('{0} to {1}', [
-              service.guideFromPaisa.asRupeesShort,
-              service.guideToPaisa.asRupeesShort,
-            ]),
-            style: context.text.headlineSmall,
-          ),
-          const SizedBox(height: AppTheme.gapLg),
           Text(tr('When do you need it?'), style: context.text.titleSmall),
           const SizedBox(height: AppTheme.gapSm),
           SchedulePicker(date: date, slot: slot, onChanged: onSchedule),

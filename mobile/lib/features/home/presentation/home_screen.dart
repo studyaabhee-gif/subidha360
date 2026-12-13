@@ -241,16 +241,77 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           border: Border(top: BorderSide(color: context.palette.line)),
         ),
         child: NavigationBar(
-          selectedIndex: _tab,
-          onDestinationSelected: _select,
+          // Customers get a camera button in the middle, which opens a page
+          // rather than a tab, so tab numbers skip over its place.
+          selectedIndex: !isProvider && _tab >= _cameraSlot ? _tab + 1 : _tab,
+          onDestinationSelected: (i) =>
+              _select(!isProvider && i > _cameraSlot ? i - 1 : i),
           destinations: [
-            for (var i = 0; i < tabs.length; i++)
+            for (var i = 0; i < tabs.length; i++) ...[
+              if (!isProvider && i == _cameraSlot) const _CameraButton(),
               NavigationDestination(
                 icon: icon(tabs[i], i, selected: false),
                 selectedIcon: icon(tabs[i], i, selected: true),
                 label: tr(tabs[i].label),
               ),
+            ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Where the camera button sits among the customer's tabs: the middle.
+const _cameraSlot = 2;
+
+/// A raised round button that opens the camera to show a problem.
+class _CameraButton extends StatelessWidget {
+  const _CameraButton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Tooltip(
+        message: tr('Show the problem'),
+        child: Semantics(
+          button: true,
+          label: tr('Show the problem'),
+          excludeSemantics: true,
+          // The one place the full brand sweep sits in the bar, so the
+          // camera reads as the app's signature action.
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: context.palette.heroMid.withValues(alpha: 0.35),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Material(
+              shape: const CircleBorder(),
+              clipBehavior: Clip.antiAlias,
+              color: Colors.transparent,
+              child: Ink(
+                decoration: BoxDecoration(gradient: context.palette.hero),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () => context.push('/jobs/camera'),
+                  child: const SizedBox.square(
+                    dimension: 56,
+                    child: Icon(
+                      Icons.photo_camera_rounded,
+                      color: Colors.white,
+                      size: 28,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -395,6 +456,17 @@ class _Sidebar extends ConsumerWidget {
                           label: Text(tr('Post a job')),
                         ),
                       ),
+                    if (!isProvider) ...[
+                      const SizedBox(height: AppTheme.gapSm),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: OutlinedButton.icon(
+                          onPressed: () => context.push('/jobs/camera'),
+                          icon: const Icon(Icons.photo_camera_outlined),
+                          label: Text(tr('Show the problem')),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

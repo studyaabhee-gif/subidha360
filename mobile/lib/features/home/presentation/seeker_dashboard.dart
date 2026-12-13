@@ -340,7 +340,7 @@ class _WalletCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final balance = ref.watch(walletProvider).value?.balancePaisa;
-    final on = context.colors.onPrimary;
+    const on = Colors.white;
     return Padding(
       padding: const EdgeInsets.only(bottom: AppTheme.gapLg),
       child: Material(
@@ -351,9 +351,7 @@ class _WalletCard extends ConsumerWidget {
           child: Ink(
             padding: const EdgeInsets.all(AppTheme.gapLg + 4),
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [context.palette.heroStart, context.palette.heroEnd],
-              ),
+              gradient: context.palette.hero,
             ),
             child: Row(
               children: [

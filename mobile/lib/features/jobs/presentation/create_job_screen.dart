@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../core/l10n/tr.dart';
 import '../../../core/extensions/context_extensions.dart';
@@ -20,6 +21,7 @@ import '../domain/categories.dart';
 import '../providers/job_providers.dart';
 import 'location_fields.dart';
 import 'problem_photos.dart';
+import 'problem_videos.dart';
 import 'provider_summary.dart';
 
 class CreateJobScreen extends ConsumerStatefulWidget {
@@ -31,6 +33,7 @@ class CreateJobScreen extends ConsumerStatefulWidget {
     this.repeatJobId,
     this.providerId,
     this.bookNow = false,
+    this.media,
     super.key,
   });
 
@@ -48,6 +51,9 @@ class CreateJobScreen extends ConsumerStatefulWidget {
   /// Start with Book now chosen, for a service with a fixed price.
   final bool bookNow;
 
+  /// Photos and videos taken with the in-app camera before this form.
+  final ProblemMedia? media;
+
   @override
   ConsumerState<CreateJobScreen> createState() => _CreateJobScreenState();
 }
@@ -63,7 +69,11 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
   late String? _serviceId = widget.serviceId;
   late String? _providerId = widget.providerId;
   late bool _bookNow = widget.bookNow;
-  var _photos = <Uint8List>[];
+  late var _photos = <Uint8List>[...?widget.media?.photos];
+  late var _videos = <XFile>[...?widget.media?.videos];
+
+  /// What the button says while videos upload after posting.
+  String? _uploading;
   var _categoryMissing = false;
   var _locationMissing = false;
   var _busy = false;
@@ -91,6 +101,42 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
       });
     } catch (error) {
       if (mounted) context.showError(error);
+    }
+  }
+
+  /// Videos upload after posting, showing progress on the button. A failed
+  /// one shouldn't lose the job.
+  Future<void> _uploadVideos(String jobId) async {
+    final jobs = ref.read(jobRepositoryProvider);
+    for (var i = 0; i < _videos.length; i++) {
+      void show(double sent) {
+        if (!mounted) return;
+        setState(
+          () => _uploading = tr('Uploading video {0} of {1}... {2}%', [
+            '${i + 1}',
+            '${_videos.length}',
+            '${(sent * 100).round()}',
+          ]),
+        );
+      }
+
+      show(0);
+      try {
+        await jobs.uploadVideo(
+          jobId,
+          await _videos[i].readAsBytes(),
+          onProgress: show,
+        );
+      } catch (_) {
+        if (mounted) {
+          context.showMessage(
+            tr(
+              "Your job is posted, but a video didn't upload. Add it from the job.",
+            ),
+          );
+        }
+        return;
+      }
     }
   }
 
@@ -148,6 +194,7 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
             bookNow: bookNow,
           );
       await _uploadPhotos(job.id);
+      await _uploadVideos(job.id);
       ref.invalidate(myJobsProvider);
       if (!mounted) return;
       setState(() => _done = true);
@@ -183,7 +230,9 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
     final fixedPrice = service?.fixedPricePaisa ?? 0;
     final bookNow = _bookNow && fixedPrice > 0;
     final String action;
-    if (_busy) {
+    if (_uploading != null) {
+      action = _uploading!;
+    } else if (_busy) {
       action = bookNow ? tr('Booking...') : tr('Posting...');
     } else {
       action = bookNow
@@ -265,7 +314,7 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
                       childAspectRatio: 1.15,
                       children: [
                         for (final category in categories)
-                          _CategoryOption(
+                          CategoryOption(
                             category: category,
                             selected: _category == category.id,
                             onTap: () => setState(() {
@@ -305,7 +354,7 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
                 ),
                 const SizedBox(height: AppTheme.gapLg),
                 Text(
-                  tr('Add photos (optional)'),
+                  tr('Add photos and videos (optional)'),
                   style: context.text.titleSmall,
                 ),
                 const SizedBox(height: AppTheme.gapXs),
@@ -322,6 +371,11 @@ class _CreateJobScreenState extends ConsumerState<CreateJobScreen> {
                 ProblemPhotoPicker(
                   photos: _photos,
                   onChanged: (photos) => setState(() => _photos = photos),
+                ),
+                const SizedBox(height: AppTheme.gapSm),
+                ProblemVideoPicker(
+                  videos: _videos,
+                  onChanged: (videos) => setState(() => _videos = videos),
                 ),
                 const SizedBox(height: AppTheme.gapXl),
                 SectionTitle(tr('When?')),
@@ -392,22 +446,16 @@ class _ChosenService extends StatelessWidget {
     return AppCard(
       child: Row(
         children: [
-          PhotoThumb(categoryOf(service.categoryId).photo),
+          PhotoThumb(
+            categoryOf(service.categoryId).photo,
+            alignment: categoryOf(service.categoryId).focus,
+          ),
           const SizedBox(width: AppTheme.gapMd),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(service.displayName, style: context.text.titleSmall),
-                Text(
-                  tr('Usually {0} to {1}', [
-                    service.guideFromPaisa.asRupeesShort,
-                    service.guideToPaisa.asRupeesShort,
-                  ]),
-                  style: context.text.bodySmall!.copyWith(
-                    color: context.palette.muted,
-                  ),
-                ),
               ],
             ),
           ),
@@ -502,11 +550,14 @@ class _PricingChoice extends StatelessWidget {
   }
 }
 
-class _CategoryOption extends StatelessWidget {
-  const _CategoryOption({
+/// A category to choose, shown as its photo with the name underneath.
+/// A category to choose: its photo with the name underneath.
+class CategoryOption extends StatelessWidget {
+  const CategoryOption({
     required this.category,
     required this.selected,
     required this.onTap,
+    super.key,
   });
 
   final ServiceCategory category;

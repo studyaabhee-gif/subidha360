@@ -336,6 +336,17 @@ class PhotoBanner extends StatelessWidget {
               child: KenBurns(child: AppPhoto(photo, alignment: alignment)),
             ),
           ),
+          // A light wash of the brand sweep ties every banner to the brand.
+          Positioned.fill(
+            child: IgnorePointer(
+              child: Opacity(
+                opacity: 0.42,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(gradient: context.palette.hero),
+                ),
+              ),
+            ),
+          ),
           child,
         ],
       ),

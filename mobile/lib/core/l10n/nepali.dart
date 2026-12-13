@@ -137,7 +137,6 @@ const nepaliText = <String, String>{
       'Subidha360 सँग आफ्नो व्यवसाय बढाउनुहोस्',
   'Guarantee claim closed': 'ग्यारेन्टी दाबी बन्द भयो',
   'Guarantee claim under review': 'ग्यारेन्टी दाबी समीक्षामा छ',
-  'Guide price': 'अनुमानित मूल्य',
   'Held safely': 'सुरक्षित होल्डमा',
   'Help from your own neighbourhood': 'आफ्नै टोलबाट सहयोग',
   'Hire someone': 'कसैलाई काममा लगाउनुहोस्',
@@ -377,7 +376,6 @@ const nepaliText = <String, String>{
   'The seeker cancelled during work. We will settle the payment within 3 days.': 'ग्राहकले काम चलिरहेका बेला रद्द गर्नुभयो। हामी ३ दिनभित्र भुक्तानी टुङ्ग्याउनेछौं।',
   'The seeker gets a full refund. Repeated cancellations can affect your account.': 'ग्राहकले पूरै रकम फिर्ता पाउनुहुन्छ। बारम्बार रद्द गर्दा तपाईंको खातामा असर पर्न सक्छ।',
   'The seeker will be asked to check the work. Your payment releases when they confirm, or automatically after 3 days.': 'ग्राहकलाई काम जाँच्न भनिनेछ। उहाँले पुष्टि गरेपछि, वा ३ दिनपछि आफैं भुक्तानी आउनेछ।',
-  'They show what jobs like this usually cost, to help you judge bids. The real price is the bid you accept.': 'यस्ता काममा प्रायः कति लाग्छ भन्ने देखाउँछ, जसले बोली बुझ्न मद्दत गर्छ। वास्तविक मूल्य तपाईंले स्वीकार गरेको बोली नै हो।',
   'This is the name others see on your jobs and bids.':
       'तपाईंका काम र बोलीमा अरूले देख्ने नाम यही हो।',
   'This job has finished, so messaging is closed.':
@@ -403,8 +401,6 @@ const nepaliText = <String, String>{
   'Use my current location': 'मेरो हालको स्थान प्रयोग गर्नुहोस्',
   'Using the app to': 'एप प्रयोग गर्ने उद्देश्य',
   'Using your current location': 'तपाईंको हालको स्थान प्रयोग हुँदैछ',
-  'Usually ': 'प्रायः ',
-  'Usually {0} to {1}': 'प्रायः {0} देखि {1}',
   'Verified': 'प्रमाणित',
   'View original': 'मूल हेर्नुहोस्',
   'Waiting for the provider': 'सेवा प्रदायकको प्रतीक्षामा',
@@ -420,7 +416,6 @@ const nepaliText = <String, String>{
   "We'll only send you jobs that match your services and area.":
       'तपाईंको सेवा र क्षेत्रसँग मिल्ने काम मात्र पठाउनेछौं।',
   'What are you best at? (optional)': 'तपाईं केमा सिपालु हुनुहुन्छ? (ऐच्छिक)',
-  'What do the guide prices mean?': 'अनुमानित मूल्यको अर्थ के हो?',
   'What do you need done?': 'तपाईंलाई के काम गराउनु छ?',
   'What do you need help with?': 'तपाईंलाई केमा सहयोग चाहियो?',
   'What do you offer?': 'तपाईं के सेवा दिनुहुन्छ?',
@@ -449,7 +444,7 @@ const nepaliText = <String, String>{
   'You can bid once, so include everything the job needs.': 'एक पटक मात्र बोली लगाउन पाइन्छ, त्यसैले कामलाई चाहिने सबै कुरा समावेश गर्नुहोस्।',
   'You can claim up to 30 days after a job is completed.':
       'काम सकिएको ३० दिनसम्म दाबी गर्न सक्नुहुन्छ।',
-  'You choose the price by choosing a bid. Each bid says whether parts are included, so you can compare fairly. The guide price is only there to help you judge what is reasonable.': 'बोली छानेर तपाईं आफैं मूल्य रोज्नुहुन्छ। हरेक बोलीमा पार्ट्स समावेश छन् कि छैनन् लेखिएको हुन्छ, त्यसैले ठीकसँग तुलना गर्न सक्नुहुन्छ। अनुमानित मूल्य उचित मूल्य बुझ्न मद्दत गर्न मात्र हो।',
+  'You choose the price by choosing a bid. Each bid says whether parts are included, so you can compare fairly.': 'बोली छानेर तपाईं आफैं मूल्य रोज्नुहुन्छ। हरेक बोलीमा पार्ट्स समावेश छन् कि छैनन् लेखिएको हुन्छ, त्यसैले ठीकसँग तुलना गर्न सक्नुहुन्छ।',
   'You pay': 'तपाईं तिर्नुहुन्छ',
   'You pay, the money is held safely, then the provider is paid': 'तपाईं तिर्नुहुन्छ, रकम सुरक्षित होल्डमा रहन्छ, अनि सेवा प्रदायकले पाउँछन्',
   'You receive {0} after the {1}% fee': '{1}% शुल्कपछि तपाईंले {0} पाउनुहुन्छ',
@@ -506,7 +501,6 @@ const nepaliText = <String, String>{
   '{0} moves from your wallet and stays on hold until the job is done. Other bids will be declined.': '{0} तपाईंको वालेटबाट जान्छ र काम नसकिएसम्म होल्डमा रहन्छ। अरू बोलीहरू अस्वीकार हुनेछन्।',
   '{0} open': '{0} खुला',
   '{0} out of 5': '५ मा {0}',
-  '{0} to {1}': '{0} देखि {1}',
   '{0} years of experience': '{0} वर्षको अनुभव',
   '{0} · {1} · Cropped and resized': '{0} · {1} · काटछाँट गरिएको',
 
@@ -1298,4 +1292,54 @@ const nepaliText = <String, String>{
   'Plumbers, electricians, cleaners and more':
       'प्लम्बर, इलेक्ट्रिसियन, सफाइकर्मी र अरू धेरै',
   'Made in Nepal': 'नेपालमा बनेको',
+
+  // Showing a problem with the camera.
+  'Show the problem': 'समस्या देखाउनुहोस्',
+  'Choose the kind of work, then take photos or a short video. Providers see them before they bid.': 'कामको प्रकार छान्नुहोस्, अनि फोटो वा छोटो भिडियो खिच्नुहोस्। सेवा प्रदायकले बोली लगाउनुअघि यी हेर्छन्।',
+  'No camera found. Choose from your gallery instead.':
+      'क्यामेरा भेटिएन। बरु ग्यालरीबाट छान्नुहोस्।',
+  'Camera access is off. Allow it in your phone settings, or choose from your gallery.': 'क्यामेरा प्रयोग गर्ने अनुमति बन्द छ। फोनको सेटिङमा अनुमति दिनुहोस्, वा ग्यालरीबाट छान्नुहोस्।',
+  'Microphone access is off, so videos cannot be recorded. Allow it in your phone settings.': 'माइक्रोफोनको अनुमति बन्द छ, त्यसैले भिडियो रेकर्ड हुन सक्दैन। फोनको सेटिङमा अनुमति दिनुहोस्।',
+  "The camera couldn't start. Choose from your gallery instead.":
+      'क्यामेरा खुलेन। बरु ग्यालरीबाट छान्नुहोस्।',
+  'This camera has no light.': 'यो क्यामेरामा बत्ती छैन।',
+  'You can add up to {0} photos.': 'तपाईं बढीमा {0} वटा फोटो थप्न सक्नुहुन्छ।',
+  "The photo wasn't taken. Try again.": 'फोटो खिचिएन। फेरि प्रयास गर्नुहोस्।',
+  'You can add up to {0} videos.':
+      'तपाईं बढीमा {0} वटा भिडियो थप्न सक्नुहुन्छ।',
+  "Recording didn't start. Try again.":
+      'रेकर्डिङ सुरु भएन। फेरि प्रयास गर्नुहोस्।',
+  "The video wasn't saved. Try again.":
+      'भिडियो सुरक्षित भएन। फेरि प्रयास गर्नुहोस्।',
+  'Light off': 'बत्ती बन्द',
+  'Light on': 'बत्ती बाल्नुहोस्',
+  'Switch camera': 'क्यामेरा फेर्नुहोस्',
+  'Get close to the problem, in good light.':
+      'राम्रो उज्यालोमा समस्याको नजिक जानुहोस्।',
+  'Show the problem and say what happens. Up to 30 seconds.':
+      'समस्या देखाउनुहोस् र के हुन्छ भन्नुहोस्। बढीमा ३० सेकेन्ड।',
+  'Recording · {0}s left': 'रेकर्ड हुँदै · {0} सेकेन्ड बाँकी',
+  'Take photo': 'फोटो खिच्नुहोस्',
+  'Stop recording': 'रेकर्डिङ रोक्नुहोस्',
+  'Start recording': 'रेकर्डिङ सुरु गर्नुहोस्',
+  'Video': 'भिडियो',
+  'Choose from gallery': 'ग्यालरीबाट छान्नुहोस्',
+  'Next': 'अर्को',
+  'Next ({0})': 'अर्को ({0})',
+  'Uploading video {0} of {1}... {2}%':
+      '{1} मध्ये {0} औं भिडियो अपलोड हुँदै... {2}%',
+  "Your job is posted, but a video didn't upload. Add it from the job.":
+      'तपाईंको काम पोस्ट भयो, तर एउटा भिडियो अपलोड भएन। कामबाट फेरि थप्नुहोस्।',
+  'Add photos and videos (optional)': 'फोटो र भिडियो थप्नुहोस् (ऐच्छिक)',
+  'Videos can be up to 30 MB. Record a shorter one.':
+      'भिडियो बढीमा ३० MB हुन सक्छ। अझ छोटो रेकर्ड गर्नुहोस्।',
+  'Play video': 'भिडियो चलाउनुहोस्',
+  'Add a video': 'भिडियो थप्नुहोस्',
+  'Add video': 'भिडियो थप्नुहोस्',
+  'Remove video': 'भिडियो हटाउनुहोस्',
+  'Videos of the problem': 'समस्याका भिडियो',
+  'Uploading video... {0}%': 'भिडियो अपलोड हुँदै... {0}%',
+  "This video couldn't be played. Check your connection.":
+      'यो भिडियो चलेन। इन्टरनेट जडान जाँच गर्नुहोस्।',
+  'Delete video': 'भिडियो मेटाउनुहोस्',
 };
