@@ -1,5 +1,3 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -51,6 +49,7 @@ class SiteScaffold extends StatelessWidget {
   const SiteScaffold({
     required this.children,
     this.flushFooter = false,
+    this.heroUnderHeader = false,
     super.key,
   });
 
@@ -59,19 +58,39 @@ class SiteScaffold extends StatelessWidget {
   /// Set when the page ends in a full-width photo that meets the footer.
   final bool flushFooter;
 
+  /// Set when the first child is a brand-sweep hero that runs up behind the
+  /// header itself, leaving room for it with [headerInset]. Other pages get
+  /// a band of the sweep behind the header.
+  final bool heroUnderHeader;
+
+  /// How far down the floating header reaches, status bar included. Read it
+  /// inside the page, below the scaffold.
+  static double headerInset(BuildContext context) =>
+      MediaQuery.paddingOf(context).top;
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: const _SiteHeader(),
-      // The page scrolls under the frosted header.
+      // The page scrolls under the floating header.
       extendBodyBehindAppBar: true,
       endDrawer: context.isWide ? null : const _SiteDrawer(),
       body: Builder(
         builder: (context) => ListView(
-          padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
+          padding: EdgeInsets.zero,
           children: [
-            const FestivalStrip(),
-            ...children,
+            if (heroUnderHeader) ...[
+              children.first,
+              const FestivalStrip(),
+              ...children.skip(1),
+            ] else ...[
+              Container(
+                height: headerInset(context),
+                decoration: BoxDecoration(gradient: context.palette.hero),
+              ),
+              const FestivalStrip(),
+              ...children,
+            ],
             _SiteFooter(flush: flushFooter),
           ],
         ),
@@ -80,106 +99,157 @@ class SiteScaffold extends StatelessWidget {
   }
 }
 
+/// A floating white bar over the brand sweep: page links on the left, the
+/// mark in the middle and account actions on the right. It stays white in
+/// dark mode too, so it reads as one solid object over the gradient.
 class _SiteHeader extends ConsumerWidget implements PreferredSizeWidget {
   const _SiteHeader();
 
+  static const _barHeight = 60.0;
+  static const _margin = 12.0;
+
   @override
-  Size get preferredSize => const Size.fromHeight(68);
+  Size get preferredSize => const Size.fromHeight(_barHeight + _margin * 2);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final signedIn = ref.watch(authControllerProvider).value != null;
-    // Frosted glass: what scrolls beneath shows through, softly blurred.
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-        child: Material(
-          color: context.colors.surface.withValues(alpha: 0.8),
-          // A thin line of the brand sweep along the bottom edge.
-          child: CustomPaint(
-            foregroundPainter: _BrandLine(context.palette.hero),
-            child: SafeArea(
-              bottom: false,
-              child: SizedBox(
-                height: 67,
-                child: PageWidth(
-                  child: Row(
-                    children: [
-                      // Shrinks rather than overflowing on small phones with
-                      // large text.
-                      Expanded(
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: Semantics(
-                            button: true,
-                            label: tr('Subidha360 home'),
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(
-                                AppTheme.radiusSm,
+    // Each page builds its own header, so reading the location once is enough.
+    final path =
+        GoRouter.maybeOf(context)?.routeInformationProvider.value.uri.path ??
+        '';
+    final wide = context.isWide;
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: _margin),
+        child: PageWidth(
+          child: Theme(
+            data: AppTheme.light(),
+            child: Builder(
+              builder: (context) {
+                final logo = Semantics(
+                  button: true,
+                  label: tr('Subidha360 home'),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                    onTap: () => context.go('/'),
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 6),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          BrandMark(size: 32),
+                          SizedBox(width: AppTheme.gapSm),
+                          Wordmark(),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+                final account = signedIn ? tr('My account') : tr('Log in');
+                void openAccount() => context.go(signedIn ? '/home' : '/login');
+
+                return Container(
+                  height: _barHeight,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF111220).withValues(alpha: 0.22),
+                        blurRadius: 28,
+                        offset: const Offset(0, 10),
+                      ),
+                    ],
+                  ),
+                  child: wide
+                      ? Row(
+                          children: [
+                            Expanded(
+                              child: _Fit(
+                                alignment: Alignment.centerLeft,
+                                children: [
+                                  for (final (label, to) in [
+                                    (tr('Services'), '/services'),
+                                    (tr('Our guarantee'), '/guarantee'),
+                                    (
+                                      tr('Become a provider'),
+                                      '/become-provider',
+                                    ),
+                                  ])
+                                    _HeaderLink(
+                                      label,
+                                      active: path.startsWith(to),
+                                      onTap: () => context.go(to),
+                                    ),
+                                ],
                               ),
-                              onTap: () => context.go('/'),
-                              child: const FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    BrandMark(size: 36),
-                                    SizedBox(width: AppTheme.gapSm + 2),
-                                    Wordmark(),
-                                  ],
+                            ),
+                            logo,
+                            Expanded(
+                              child: _Fit(
+                                alignment: Alignment.centerRight,
+                                children: [
+                                  const ThemeSwitch(compact: true),
+                                  const LanguageSwitch(),
+                                  const SizedBox(width: AppTheme.gapSm),
+                                  FilledButton.icon(
+                                    style: FilledButton.styleFrom(
+                                      minimumSize: const Size(0, 40),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: AppTheme.gapLg,
+                                      ),
+                                      shape: const StadiumBorder(),
+                                    ),
+                                    onPressed: openAccount,
+                                    icon: const Icon(
+                                      Icons.person_rounded,
+                                      size: 18,
+                                    ),
+                                    label: Text(account),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        )
+                      : Row(
+                          children: [
+                            // Shrinks rather than overflowing on small phones
+                            // with large text.
+                            Expanded(
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: logo,
                                 ),
                               ),
                             ),
-                          ),
+                            const ThemeSwitch(compact: true),
+                            const LanguageSwitch(compact: true),
+                            TextButton(
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(48, 40),
+                                shape: const StadiumBorder(),
+                              ),
+                              onPressed: openAccount,
+                              child: Text(
+                                signedIn ? tr('Account') : tr('Log in'),
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: tr('Menu'),
+                              icon: const Icon(Icons.menu_rounded),
+                              onPressed: () =>
+                                  Scaffold.of(context).openEndDrawer(),
+                            ),
+                          ],
                         ),
-                      ),
-                      if (context.isWide) ...[
-                        _HeaderLink(
-                          tr('Services'),
-                          () => context.go('/services'),
-                        ),
-                        _HeaderLink(
-                          tr('Our guarantee'),
-                          () => context.go('/guarantee'),
-                        ),
-                        _HeaderLink(
-                          tr('Become a provider'),
-                          () => context.go('/become-provider'),
-                        ),
-                        const ThemeSwitch(compact: true),
-                        const LanguageSwitch(),
-                        const SizedBox(width: AppTheme.gapMd),
-                        FilledButton(
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size(110, 44),
-                          ),
-                          onPressed: () =>
-                              context.go(signedIn ? '/home' : '/login'),
-                          child: Text(
-                            signedIn ? tr('My account') : tr('Log in'),
-                          ),
-                        ),
-                      ] else ...[
-                        const ThemeSwitch(compact: true),
-                        const LanguageSwitch(compact: true),
-                        TextButton(
-                          onPressed: () =>
-                              context.go(signedIn ? '/home' : '/login'),
-                          child: Text(signedIn ? tr('Account') : tr('Log in')),
-                        ),
-                        Builder(
-                          builder: (context) => IconButton(
-                            tooltip: tr('Menu'),
-                            icon: const Icon(Icons.menu_rounded),
-                            onPressed: () =>
-                                Scaffold.of(context).openEndDrawer(),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
+                );
+              },
             ),
           ),
         ),
@@ -188,52 +258,78 @@ class _SiteHeader extends ConsumerWidget implements PreferredSizeWidget {
   }
 }
 
+/// A row that shrinks to fit its half of the bar rather than overflowing,
+/// which matters for the longer Nepali labels.
+class _Fit extends StatelessWidget {
+  const _Fit({required this.alignment, required this.children});
+
+  final Alignment alignment;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: alignment,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: alignment,
+        child: Row(mainAxisSize: MainAxisSize.min, children: children),
+      ),
+    );
+  }
+}
+
 class _HeaderLink extends StatefulWidget {
-  const _HeaderLink(this.label, this.onTap);
+  const _HeaderLink(this.label, {required this.active, required this.onTap});
 
   final String label;
+  final bool active;
   final VoidCallback onTap;
 
   @override
   State<_HeaderLink> createState() => _HeaderLinkState();
 }
 
-/// Under a mouse the link turns brand blue and an underline slides in.
+/// The page you are on sits in a soft pill; under a mouse the others get a
+/// fainter one.
 class _HeaderLinkState extends State<_HeaderLink> {
   var _hover = false;
 
   @override
   Widget build(BuildContext context) {
-    final colour = _hover ? context.colors.primary : context.colors.onSurface;
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: TextButton(
-        style: TextButton.styleFrom(
-          foregroundColor: colour,
-          overlayColor: Colors.transparent,
-        ),
-        onPressed: widget.onTap,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AnimatedDefaultTextStyle(
+    final colors = context.colors;
+    final on = widget.active || _hover;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: Semantics(
+          button: true,
+          selected: widget.active,
+          child: GestureDetector(
+            onTap: widget.onTap,
+            child: AnimatedContainer(
               duration: const Duration(milliseconds: 180),
-              style: context.text.titleSmall!.copyWith(color: colour),
-              child: Text(widget.label),
-            ),
-            const SizedBox(height: 3),
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
-              height: 2,
-              width: _hover ? 28 : 0,
+              curve: Curves.easeOut,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
               decoration: BoxDecoration(
-                color: context.colors.primary,
-                borderRadius: BorderRadius.circular(2),
+                color: widget.active
+                    ? colors.primaryContainer
+                    : _hover
+                    ? colors.primaryContainer.withValues(alpha: 0.55)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                widget.label,
+                style: context.text.titleSmall!.copyWith(
+                  color: on ? colors.onPrimaryContainer : colors.onSurface,
+                ),
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -396,19 +492,4 @@ class _CompanyLine extends ConsumerWidget {
       ),
     );
   }
-}
-
-class _BrandLine extends CustomPainter {
-  const _BrandLine(this.gradient);
-
-  final Gradient gradient;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final line = Rect.fromLTWH(0, size.height - 3, size.width, 3);
-    canvas.drawRect(line, Paint()..shader = gradient.createShader(line));
-  }
-
-  @override
-  bool shouldRepaint(_BrandLine old) => old.gradient != gradient;
 }

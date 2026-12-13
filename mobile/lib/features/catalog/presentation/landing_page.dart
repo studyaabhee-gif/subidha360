@@ -24,6 +24,7 @@ class LandingPage extends ConsumerWidget {
     final catalog = ref.watch(catalogProvider).value ?? const [];
     return SiteScaffold(
       flushFooter: true,
+      heroUnderHeader: true,
       children: [
         _Hero(catalog: catalog),
         _Section(
@@ -139,6 +140,8 @@ class _Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final wide = context.isWide;
+    // The sweep runs up behind the floating header, so leave room for it.
+    final inset = SiteScaffold.headerInset(context);
     // On computers the words sit right on the brand sweep, so they are white.
     // On phones they sit on a white panel below the photo.
     final Color? ink = wide ? Colors.white : null;
@@ -198,7 +201,7 @@ class _Hero extends StatelessWidget {
       return DecoratedBox(
         decoration: BoxDecoration(gradient: context.palette.hero),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 64),
+          padding: EdgeInsets.only(top: inset + 48, bottom: 64),
           child: PageWidth(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
@@ -245,13 +248,13 @@ class _Hero extends StatelessWidget {
       );
     }
     return Container(
-      constraints: const BoxConstraints(minHeight: 520),
+      constraints: BoxConstraints(minHeight: 520 + inset),
       // The brand sweep shows around the white panel under the photo.
       decoration: BoxDecoration(gradient: context.palette.hero),
       child: Stack(
         children: [
           Positioned(
-            top: 0,
+            top: inset,
             left: 0,
             right: 0,
             // On phones the photo is its own block, so the panel below
@@ -267,7 +270,7 @@ class _Hero extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.only(top: 244, bottom: AppTheme.gapXl),
+            padding: EdgeInsets.only(top: inset + 244, bottom: AppTheme.gapXl),
             child: PageWidth(child: PhotoPanel(child: copy)),
           ),
         ],
