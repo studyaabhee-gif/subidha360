@@ -49,3 +49,8 @@ app.*.map.json
 
 # Rendered screen previews
 test/previews/out/
+
+# Firebase settings for push notifications (docs/push-notifications.md).
+# Not secret, but kept out of git so code scanners do not flag the API key.
+android/app/google-services.json
+ios/Runner/GoogleService-Info.plist

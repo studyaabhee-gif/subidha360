@@ -341,11 +341,14 @@ class _BalanceCard extends StatelessWidget {
       padding: const EdgeInsets.all(AppTheme.gapXl),
       decoration: BoxDecoration(
         color: context.palette.heroEnd,
-        image: const DecorationImage(
-          image: AssetImage(Photos.himalaya),
+        image: DecorationImage(
+          image: const AssetImage(Photos.himalaya),
           fit: BoxFit.cover,
-          alignment: Alignment(0.4, 0.4),
-          colorFilter: ColorFilter.mode(AppTheme.heroTint, BlendMode.srcATop),
+          alignment: const Alignment(0.4, 0.4),
+          colorFilter: ColorFilter.mode(
+            context.palette.photoTint,
+            BlendMode.srcATop,
+          ),
         ),
         borderRadius: BorderRadius.circular(AppTheme.radiusLg),
       ),
@@ -374,7 +377,8 @@ class _BalanceCard extends StatelessWidget {
           FilledButton.icon(
             style: FilledButton.styleFrom(
               backgroundColor: onHero,
-              foregroundColor: context.colors.primary,
+              // The card's own ink: primary is a pale lavender in dark mode.
+              foregroundColor: context.palette.heroMid,
               minimumSize: const Size(0, 44),
             ),
             onPressed: onWithdraw,

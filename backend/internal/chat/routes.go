@@ -29,6 +29,7 @@ func (s *Service) Routes(mux *http.ServeMux, a *auth.Service) {
 	mux.Handle("POST /v1/chats/{id}/files", a.Require(s.handleUpload))
 	mux.Handle("GET /v1/chats/{id}/files/{fid}", a.Require(s.handleFile))
 	mux.Handle("POST /v1/chats/{id}/read", a.Require(s.handleRead))
+	mux.Handle("POST /v1/chats/{id}/call", a.Require(s.handleCallSignal))
 	mux.Handle("PUT /v1/chats/{id}/block", a.Require(s.handleBlock(true)))
 	mux.Handle("DELETE /v1/chats/{id}/block", a.Require(s.handleBlock(false)))
 	mux.Handle("PUT /v1/chats/{id}/mute", a.Require(s.handleMute(true)))
@@ -253,4 +254,24 @@ func (s *Service) handleMute(muted bool) http.HandlerFunc {
 		}
 		httpx.JSON(w, http.StatusOK, v)
 	}
+}
+
+// handleCallSignal takes the few call signals a phone sends while the app is
+// closed and has no live connection: that it is ringing, or that the person
+// declined from the phone's incoming-call screen.
+func (s *Service) handleCallSignal(w http.ResponseWriter, r *http.Request) {
+	var sig callSignal
+	if err := httpx.Decode(w, r, &sig); err != nil {
+		httpx.Error(w, err)
+		return
+	}
+	if sig.Action != "ringing" && sig.Action != "decline" {
+		httpx.Error(w, apperr.BadRequest("invalid_call", "only ringing and decline can be sent this way"))
+		return
+	}
+	if err := s.relayCall(r.Context(), auth.UserID(r.Context()), r.PathValue("id"), sig); err != nil {
+		httpx.Error(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

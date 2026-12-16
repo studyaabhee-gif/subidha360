@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"slices"
+	"strconv"
 	"sync"
 	"time"
 
@@ -89,8 +91,15 @@ func (s *Service) allowed(ctx context.Context, userID, convID string, fresh bool
 }
 
 // Call signals. The two apps set up the call between themselves; the server
-// only passes these on, so it never hears the call.
-var callActions = []string{"offer", "answer", "ice", "ringing", "end", "decline", "busy"}
+// only passes these on, so it never hears the call. "ready" asks the caller to
+// send the offer again, for a phone that was closed when the call started, and
+// "reoffer" is that offer, which reaches the other phone as an ordinary offer
+// without ringing it again.
+// "cancel" is the caller giving up before anyone answered.
+var callActions = []string{"offer", "answer", "ice", "ringing", "end", "decline", "busy", "ready", "reoffer", "cancel"}
+
+// RingFor is how long a call rings. The apps give up after the same time.
+const RingFor = 45 * time.Second
 
 type callSignal struct {
 	Action string          `json:"action"`
@@ -113,43 +122,111 @@ func (s *Service) HandleClient(ctx context.Context, userID string, in realtime.I
 		return nil
 	case "call":
 		var sig callSignal
-		if err := json.Unmarshal(in.Data, &sig); err != nil || !slices.Contains(callActions, sig.Action) || sig.CallID == "" || len(sig.CallID) > 64 {
+		if err := json.Unmarshal(in.Data, &sig); err != nil {
 			return apperr.BadRequest("invalid_call", "the call signal is not valid")
 		}
-		// Starting a call always checks afresh, so a new block applies at once.
-		c, err := s.allowed(ctx, userID, in.Conv, sig.Action == "offer")
-		if err != nil {
-			return err
-		}
-		other := c.other(userID)
-		s.live.Publish(ctx, realtime.Event{Type: "call", Data: map[string]any{
-			"conv_id": c.ID, "job_id": c.job(), "from": userID, "action": sig.Action,
-			"call_id": sig.CallID, "sdp": sig.SDP, "candidate": sig.ICE,
-		}}, other)
-		if sig.Action == "offer" && !s.live.Online(ctx, other) {
-			return s.callNote(ctx, userID, c)
-		}
-		return nil
+		return s.relayCall(ctx, userID, in.Conv, sig)
 	}
 	return apperr.BadRequest("unknown_message", "unknown message type")
 }
 
-// callNote asks someone without the app open to open it for a call.
-func (s *Service) callNote(ctx context.Context, callerID string, c *Conversation) error {
-	names, err := s.users.Names(ctx, []string{callerID})
+// relayCall passes a call signal to the other person in the chat, and rings
+// their phone for a new call.
+func (s *Service) relayCall(ctx context.Context, userID, convID string, sig callSignal) error {
+	if !slices.Contains(callActions, sig.Action) || sig.CallID == "" || len(sig.CallID) > 64 {
+		return apperr.BadRequest("invalid_call", "the call signal is not valid")
+	}
+	// Starting a call always checks afresh, so a new block applies at once.
+	c, err := s.allowed(ctx, userID, convID, sig.Action == "offer")
 	if err != nil {
 		return err
 	}
-	who := names[callerID]
-	if who == "" {
-		who = "Someone"
+	other := c.other(userID)
+	action := sig.Action
+	switch action {
+	case "cancel":
+		// Apps from before "cancel" existed know it as "end".
+		action = "end"
+	case "reoffer":
+		action = "offer"
 	}
-	body := who + " is calling you about a job. Open the app to answer."
+	s.live.Publish(ctx, realtime.Event{Type: "call", Data: map[string]any{
+		"conv_id": c.ID, "job_id": c.job(), "from": userID, "action": action,
+		"call_id": sig.CallID, "sdp": sig.SDP, "candidate": sig.ICE,
+	}}, other)
+
+	switch sig.Action {
+	case "offer":
+		who, err := s.callerName(ctx, userID)
+		if err != nil {
+			return err
+		}
+		// Always, not only when the app is closed: an app in the background
+		// is still connected but cannot ring on its own.
+		s.ring(ctx, other, notify.Ring{
+			Title: "Incoming call", Body: who + " is calling you.",
+			Data: s.ringData("call.ring", sig.CallID, c, who), TTL: RingFor,
+		})
+		if !s.live.Online(ctx, other) {
+			return s.callNote(ctx, other, who, c)
+		}
+	case "cancel":
+		who, err := s.callerName(ctx, userID)
+		if err != nil {
+			return err
+		}
+		s.ring(ctx, other, notify.Ring{
+			Title: "Missed call", Body: "You missed a call from " + who + ".",
+			Data: s.ringData("call.cancel", sig.CallID, c, who), TTL: RingFor,
+		})
+	}
+	return nil
+}
+
+func (s *Service) callerName(ctx context.Context, callerID string) (string, error) {
+	names, err := s.users.Names(ctx, []string{callerID})
+	if err != nil {
+		return "", err
+	}
+	if who := names[callerID]; who != "" {
+		return who, nil
+	}
+	return "Someone", nil
+}
+
+func (s *Service) ringData(kind, callID string, c *Conversation, who string) map[string]string {
+	data := map[string]string{
+		"type": kind, "call_id": callID, "conv_id": c.ID, "caller": who,
+		// Lets the phone ignore a ring that reached it too late.
+		"sent_at": strconv.FormatInt(s.now().UnixMilli(), 10),
+	}
+	if j := c.job(); j != "" {
+		data["job_id"] = j
+	}
+	return data
+}
+
+// ring sends a call push without holding up the caller's connection.
+func (s *Service) ring(ctx context.Context, userID string, r notify.Ring) {
+	ctx = context.WithoutCancel(ctx)
+	go func() {
+		ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+		defer cancel()
+		if err := s.notify.SendRing(ctx, userID, r); err != nil {
+			slog.Warn("call push", "user", userID, "err", err)
+		}
+	}()
+}
+
+// callNote leaves a note in the inbox of someone who did not have the app
+// open. The ring push is what reaches their phone.
+func (s *Service) callNote(ctx context.Context, calleeID, who string, c *Conversation) error {
+	body := who + " called you about a job."
 	if c.Direct {
-		body = who + " is calling you. Open the app to answer."
+		body = who + " called you."
 	}
-	err = s.notify.Enqueue(ctx, notify.Message{
-		UserID: c.other(callerID), JobID: c.job(), Type: noteCall, Title: "Incoming call",
+	err := s.notify.Record(ctx, notify.Message{
+		UserID: calleeID, JobID: c.job(), Type: noteCall, Title: "Incoming call",
 		Body: body, GroupKey: "call:" + c.ID,
 	})
 	if err != nil {

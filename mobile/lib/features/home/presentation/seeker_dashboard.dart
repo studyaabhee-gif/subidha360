@@ -350,9 +350,7 @@ class _WalletCard extends ConsumerWidget {
           onTap: onOpen,
           child: Ink(
             padding: const EdgeInsets.all(AppTheme.gapLg + 4),
-            decoration: BoxDecoration(
-              gradient: context.palette.hero,
-            ),
+            decoration: BoxDecoration(gradient: context.palette.hero),
             child: Row(
               children: [
                 Expanded(

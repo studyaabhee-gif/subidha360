@@ -216,6 +216,11 @@ const nepaliText = <String, String>{
   'Not now': 'अहिले होइन',
   'Nothing here yet': 'यहाँ अहिलेसम्म केही छैन',
   'Nyatapola Temple': 'न्यातपोल मन्दिर',
+  'Open': 'खोल्नुहोस्',
+  'Subidha360 call': 'Subidha360 कल',
+  'Incoming calls': 'आउने कलहरू',
+  'Missed calls': 'छुटेका कलहरू',
+  'The call could not be connected.': 'कल जोड्न सकिएन।',
   'Open for bids': 'बोलीका लागि खुला',
   'Open jobs': 'खुला काम',
   'Open photo': 'फोटो खोल्नुहोस्',
@@ -1342,4 +1347,7 @@ const nepaliText = <String, String>{
   "This video couldn't be played. Check your connection.":
       'यो भिडियो चलेन। इन्टरनेट जडान जाँच गर्नुहोस्।',
   'Delete video': 'भिडियो मेटाउनुहोस्',
+  'ID-checked providers': 'परिचय जाँच गरिएका सेवा प्रदायक',
+  'Pay only when it is done': 'काम सकिएपछि मात्र भुक्तानी',
+  'From problem to fixed, in four steps': 'समस्यादेखि समाधानसम्म, चार चरणमा',
 };

@@ -11,19 +11,24 @@ extension ContextHelpers on BuildContext {
   AppPalette get palette => Theme.of(this).extension<AppPalette>()!;
 
   /// A short message that slides up from the bottom, with an icon and colour
-  /// for what it means.
-  void showMessage(String message, {Tone tone = Tone.success}) {
+  /// for what it means. [action] adds a button, such as Open.
+  void showMessage(
+    String message, {
+    Tone tone = Tone.success,
+    SnackBarAction? action,
+  }) {
     final (icon, accent) = switch (tone) {
       Tone.success => (Icons.check_circle_rounded, const Color(0xFF3DDC84)),
       Tone.danger => (Icons.error_rounded, const Color(0xFFFF6B7D)),
       Tone.warning => (Icons.warning_amber_rounded, AppTheme.marigold),
-      _ => (Icons.info_rounded, const Color(0xFFB7B0F2)),
+      _ => (Icons.info_rounded, const Color(0xFFAEC3FF)),
     };
     ScaffoldMessenger.of(this)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          backgroundColor: const Color(0xFF1E1F33),
+          backgroundColor: palette.snackbar,
+          action: action,
           content: Row(
             children: [
               Icon(icon, color: accent, size: 22),

@@ -12,10 +12,8 @@ import '../../../core/widgets/ui.dart';
 import '../../auth/providers/auth_controller.dart';
 import '../../chat/presentation/chats_screen.dart';
 import '../../jobs/presentation/my_jobs_tab.dart';
-import '../../notifications/data/notification_repository.dart';
 import '../../notifications/presentation/inbox_tab.dart';
 import '../../wallet/presentation/wallet_tab.dart';
-import '../data/account_api.dart';
 import 'dashboard_widgets.dart';
 import 'profile_tab.dart';
 import 'provider_dashboard.dart';
@@ -50,12 +48,6 @@ const _seekerTabs = <_Destination>[
     title: 'Wallet',
   ),
   (
-    icon: Icons.notifications_none_rounded,
-    selected: Icons.notifications_rounded,
-    label: 'Inbox',
-    title: 'Notifications',
-  ),
-  (
     icon: Icons.person_outline_rounded,
     selected: Icons.person_rounded,
     label: 'Profile',
@@ -83,21 +75,12 @@ const _providerTabs = <_Destination>[
     title: 'My work',
   ),
   (
-    icon: Icons.notifications_none_rounded,
-    selected: Icons.notifications_rounded,
-    label: 'Inbox',
-    title: 'Notifications',
-  ),
-  (
     icon: Icons.person_outline_rounded,
     selected: Icons.person_rounded,
     label: 'Profile',
     title: 'Profile',
   ),
 ];
-
-/// The inbox sits at the same place for both roles.
-const _inboxTab = 3;
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({this.initialTab = 0, super.key});
@@ -111,21 +94,7 @@ class HomeScreen extends ConsumerStatefulWidget {
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   late var _tab = widget.initialTab;
 
-  Future<void> _select(int index) async {
-    setState(() => _tab = index);
-    if (index == _inboxTab) {
-      // Opening the inbox counts as reading it. The list loads first, so the
-      // new ones still show as new during this visit.
-      try {
-        ref.invalidate(inboxProvider);
-        await ref.read(inboxProvider.future);
-        await ref.read(accountApiProvider).markRead();
-      } catch (_) {
-        // The badge simply stays until next time.
-      }
-      ref.invalidate(unreadCountProvider);
-    }
-  }
+  void _select(int index) => setState(() => _tab = index);
 
   @override
   Widget build(BuildContext context) {
@@ -136,7 +105,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         canProvide && ref.watch(activeRoleProvider) == UiRole.provider;
     // Switching role starts on Home, since the tabs differ.
     ref.listen(activeRoleProvider, (_, _) => setState(() => _tab = 0));
-    final unread = ref.watch(unreadCountProvider).value ?? 0;
     final tabs = isProvider ? _providerTabs : _seekerTabs;
     final wide = context.isWide;
 
@@ -145,23 +113,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ProviderDashboard(onOpenTab: _select),
             const _Narrow(child: JobFeedTab(only: ProviderView.open)),
             const _Narrow(child: JobFeedTab(only: ProviderView.mine)),
-            const _Narrow(child: InboxTab()),
             const _Narrow(child: ProfileTab()),
           ]
         : [
             SeekerDashboard(onOpenTab: _select),
             const _Narrow(child: MyJobsTab()),
             const _Narrow(child: WalletTab()),
-            const _Narrow(child: InboxTab()),
             const _Narrow(child: ProfileTab()),
           ];
     final body = IndexedStack(index: _tab, children: pages);
 
-    Widget icon(_Destination d, int i, {required bool selected}) {
-      final glyph = Icon(selected ? d.selected : d.icon);
-      if (i != _inboxTab || unread == 0) return glyph;
-      return Badge.count(count: unread, child: glyph);
-    }
+    Widget icon(_Destination d, int i, {required bool selected}) =>
+        Icon(selected ? d.selected : d.icon);
 
     if (wide) {
       return Scaffold(
@@ -207,6 +170,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               )
             : Text(tr(tabs[_tab].title)),
         actions: [
+          const InboxButton(),
           const ChatsButton(),
           IconButton(
             tooltip: tr('Services'),
@@ -277,6 +241,9 @@ class _CameraButton extends StatelessWidget {
         child: Semantics(
           button: true,
           label: tr('Show the problem'),
+          // The bar treats every slot as a tab, and a tab needs its own tap
+          // action: the InkWell's is hidden by excludeSemantics.
+          onTap: () => context.push('/jobs/camera'),
           excludeSemantics: true,
           // The one place the full brand sweep sits in the bar, so the
           // camera reads as the app's signature action.
@@ -353,6 +320,8 @@ class _TopBar extends StatelessWidget {
       child: Row(
         children: [
           Expanded(child: Text(title, style: context.text.titleLarge)),
+          const InboxButton(label: true),
+          const SizedBox(width: AppTheme.gapSm),
           const ChatsButton(label: true),
           const SizedBox(width: AppTheme.gapSm),
           TextButton.icon(

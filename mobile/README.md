@@ -131,10 +131,19 @@ background on phones needs extra permissions and isn't built.
 
 ## Logo and icons
 
-The master logo is `assets/brand/logo.svg`. The app icons for Android, iOS
-and the web were rendered from it; if the logo changes, render them again at
-every size listed in `ios/Runner/Assets.xcassets/AppIcon.appiconset`,
-`android/app/src/main/res/mipmap-*` and `web/icons`.
+The logo comes from the designer's web app logo kit. `assets/brand/logo-horizontal.png`
+is their 1600 px logo with the name. The mark on its own was cut from it into
+`assets/brand/logo.png` (for light backgrounds), and brightened into
+`assets/brand/logo-dark.png` (for dark ones). The name is set in Poppins Medium.
+
+Every app icon for Android, iOS and the web is drawn from `logo.png`: the mark
+on a white tile, or a white circle on Android. If the logo changes, replace both
+files, copy them to `web/icons/logo.png` and `logo-dark.png` for the web loading
+screen, and run `flutter test tool/make_icons_test.dart`.
+
+The mark is only 340 px across, so the 512 px and 1024 px icons are enlarged and
+a little soft. A 1024 px or SVG export of the mark from the designer, with a
+separate dark version, would fix that.
 
 ## Legal pages
 

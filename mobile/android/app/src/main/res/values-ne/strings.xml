@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="alerts_channel_name">काम, सन्देश र कल</string>
+    <string name="alerts_channel_description">तपाईंका कामका अपडेट, नयाँ सन्देश र आउने कलहरू।</string>
+</resources>

@@ -9,6 +9,7 @@ import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_mode.dart';
 import 'core/widgets/intro_gate.dart';
+import 'features/notifications/push.dart';
 
 import 'core/l10n/tr.dart';
 
@@ -20,6 +21,8 @@ class App extends ConsumerWidget {
     final language = ref.watch(languageProvider);
     // Listens for incoming calls on any screen while signed in.
     ref.watch(callManagerProvider);
+    // Registers this phone for push notifications while signed in.
+    ref.watch(pushControllerProvider);
     return IntroGate(
       child: MaterialApp.router(
         // A new key rebuilds every screen in the chosen language.

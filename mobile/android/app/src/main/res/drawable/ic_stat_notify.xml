@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The small icon on push notifications: the logo's S inside a circular
+     arrow, as a flat white shape, as Android requires. The tint comes from
+     notification_accent. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- The ring, from the arrow at the top left round to the bottom left. -->
+    <path
+        android:pathData="M4.6,9.4 L6.6,7.4 A8,8 0 1,1 5.6,16.4"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- The arrowhead, pointing down and left. -->
+    <path
+        android:pathData="M3.6,5.6 L3.6,10.4 L8.4,10.4"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- The S. -->
+    <path
+        android:pathData="M15.4,9.2 C14.6,8.2 13.1,7.9 11.9,8.4 C10.4,9 10.4,10.8 11.8,11.5 L13.6,12.4 C15.1,13.2 14.9,15.3 13.3,15.9 C12.1,16.4 10.6,16 9.7,15"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

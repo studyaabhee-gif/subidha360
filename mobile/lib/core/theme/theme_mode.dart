@@ -51,7 +51,14 @@ class ThemeSwitch extends ConsumerWidget {
     final mode = ref.watch(themeModeProvider);
     final controller = ref.read(themeModeProvider.notifier);
     if (compact) {
-      final dark = Theme.of(context).brightness == Brightness.dark;
+      // Read the chosen mode, not Theme.of: the site header forces a light
+      // theme on its white bar, which would always report light here.
+      final dark = switch (mode) {
+        ThemeMode.dark => true,
+        ThemeMode.light => false,
+        ThemeMode.system =>
+          MediaQuery.platformBrightnessOf(context) == Brightness.dark,
+      };
       return IconButton(
         tooltip: dark ? tr('Light') : tr('Dark'),
         onPressed: () =>

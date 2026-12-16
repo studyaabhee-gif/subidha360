@@ -149,13 +149,8 @@ class _Hero extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       // Each line rises in just after the one before it.
       children: [
-        Reveal(
-          child: Pill(
-            label: tr('Built for homes in Nepal'),
-            tone: Tone.warning,
-          ),
-        ),
-        const SizedBox(height: AppTheme.gapLg + 4),
+        Reveal(child: _HeroEyebrow(onBrand: wide)),
+        const SizedBox(height: AppTheme.gapLg),
         Reveal(
           index: 1,
           offset: 30,
@@ -164,8 +159,11 @@ class _Hero extends StatelessWidget {
             style:
                 (wide ? context.text.displaySmall : context.text.headlineLarge)!
                     .copyWith(
-                      fontSize: wide ? 50 : null,
-                      height: 1.08,
+                      fontSize: wide ? 54 : null,
+                      height: 1.04,
+                      letterSpacing: appLanguage == AppLanguage.english
+                          ? -1.2
+                          : 0,
                       color: ink,
                     ),
           ),
@@ -189,6 +187,8 @@ class _Hero extends StatelessWidget {
           index: 3,
           child: _HeroSearch(catalog: catalog, onBrand: wide),
         ),
+        const SizedBox(height: AppTheme.gapXl),
+        Reveal(index: 4, child: _Promises(onBrand: wide)),
       ],
     );
 
@@ -200,50 +200,66 @@ class _Hero extends StatelessWidget {
       // people in it, however wide the window is.
       return DecoratedBox(
         decoration: BoxDecoration(gradient: context.palette.hero),
-        child: Padding(
-          padding: EdgeInsets.only(top: inset + 48, bottom: 64),
-          child: PageWidth(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(flex: 11, child: copy),
-                const SizedBox(width: 56),
-                Expanded(
-                  flex: 10,
-                  child: Padding(
-                    // Room for the bids card to hang off the frame's corner.
-                    padding: const EdgeInsets.only(bottom: 190),
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(28),
-                          child: AspectRatio(
-                            aspectRatio: 1.4,
-                            child: KenBurns(
-                              zoom: 0.06,
-                              child: AppPhoto(
-                                Photos.homeVisit,
-                                alt: photoAlt,
-                                // Keeps both the customer and the provider.
-                                alignment: const Alignment(-0.1, -0.2),
+        child: Column(
+          children: [
+            Padding(
+              padding: EdgeInsets.only(top: inset + 48, bottom: AppTheme.gapXl),
+              child: PageWidth(
+                child: Row(
+                  // The headline starts level with the photo, not floating
+                  // halfway down the hanging card.
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      flex: 11,
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: AppTheme.gapXl),
+                        child: copy,
+                      ),
+                    ),
+                    const SizedBox(width: 56),
+                    Expanded(
+                      flex: 10,
+                      child: Padding(
+                        // Room for the bids card to hang off the frame's corner.
+                        padding: const EdgeInsets.only(bottom: 150),
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(28),
+                              child: AspectRatio(
+                                aspectRatio: 1.4,
+                                child: KenBurns(
+                                  zoom: 0.06,
+                                  child: AppPhoto(
+                                    Photos.homeVisit,
+                                    alt: photoAlt,
+                                    // Keeps both the customer and the provider.
+                                    alignment: const Alignment(-0.1, -0.2),
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
+                            // Inside the frame's left edge, so it keeps clear of
+                            // the search box.
+                            const Positioned(
+                              left: AppTheme.gapXl,
+                              bottom: -150,
+                              width: 360,
+                              child: _BidPreview(),
+                            ),
+                          ],
                         ),
-                        const Positioned(
-                          left: -40,
-                          bottom: -190,
-                          width: 330,
-                          child: _BidPreview(),
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
+            const SizedBox(height: AppTheme.gapSm),
+            const _HeroSkyline(height: 110),
+          ],
         ),
       );
     }
@@ -270,13 +286,145 @@ class _Hero extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: EdgeInsets.only(top: inset + 244, bottom: AppTheme.gapXl),
+            padding: EdgeInsets.only(top: inset + 244, bottom: 80),
             child: PageWidth(child: PhotoPanel(child: copy)),
+          ),
+          const Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: _HeroSkyline(height: 70),
           ),
         ],
       ),
     );
   }
+}
+
+/// The hero ends in the Himalaya, in the colour of the page below, so the
+/// brand sweep gives way to the page instead of stopping in a straight line.
+class _HeroSkyline extends StatelessWidget {
+  const _HeroSkyline({required this.height});
+
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      // Overlaps the page by a pixel, so no seam shows where they meet.
+      child: Transform.translate(
+        offset: const Offset(0, 1),
+        child: SizedBox(
+          height: height,
+          width: double.infinity,
+          child: CustomPaint(painter: _RangePainter(context.palette.page)),
+        ),
+      ),
+    );
+  }
+}
+
+/// Three ranges for depth: a faint far one catching the light, a middle one
+/// half dissolved into the page, and the near one in the page colour.
+class _RangePainter extends CustomPainter {
+  const _RangePainter(this.page);
+
+  final Color page;
+
+  // Peaks as (x, height) fractions, drawn from the Annapurna and Langtang
+  // outlines and simplified, so they read as real mountains, not a zigzag.
+  static const _far = [
+    (0.0, 0.50),
+    (0.04, 0.58),
+    (0.07, 0.54),
+    (0.11, 0.70),
+    (0.13, 0.66),
+    (0.17, 0.82),
+    (0.20, 0.74),
+    (0.23, 0.78),
+    (0.27, 0.62),
+    (0.31, 0.68),
+    (0.35, 0.60),
+    (0.40, 0.76),
+    (0.43, 0.88),
+    (0.45, 1.00),
+    (0.48, 0.86),
+    (0.52, 0.80),
+    (0.55, 0.70),
+    (0.60, 0.64),
+    (0.64, 0.72),
+    (0.68, 0.84),
+    (0.71, 0.78),
+    (0.75, 0.66),
+    (0.80, 0.70),
+    (0.84, 0.62),
+    (0.89, 0.74),
+    (0.93, 0.66),
+    (0.97, 0.58),
+    (1.0, 0.54),
+  ];
+  static const _mid = [
+    (0.0, 0.34),
+    (0.05, 0.42),
+    (0.09, 0.36),
+    (0.14, 0.50),
+    (0.18, 0.44),
+    (0.24, 0.36),
+    (0.29, 0.46),
+    (0.33, 0.40),
+    (0.38, 0.30),
+    (0.44, 0.38),
+    (0.50, 0.48),
+    (0.55, 0.40),
+    (0.61, 0.34),
+    (0.66, 0.44),
+    (0.72, 0.52),
+    (0.77, 0.42),
+    (0.82, 0.36),
+    (0.88, 0.46),
+    (0.94, 0.38),
+    (1.0, 0.42),
+  ];
+  static const _near = [
+    (0.0, 0.18),
+    (0.08, 0.24),
+    (0.16, 0.16),
+    (0.26, 0.22),
+    (0.36, 0.14),
+    (0.47, 0.20),
+    (0.58, 0.12),
+    (0.69, 0.21),
+    (0.80, 0.15),
+    (0.91, 0.22),
+    (1.0, 0.16),
+  ];
+
+  Path _ridge(Size size, List<(double, double)> points) {
+    final path = Path()..moveTo(0, size.height);
+    for (final (x, y) in points) {
+      path.lineTo(x * size.width, size.height * (1 - y));
+    }
+    return path
+      ..lineTo(size.width, size.height)
+      ..close();
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas
+      ..drawPath(
+        _ridge(size, _far),
+        Paint()..color = Colors.white.withValues(alpha: 0.07),
+      )
+      ..drawPath(
+        _ridge(size, _mid),
+        Paint()..color = page.withValues(alpha: 0.28),
+      )
+      ..drawPath(_ridge(size, _near), Paint()..color = page);
+  }
+
+  @override
+  bool shouldRepaint(_RangePainter old) => old.page != page;
 }
 
 /// Search that takes the person's own words, not a category name.
@@ -389,41 +537,175 @@ class _HeroSearchState extends State<_HeroSearch> {
           ),
         ],
         const SizedBox(height: AppTheme.gapMd),
-        Wrap(
-          spacing: AppTheme.gapSm,
-          runSpacing: AppTheme.gapSm,
-          children: [
-            for (final example in _examples)
-              Material(
-                color: widget.onBrand
-                    ? Colors.white.withValues(alpha: 0.16)
-                    : context.colors.primaryContainer,
-                shape: StadiumBorder(
-                  side: widget.onBrand
-                      ? BorderSide(color: Colors.white.withValues(alpha: 0.3))
-                      : BorderSide.none,
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => _search(example),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppTheme.gapMd + 2,
-                      vertical: AppTheme.gapSm,
-                    ),
-                    child: Text(
-                      tr(example),
-                      style: context.text.labelMedium!.copyWith(
-                        color: widget.onBrand
-                            ? Colors.white
-                            : context.colors.onPrimaryContainer,
-                      ),
+        // A quiet line of real searches, rather than a cloud of chips that
+        // competes with the search box.
+        Builder(
+          builder: (context) {
+            final base = widget.onBrand
+                ? Colors.white
+                : context.colors.onSurface;
+            final soft = widget.onBrand
+                ? Colors.white.withValues(alpha: 0.72)
+                : context.palette.muted;
+            final style = context.text.bodySmall!.copyWith(fontSize: 13.5);
+            return Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              runSpacing: 2,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(right: AppTheme.gapSm),
+                  child: Text(
+                    tr('Popular'),
+                    style: style.copyWith(
+                      color: soft,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
-              ),
-          ],
+                // Each link carries its separator, so a line never starts
+                // with a dot.
+                for (final (i, example) in _examples.take(4).indexed)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _QuietLink(
+                        tr(example),
+                        style: style.copyWith(color: base),
+                        onTap: () => _search(example),
+                      ),
+                      if (i < 3)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          child: Text('·', style: style.copyWith(color: soft)),
+                        ),
+                    ],
+                  ),
+              ],
+            );
+          },
         ),
+      ],
+    );
+  }
+}
+
+/// Text that underlines under a mouse: a link, not a button.
+class _QuietLink extends StatefulWidget {
+  const _QuietLink(this.label, {required this.style, required this.onTap});
+
+  final String label;
+  final TextStyle style;
+  final VoidCallback onTap;
+
+  @override
+  State<_QuietLink> createState() => _QuietLinkState();
+}
+
+class _QuietLinkState extends State<_QuietLink> {
+  var _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      link: true,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: Padding(
+            // A comfortable target without visible padding.
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Text(
+              widget.label,
+              style: widget.style.copyWith(
+                fontWeight: FontWeight.w600,
+                decoration: TextDecoration.underline,
+                decorationColor: widget.style.color!.withValues(
+                  alpha: _hover ? 0.9 : 0.35,
+                ),
+                decorationThickness: 1.4,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The small line above the headline: a marigold rule and a short label,
+/// in place of a badge.
+class _HeroEyebrow extends StatelessWidget {
+  const _HeroEyebrow({required this.onBrand});
+
+  final bool onBrand;
+
+  @override
+  Widget build(BuildContext context) {
+    final colour = onBrand
+        ? Colors.white.withValues(alpha: 0.86)
+        : context.colors.secondary;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 22,
+          height: 2,
+          decoration: BoxDecoration(
+            color: AppTheme.marigold,
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ),
+        const SizedBox(width: AppTheme.gapSm + 2),
+        Text(
+          appLanguage == AppLanguage.english
+              ? tr('Built for homes in Nepal').toUpperCase()
+              : tr('Built for homes in Nepal'),
+          style: context.text.labelMedium!.copyWith(
+            color: colour,
+            fontWeight: FontWeight.w700,
+            letterSpacing: appLanguage == AppLanguage.english ? 1.4 : 0,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Three things the service actually does, set as a quiet row of facts
+/// rather than marketing badges.
+class _Promises extends StatelessWidget {
+  const _Promises({required this.onBrand});
+
+  final bool onBrand;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = onBrand ? Colors.white : context.colors.onSurface;
+    final icon = onBrand ? AppTheme.marigold : context.colors.secondary;
+    Widget item(IconData glyph, String label) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(glyph, size: 18, color: icon),
+        const SizedBox(width: AppTheme.gapSm),
+        Text(
+          label,
+          style: context.text.labelLarge!.copyWith(
+            color: text,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+    return Wrap(
+      spacing: AppTheme.gapXl,
+      runSpacing: AppTheme.gapMd,
+      children: [
+        item(Icons.verified_user_outlined, tr('ID-checked providers')),
+        item(Icons.lock_outline_rounded, tr('Pay only when it is done')),
+        item(Icons.replay_rounded, tr('30-day guarantee')),
       ],
     );
   }
@@ -439,7 +721,10 @@ class _BidPreview extends StatelessWidget {
     Widget row(String who, String price, String detail, bool parts) => Padding(
       padding: const EdgeInsets.only(top: AppTheme.gapSm),
       child: Container(
-        padding: const EdgeInsets.all(AppTheme.gapMd),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppTheme.gapMd,
+          vertical: 10,
+        ),
         decoration: BoxDecoration(
           border: Border.all(color: context.palette.line),
           borderRadius: BorderRadius.circular(AppTheme.radiusMd),
@@ -522,23 +807,16 @@ class _HowItWorks extends StatelessWidget {
   const _HowItWorks();
 
   static const _steps = [
+    ('Describe the job', 'Pick a service, choose a time, and tell us where.'),
     (
-      Icons.edit_note_rounded,
-      'Describe the job',
-      'Pick a service, choose a time, and tell us where.',
-    ),
-    (
-      Icons.sell_rounded,
       'Compare bids',
       'Nearby providers send prices. See ratings and what is included.',
     ),
     (
-      Icons.lock_rounded,
       'Pay safely',
       'Accept one bid. Your payment stays on hold, not with the provider.',
     ),
     (
-      Icons.task_alt_rounded,
       'Confirm and rate',
       'Once you confirm the work is done, the payment is released.',
     ),
@@ -551,9 +829,8 @@ class _HowItWorks extends StatelessWidget {
       for (var i = 0; i < _steps.length; i++)
         _Step(
           number: i + 1,
-          icon: _steps[i].$1,
-          title: tr(_steps[i].$2),
-          body: tr(_steps[i].$3),
+          title: tr(_steps[i].$1),
+          body: tr(_steps[i].$2),
           last: i == _steps.length - 1,
           horizontal: wide,
         ),
@@ -567,8 +844,11 @@ class _HowItWorks extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _Eyebrow(tr('How it works')),
-            Text(tr('Four simple steps'), style: context.text.headlineMedium),
-            const SizedBox(height: AppTheme.gapXl),
+            Text(
+              tr('From problem to fixed, in four steps'),
+              style: context.text.headlineMedium,
+            ),
+            const SizedBox(height: AppTheme.gapXxl),
             if (wide)
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -587,7 +867,6 @@ class _HowItWorks extends StatelessWidget {
 class _Step extends StatelessWidget {
   const _Step({
     required this.number,
-    required this.icon,
     required this.title,
     required this.body,
     required this.last,
@@ -595,7 +874,6 @@ class _Step extends StatelessWidget {
   });
 
   final int number;
-  final IconData icon;
   final String title;
   final String body;
   final bool last;
@@ -603,69 +881,62 @@ class _Step extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final badge = Container(
-      width: 52,
-      height: 52,
-      decoration: BoxDecoration(color: colors.primary, shape: BoxShape.circle),
-      child: Icon(icon, color: colors.onPrimary, size: 24),
+    final accent = context.colors.secondary;
+    // A set numeral and a rule, as in print, rather than icon badges.
+    final numeral = Text(
+      number.toString().padLeft(2, '0'),
+      style: context.text.displaySmall!.copyWith(
+        color: accent,
+        fontWeight: FontWeight.w300,
+        fontSize: horizontal ? 44 : 34,
+        height: 1,
+        letterSpacing: -1,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
     );
     final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('$number. $title', style: context.text.titleMedium),
-        const SizedBox(height: AppTheme.gapXs),
+        Text(title, style: context.text.titleMedium),
+        const SizedBox(height: AppTheme.gapXs + 2),
         Text(
           body,
-          style: context.text.bodySmall!.copyWith(color: context.palette.muted),
+          style: context.text.bodyMedium!.copyWith(
+            color: context.palette.muted,
+          ),
         ),
       ],
     );
     if (horizontal) {
       return Padding(
-        padding: const EdgeInsets.only(right: AppTheme.gapLg),
+        padding: const EdgeInsets.only(right: AppTheme.gapXl),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            numeral,
+            const SizedBox(height: AppTheme.gapMd),
+            // The rule runs on towards the next step.
             Row(
               children: [
-                badge,
-                if (!last)
-                  Expanded(
-                    child: Container(
-                      height: 2,
-                      margin: const EdgeInsets.only(left: AppTheme.gapSm),
-                      color: context.palette.line,
-                    ),
-                  ),
+                Container(width: 28, height: 2, color: accent),
+                Expanded(
+                  child: Container(height: 1, color: context.palette.line),
+                ),
               ],
             ),
-            const SizedBox(height: AppTheme.gapMd),
+            const SizedBox(height: AppTheme.gapMd + 2),
             text,
           ],
         ),
       );
     }
-    return IntrinsicHeight(
+    return Padding(
+      padding: EdgeInsets.only(bottom: last ? 0 : AppTheme.gapXl),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Column(
-            children: [
-              badge,
-              if (!last)
-                Expanded(
-                  child: Container(width: 2, color: context.palette.line),
-                ),
-            ],
-          ),
-          const SizedBox(width: AppTheme.gapMd),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: AppTheme.gapLg),
-              child: text,
-            ),
-          ),
+          SizedBox(width: 56, child: numeral),
+          Expanded(child: text),
         ],
       ),
     );

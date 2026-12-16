@@ -1,5 +1,6 @@
-// Redraws every app icon from BrandMarkPainter, at each file's current size.
-// Run after changing the mark:
+// Redraws every app icon from the designer's mark, assets/brand/logo.png, at
+// each file's current size, as the web app logo kit shows them: the mark on a
+// white tile. Run after the logo changes:
 //   flutter test tool/make_icons_test.dart
 import 'dart:io';
 import 'dart:typed_data';
@@ -7,23 +8,27 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:subidha360/core/widgets/ui.dart';
 
-enum _Shape { rounded, square, maskable }
+/// bare: the mark alone on transparent, for browser tabs.
+/// tile: a white rounded square, for the web and the Android launch screen.
+/// circle: a white circle, for the Android launcher.
+/// square: an opaque white square for iOS, which rounds icons itself.
+/// maskable: an opaque white square with the mark well inside the safe zone,
+/// for Android and browsers that crop icons to their own shape.
+enum _Shape { bare, tile, circle, square, maskable }
 
 void main() {
   test('app icons', () async {
+    final logo = await _decode('assets/brand/logo.png');
     final targets = <String, _Shape>{
-      'assets/brand/logo.png': _Shape.rounded,
-      'web/favicon.png': _Shape.rounded,
-      'web/icons/Icon-192.png': _Shape.rounded,
-      'web/icons/Icon-512.png': _Shape.rounded,
+      'web/favicon.png': _Shape.bare,
+      'web/icons/Icon-192.png': _Shape.tile,
+      'web/icons/Icon-512.png': _Shape.tile,
       'web/icons/Icon-maskable-192.png': _Shape.maskable,
       'web/icons/Icon-maskable-512.png': _Shape.maskable,
-      'android/app/src/main/res/drawable-xxxhdpi/splash_logo.png':
-          _Shape.rounded,
+      'android/app/src/main/res/drawable-xxxhdpi/splash_logo.png': _Shape.tile,
       for (final d in ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi'])
-        'android/app/src/main/res/mipmap-$d/ic_launcher.png': _Shape.rounded,
+        'android/app/src/main/res/mipmap-$d/ic_launcher.png': _Shape.circle,
       for (final f in Directory(
         'ios/Runner/Assets.xcassets/AppIcon.appiconset',
       ).listSync().whereType<File>().where((f) => f.path.endsWith('.png')))
@@ -38,10 +43,7 @@ void main() {
       final opaque = old[25] == 2;
 
       final recorder = ui.PictureRecorder();
-      BrandMarkPainter(
-        fullBleed: shape != _Shape.rounded,
-        content: shape == _Shape.maskable ? 0.8 : 1,
-      ).paint(Canvas(recorder), Size.square(width.toDouble()));
+      _paint(Canvas(recorder), logo, width.toDouble(), shape);
       final image = await recorder.endRecording().toImage(width, width);
       if (opaque) {
         final rgba = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
@@ -52,6 +54,47 @@ void main() {
       }
     }
   });
+}
+
+Future<ui.Image> _decode(String path) async {
+  final codec = await ui.instantiateImageCodec(File(path).readAsBytesSync());
+  return (await codec.getNextFrame()).image;
+}
+
+void _paint(Canvas canvas, ui.Image logo, double size, _Shape shape) {
+  final full = Rect.fromLTWH(0, 0, size, size);
+  final white = Paint()
+    ..color = Colors.white
+    ..isAntiAlias = true;
+  switch (shape) {
+    case _Shape.bare:
+      break;
+    case _Shape.tile:
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(full, Radius.circular(size * 0.22)),
+        white,
+      );
+    case _Shape.circle:
+      canvas.drawOval(full, white);
+    case _Shape.square:
+    case _Shape.maskable:
+      canvas.drawRect(full, white);
+  }
+  // How much of the icon the mark fills.
+  final fill = switch (shape) {
+    _Shape.bare => 1.0,
+    _Shape.tile || _Shape.square => 0.72,
+    _Shape.circle => 0.66,
+    _Shape.maskable => 0.58,
+  };
+  canvas.drawImageRect(
+    logo,
+    Rect.fromLTWH(0, 0, logo.width.toDouble(), logo.height.toDouble()),
+    full.deflate(size * (1 - fill) / 2),
+    Paint()
+      ..filterQuality = FilterQuality.high
+      ..isAntiAlias = true,
+  );
 }
 
 /// A PNG with no alpha channel, which dart:ui cannot write.

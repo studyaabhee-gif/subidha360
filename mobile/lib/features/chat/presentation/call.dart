@@ -16,6 +16,7 @@ import '../../home/presentation/dashboard_widgets.dart' show initials;
 import '../data/chat_repository.dart';
 import '../domain/chat_models.dart';
 import '../providers/chat_providers.dart';
+import '../ringing.dart';
 import 'chat_text.dart';
 
 part 'call.g.dart';
@@ -41,7 +42,7 @@ class CallSession extends ChangeNotifier {
   }) : phase = outgoing ? CallPhase.calling : CallPhase.incoming;
 
   /// How long a call rings before it counts as missed.
-  static const ringFor = Duration(seconds: 45);
+  static const ringFor = ringDuration;
 
   final Realtime live;
   final String conversationId;
@@ -63,8 +64,13 @@ class CallSession extends ChangeNotifier {
   MediaStream? _local;
   final renderer = RTCVideoRenderer();
   final _pendingIce = <RTCIceCandidate>[];
+
+  /// Candidates already sent, to send again with the offer for a phone that
+  /// was closed when the call started.
+  final _sentIce = <Map<String, dynamic>>[];
   var _remoteSet = false;
   var _finished = false;
+  var _rendererReady = false;
   Timer? _ringTimer;
 
   Duration get elapsed =>
@@ -85,6 +91,7 @@ class CallSession extends ChangeNotifier {
 
   Future<void> _prepare() async {
     await renderer.initialize();
+    _rendererReady = true;
     _local = await navigator.mediaDevices.getUserMedia({
       'audio': {'echoCancellation': true, 'noiseSuppression': true},
       'video': false,
@@ -106,13 +113,13 @@ class CallSession extends ChangeNotifier {
     }
     pc.onIceCandidate = (c) {
       if (c.candidate == null) return;
-      _signal('ice', {
-        'candidate': {
-          'candidate': c.candidate,
-          'sdpMid': c.sdpMid,
-          'sdpMLineIndex': c.sdpMLineIndex,
-        },
-      });
+      final candidate = {
+        'candidate': c.candidate,
+        'sdpMid': c.sdpMid,
+        'sdpMLineIndex': c.sdpMLineIndex,
+      };
+      _sentIce.add(candidate);
+      _signal('ice', {'candidate': candidate});
     };
     pc.onTrack = (event) {
       if (event.streams.isNotEmpty) renderer.srcObject = event.streams.first;
@@ -140,12 +147,7 @@ class CallSession extends ChangeNotifier {
       _signal('offer', {
         'sdp': {'type': offer.type, 'sdp': offer.sdp},
       });
-      _ringTimer = Timer(ringFor, () {
-        if (phase == CallPhase.calling || phase == CallPhase.ringing) {
-          _signal('end');
-          _finish(note: tr('No answer'));
-        }
-      });
+      _ringUntil(ringFor);
     } catch (_) {
       _finish(note: tr('Allow the microphone to make calls.'));
     }
@@ -182,14 +184,43 @@ class CallSession extends ChangeNotifier {
     _finish(note: tr('Declined'));
   }
 
+  bool get _unanswered =>
+      phase == CallPhase.calling || phase == CallPhase.ringing;
+
+  /// Gives up on an unanswered call after [wait].
+  void _ringUntil(Duration wait) {
+    _ringTimer?.cancel();
+    _ringTimer = Timer(wait, () {
+      if (!_unanswered) return;
+      _signal('cancel');
+      _finish(note: tr('No answer'));
+    });
+  }
+
   void hangUp() {
-    _signal('end');
+    // "cancel" tells a closed phone to stop ringing and show a missed call.
+    _signal(outgoing && _unanswered ? 'cancel' : 'end');
     _finish();
   }
 
   /// Handles a set-up message from the other phone.
   Future<void> handle(Map<String, dynamic> data) async {
     switch (data['action']) {
+      case 'ready':
+        // The other phone was closed, answered on its call screen, and now
+        // needs the call sent again.
+        if (!outgoing || !_unanswered) return;
+        final offer = await _pc?.getLocalDescription();
+        if (offer == null) return;
+        _signal('reoffer', {
+          'sdp': {'type': offer.type, 'sdp': offer.sdp},
+        });
+        for (final candidate in _sentIce) {
+          _signal('ice', {'candidate': candidate});
+        }
+        _setPhase(CallPhase.ringing);
+        // Give them time to connect.
+        _ringUntil(const Duration(seconds: 30));
       case 'ringing':
         if (phase == CallPhase.calling) _setPhase(CallPhase.ringing);
       case 'answer':
@@ -271,8 +302,11 @@ class CallSession extends ChangeNotifier {
     }
     await _local?.dispose();
     await _pc?.close();
-    renderer.srcObject = null;
-    await renderer.dispose();
+    // A call declined or cancelled before it started never set this up.
+    if (_rendererReady) {
+      renderer.srcObject = null;
+      await renderer.dispose();
+    }
   }
 
   /// Gives up on an incoming call nobody answers.
@@ -286,13 +320,35 @@ class CallSession extends ChangeNotifier {
 /// Watches for incoming calls and keeps track of the one in progress.
 @Riverpod(keepAlive: true)
 class CallManager extends _$CallManager {
-  StreamSubscription<RealtimeEvent>? _subscription;
+  final _subscriptions = <StreamSubscription<Object?>>[];
+
+  /// A call answered on the phone's own call screen that the app has not
+  /// connected yet. Its offer comes again once the caller hears "ready".
+  Ring? _answering;
+  Timer? _answerTimeout;
+
+  NativeRinger? get _ringer => ref.read(nativeRingerProvider);
 
   @override
   CallSession? build() {
     final live = ref.watch(realtimeProvider);
-    _subscription = live.events.listen(_onEvent);
-    ref.onDispose(() => _subscription?.cancel());
+    final ringer = ref.watch(nativeRingerProvider);
+    _subscriptions.add(live.events.listen(_onEvent));
+    if (ringer != null) {
+      _subscriptions.add(ringer.actions.listen(_onRingAction));
+      unawaited(
+        ringer.answeredWhileClosed().then((ring) {
+          if (ring != null && ref.mounted) _answerLater(ring);
+        }),
+      );
+    }
+    ref.onDispose(() {
+      for (final subscription in _subscriptions) {
+        subscription.cancel();
+      }
+      _subscriptions.clear();
+      _answerTimeout?.cancel();
+    });
     return null;
   }
 
@@ -307,13 +363,20 @@ class CallManager extends _$CallManager {
     if (data['action'] != 'offer') return;
     final live = ref.read(realtimeProvider);
     final convId = data['conv_id'] as String;
+    final callId = data['call_id'] as String;
     if (current != null && current.phase != CallPhase.ended) {
       live.send({
         'type': 'call',
         'conv': convId,
-        'data': {'action': 'busy', 'call_id': data['call_id']},
+        'data': {'action': 'busy', 'call_id': callId},
       });
       return;
+    }
+    // Already answered on the phone's call screen: connect straight away.
+    final answered = _answering?.callId == callId;
+    if (answered) {
+      _answering = null;
+      _answerTimeout?.cancel();
     }
     final settings = await ref.read(chatSettingsProvider.future);
     String name;
@@ -323,24 +386,98 @@ class CallManager extends _$CallManager {
     } catch (_) {
       name = tr('Someone');
     }
+    // Signing out while this loaded closes this manager.
+    if (!ref.mounted) return;
     final session = CallSession(
       live: live,
       conversationId: convId,
-      callId: data['call_id'] as String,
+      callId: callId,
       peerName: name,
       outgoing: false,
       iceServers: settings.iceServers,
       remoteOffer: data['sdp'] as Map<String, dynamic>?,
       onFinished: _ended,
-    )..ringTimeoutForIncoming();
+    );
     state = session;
+    // Once the call is answered or over here, the phone's own call screen,
+    // if it is showing, has nothing left to do.
+    void leftRinging() {
+      if (session.phase == CallPhase.incoming) return;
+      session.removeListener(leftRinging);
+      _ringer?.end(callId);
+    }
+
+    session.addListener(leftRinging);
+    rootNavigatorKey.currentState?.push(_callRoute(session));
+    if (answered) {
+      unawaited(session.accept());
+      return;
+    }
+    session.ringTimeoutForIncoming();
     live.send({
       'type': 'call',
       'conv': convId,
-      'data': {'action': 'ringing', 'call_id': session.callId},
+      'data': {'action': 'ringing', 'call_id': callId},
     });
     HapticFeedback.heavyImpact();
-    rootNavigatorKey.currentState?.push(_callRoute(session));
+  }
+
+  /// Answer or Decline on the phone's own call screen.
+  void _onRingAction(RingAction action) {
+    final current = state;
+    final ringing =
+        current != null &&
+        current.callId == action.ring.callId &&
+        current.phase == CallPhase.incoming;
+    switch (action.choice) {
+      case RingChoice.answer:
+        if (ringing) {
+          unawaited(current.accept());
+        } else {
+          _answerLater(action.ring);
+        }
+      case RingChoice.decline:
+        // A closed app's decline goes to the server from the background.
+        if (ringing) current.decline();
+    }
+  }
+
+  /// Connects a call answered while the app was closed: asks the caller to
+  /// send it again, now that this phone is listening.
+  void _answerLater(Ring ring) {
+    if (_answering?.callId == ring.callId || state?.callId == ring.callId) {
+      return;
+    }
+    _answering = ring;
+    _answerTimeout?.cancel();
+    _answerTimeout = Timer(const Duration(seconds: 30), () {
+      if (_answering?.callId != ring.callId) return;
+      _answering = null;
+      _ringer?.end(ring.callId);
+      rootNavigatorKey.currentContext?.showMessage(
+        tr('The call could not be connected.'),
+        tone: Tone.warning,
+      );
+    });
+    final live = ref.read(realtimeProvider);
+    void ready() => live.send({
+      'type': 'call',
+      'conv': ring.convId,
+      'data': {'action': 'ready', 'call_id': ring.callId},
+    });
+    if (live.connected.value) {
+      ready();
+      return;
+    }
+    // Right after opening, the live connection is still starting.
+    void onConnected() {
+      if (!live.connected.value) return;
+      live.connected.removeListener(onConnected);
+      if (_answering?.callId == ring.callId) ready();
+    }
+
+    live.connected.addListener(onConnected);
+    ref.onDispose(() => live.connected.removeListener(onConnected));
   }
 
   /// Starts a call to the other person in a chat.
@@ -464,14 +601,14 @@ class _CallScreenState extends State<CallScreen> {
     return PopScope(
       canPop: s.phase == CallPhase.ended,
       child: Scaffold(
-        backgroundColor: const Color(0xFF111220),
-        // A soft glow of brand indigo behind the photo, fading into night.
+        backgroundColor: const Color(0xFF120E1D),
+        // A plum glow behind the photo, bleeding into indigo, then into night.
         body: DecoratedBox(
           decoration: const BoxDecoration(
             gradient: RadialGradient(
               center: Alignment(0, -0.35),
               radius: 1.1,
-              colors: [Color(0xFF3B3D8F), Color(0xFF221C44), Color(0xFF0E0F1C)],
+              colors: [Color(0xFF7C285B), Color(0xFF3A326A), Color(0xFF0D0B12)],
               stops: [0, 0.45, 1],
             ),
           ),
@@ -508,7 +645,7 @@ class _CallScreenState extends State<CallScreen> {
                         child: Center(
                           child: reaching
                               ? PulseRing(
-                                  color: const Color(0xFFB7B0F2),
+                                  color: const Color(0xFFC2B7F5),
                                   size: 96,
                                   rings: 3,
                                   child: avatar,

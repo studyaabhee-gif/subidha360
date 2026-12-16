@@ -32,6 +32,7 @@ import '../../features/jobs/presentation/problem_videos.dart';
 import '../../features/jobs/presentation/receipt_screen.dart';
 import '../../features/jobs/presentation/show_problem_screen.dart';
 import '../../features/legal/legal_pages.dart';
+import '../../features/notifications/presentation/inbox_tab.dart';
 import '../../features/provider/presentation/availability_screen.dart';
 import '../../features/provider/presentation/earnings_screen.dart';
 import '../../features/provider/presentation/gallery_screen.dart';
@@ -54,6 +55,7 @@ String? resolveRedirect({
       path == '/provider-setup' ||
       path.startsWith('/jobs') ||
       path.startsWith('/chats') ||
+      path == '/inbox' ||
       path.startsWith('/admin') ||
       path.startsWith('/provider/') ||
       path == '/help' ||
@@ -200,6 +202,7 @@ GoRouter router(Ref ref) {
         ),
       ),
       GoRoute(path: '/chats', builder: (_, _) => const ChatsScreen()),
+      GoRoute(path: '/inbox', builder: (_, _) => const InboxScreen()),
       GoRoute(
         path: '/chats/:id',
         builder: (_, state) =>

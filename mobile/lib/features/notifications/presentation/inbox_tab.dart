@@ -8,8 +8,83 @@ import '../../../core/extensions/date_extensions.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/async_list.dart';
 import '../../../core/widgets/ui.dart';
+import '../../home/data/account_api.dart';
 import '../data/notification_repository.dart';
 import '../domain/app_notification.dart';
+
+/// The bell in the top bar, with the number of unread updates.
+class InboxButton extends ConsumerWidget {
+  const InboxButton({this.label = false, super.key});
+
+  /// Shows the word Inbox next to the bell, for wide screens.
+  final bool label;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final unread = ref.watch(unreadCountProvider).value ?? 0;
+    final icon = Badge.count(
+      count: unread,
+      isLabelVisible: unread > 0,
+      child: const Icon(Icons.notifications_none_rounded),
+    );
+    if (label) {
+      return TextButton.icon(
+        onPressed: () => context.push('/inbox'),
+        icon: icon,
+        label: Text(tr('Inbox')),
+      );
+    }
+    return IconButton(
+      tooltip: tr('Inbox'),
+      onPressed: () => context.push('/inbox'),
+      icon: icon,
+    );
+  }
+}
+
+/// Updates about jobs and payments, opened from the bell.
+class InboxScreen extends ConsumerStatefulWidget {
+  const InboxScreen({super.key});
+
+  @override
+  ConsumerState<InboxScreen> createState() => _InboxScreenState();
+}
+
+class _InboxScreenState extends ConsumerState<InboxScreen> {
+  @override
+  void initState() {
+    super.initState();
+    _markRead();
+  }
+
+  /// Opening the inbox counts as reading it. The list loads first, so the new
+  /// ones still show as new during this visit.
+  Future<void> _markRead() async {
+    try {
+      ref.invalidate(inboxProvider);
+      await ref.read(inboxProvider.future);
+      await ref.read(accountApiProvider).markRead();
+    } catch (_) {
+      // The badge simply stays until next time.
+    }
+    if (mounted) ref.invalidate(unreadCountProvider);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: context.palette.page,
+      appBar: AppBar(title: Text(tr('Notifications'))),
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 820),
+          child: const InboxTab(),
+        ),
+      ),
+    );
+  }
+}
 
 class InboxTab extends ConsumerWidget {
   const InboxTab({super.key});

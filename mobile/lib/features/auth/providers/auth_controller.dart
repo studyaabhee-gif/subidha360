@@ -5,6 +5,7 @@ import '../../../core/providers/core_providers.dart';
 import '../../../core/providers/role_provider.dart';
 import '../data/auth_repository.dart';
 import '../domain/user.dart';
+import '../../notifications/push.dart';
 
 part 'auth_controller.g.dart';
 
@@ -42,6 +43,8 @@ class AuthController extends _$AuthController {
     final storage = ref.read(tokenStorageProvider);
     final tokens = await storage.read();
     if (tokens != null) {
+      // Unlinks this phone first, while the session still works.
+      await ref.read(pushDeviceProvider).unlink();
       try {
         await ref.read(authRepositoryProvider).logout(tokens.refresh);
       } on ApiException {

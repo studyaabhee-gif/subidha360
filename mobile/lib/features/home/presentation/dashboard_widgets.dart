@@ -153,7 +153,7 @@ class DashSection extends StatelessWidget {
   }
 }
 
-/// A small figure, such as a balance or a count.
+/// A small figure, such as a balance or a count: one cell of a [StatRow].
 class StatBox extends StatelessWidget {
   const StatBox({
     required this.label,
@@ -172,42 +172,60 @@ class StatBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppCard(
+    final muted = context.palette.muted;
+    // Only a figure that needs attention gets a colour.
+    final accent = tone == Tone.brand
+        ? muted
+        : context.palette.tone(tone).foreground;
+    return InkWell(
       onTap: onTap,
-      padding: const EdgeInsets.all(AppTheme.gapMd + 2),
-      child: Row(
-        children: [
-          if (icon != null) ...[
-            IconTile(icon: icon!, tone: tone, size: 40),
-            const SizedBox(width: AppTheme.gapMd),
-          ],
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppTheme.gapLg,
+          AppTheme.gapMd + 2,
+          AppTheme.gapMd,
+          AppTheme.gapLg,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(value, style: context.text.titleLarge),
-                ),
-                Text(
-                  label,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.text.bodySmall!.copyWith(
-                    color: context.palette.muted,
+                if (icon != null) ...[
+                  Icon(icon, size: 16, color: accent),
+                  const SizedBox(width: 6),
+                ],
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.text.labelMedium!.copyWith(color: muted),
                   ),
                 ),
               ],
             ),
-          ),
-        ],
+            const SizedBox(height: AppTheme.gapSm),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                value,
+                style: context.text.headlineSmall!.copyWith(
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-/// Places stat boxes side by side, wrapping on narrow screens.
+/// Figures in one panel, divided by hairlines, rather than a grid of
+/// separate boxes. Two across on phones, all in a row when there is room.
 class StatRow extends StatelessWidget {
   const StatRow({required this.children, super.key});
 
@@ -215,30 +233,55 @@ class StatRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final line = context.palette.line;
     return Padding(
       padding: const EdgeInsets.only(bottom: AppTheme.gapLg),
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final fitsOneRow = box.maxWidth >= 170.0 * children.length;
-          final columns = fitsOneRow ? children.length : 2;
-          final width =
-              (box.maxWidth - AppTheme.gapMd * (columns - 1)) / columns;
-          // An odd box left over on its own row takes the full width.
-          final lonely = !fitsOneRow && children.length.isOdd;
-          return Wrap(
-            spacing: AppTheme.gapMd,
-            runSpacing: AppTheme.gapMd,
-            children: [
-              for (var i = 0; i < children.length; i++)
-                SizedBox(
-                  width: lonely && i == children.length - 1
-                      ? box.maxWidth
-                      : width,
-                  child: children[i],
-                ),
-            ],
-          );
-        },
+      child: Material(
+        color: context.colors.surface,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+          side: BorderSide(color: line),
+        ),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final columns = box.maxWidth >= 150.0 * children.length
+                ? children.length
+                : 2;
+            final rows = <List<Widget>>[
+              for (var i = 0; i < children.length; i += columns)
+                children.sublist(i, (i + columns).clamp(0, children.length)),
+            ];
+            return Column(
+              children: [
+                for (final (r, row) in rows.indexed) ...[
+                  if (r > 0) Divider(height: 1, thickness: 1, color: line),
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final (c, cell) in row.indexed) ...[
+                          if (c > 0)
+                            VerticalDivider(
+                              width: 1,
+                              thickness: 1,
+                              color: line,
+                            ),
+                          Expanded(child: cell),
+                        ],
+                        // Keeps cells the same width when the last row is short.
+                        for (var c = row.length; c < columns; c++) ...[
+                          VerticalDivider(width: 1, thickness: 1, color: line),
+                          const Expanded(child: SizedBox()),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -337,14 +380,7 @@ class JobProgress extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final step = jobStep(job);
-    final done = context.colors.primary;
-    final todo = context.palette.line;
-    Widget line(bool reached, {bool hidden = false}) => Expanded(
-      child: Container(
-        height: 2,
-        color: hidden ? Colors.transparent : (reached ? done : todo),
-      ),
-    );
+    final label = context.text.labelSmall!;
     return Semantics(
       label: tr('Step {0} of {1}: {2}', [
         step + 1,
@@ -352,50 +388,117 @@ class JobProgress extends StatelessWidget {
         tr(_steps[step]),
       ]),
       excludeSemantics: true,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
         children: [
-          for (var i = 0; i < _steps.length; i++)
-            Expanded(
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      line(i <= step, hidden: i == 0),
-                      Container(
-                        width: i == step ? 14 : 10,
-                        height: i == step ? 14 : 10,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: i <= step ? done : context.colors.surface,
-                          border: Border.all(
-                            color: i <= step ? done : todo,
-                            width: 2,
-                          ),
-                        ),
-                      ),
-                      line(i < step, hidden: i == _steps.length - 1),
-                    ],
-                  ),
-                  const SizedBox(height: AppTheme.gapXs),
-                  FittedBox(
+          // One painted track, so the line is continuous and every dot sits
+          // on the same centre line whatever its size.
+          SizedBox(
+            height: 18,
+            width: double.infinity,
+            child: CustomPaint(
+              painter: _TrackPainter(
+                count: _steps.length,
+                step: step,
+                done: context.colors.primary,
+                todo: context.palette.line,
+                ring: context.colors.outline.withValues(alpha: 0.6),
+                surface: context.colors.surface,
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              for (var i = 0; i < _steps.length; i++)
+                Expanded(
+                  child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
                       tr(_steps[i]),
                       maxLines: 1,
-                      style: context.text.labelSmall!.copyWith(
-                        color: i == step ? null : context.palette.muted,
-                        fontWeight: i == step ? FontWeight.w700 : null,
+                      style: label.copyWith(
+                        color: i == step
+                            ? context.colors.onSurface
+                            : context.palette.muted,
+                        // Same weight for all, so the current one does not
+                        // grow and shift its neighbours.
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
-                ],
-              ),
-            ),
+                ),
+            ],
+          ),
         ],
       ),
     );
   }
+}
+
+/// The line and dots of [JobProgress]. Dot centres line up with the centres of
+/// the label cells below them.
+class _TrackPainter extends CustomPainter {
+  _TrackPainter({
+    required this.count,
+    required this.step,
+    required this.done,
+    required this.todo,
+    required this.ring,
+    required this.surface,
+  });
+
+  final int count;
+  final int step;
+  final Color done;
+  final Color todo;
+  final Color ring;
+  final Color surface;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cell = size.width / count;
+    final y = size.height / 2;
+    double x(int i) => cell * (i + 0.5);
+
+    final stroke = Paint()
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    canvas
+      ..drawLine(Offset(x(0), y), Offset(x(count - 1), y), stroke..color = todo)
+      ..drawLine(Offset(x(0), y), Offset(x(step), y), stroke..color = done);
+
+    for (var i = 0; i < count; i++) {
+      final c = Offset(x(i), y);
+      if (i < step) {
+        canvas.drawCircle(c, 4, Paint()..color = done);
+      } else if (i == step) {
+        // A soft halo marks where the job is now, without moving the line.
+        canvas
+          ..drawCircle(c, 9, Paint()..color = done.withValues(alpha: 0.18))
+          ..drawCircle(c, 5.5, Paint()..color = done);
+      } else {
+        canvas
+          ..drawCircle(c, 4.5, Paint()..color = surface)
+          ..drawCircle(
+            c,
+            4,
+            Paint()
+              ..color = ring
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 2,
+          );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TrackPainter old) =>
+      old.step != step ||
+      old.count != count ||
+      old.done != done ||
+      old.todo != todo ||
+      old.ring != ring ||
+      old.surface != surface;
 }
 
 /// One live job with everything about it at a glance: what, where, when,

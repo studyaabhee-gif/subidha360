@@ -6,6 +6,13 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Push notifications need google-services.json, downloaded from the Firebase
+// console (docs/push-notifications.md). Without it the app still builds and
+// runs, just without push.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 // Release signing reads android/key.properties, which is never committed.
 // docs/store-release.md explains how to make the key.
 val keyProperties = Properties().apply {

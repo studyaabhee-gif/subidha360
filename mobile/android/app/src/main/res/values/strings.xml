@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The notification channel for push notifications. The ID must never
+         change once the app is released, or phones lose the person's settings
+         for it. -->
+    <string name="alerts_channel_id" translatable="false">subidha360_alerts</string>
+    <string name="alerts_channel_name">Jobs, messages and calls</string>
+    <string name="alerts_channel_description">Updates on your jobs, new messages and incoming calls.</string>
+</resources>

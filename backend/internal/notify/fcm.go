@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"time"
 
 	"golang.org/x/oauth2/google"
@@ -51,19 +52,27 @@ type fcmError struct {
 func (f *FCM) Push(ctx context.Context, p Push) error {
 	android := map[string]any{"priority": "HIGH"}
 	apnsHeaders := map[string]string{"apns-priority": "10"}
-	if p.Collapse != "" {
+	if p.TTL > 0 {
+		// A ring that arrives after the caller gave up is worse than none.
+		android["ttl"] = fmt.Sprintf("%ds", int(p.TTL.Seconds()))
+		apnsHeaders["apns-expiration"] = strconv.FormatInt(time.Now().Add(p.TTL).Unix(), 10)
+	}
+	if p.Collapse != "" && !p.DataOnly {
 		// A tag replaces the earlier notification on Android; the collapse ID
 		// does the same on iPhones, and is limited to 64 bytes.
 		android["notification"] = map[string]string{"tag": p.Collapse}
 		apnsHeaders["apns-collapse-id"] = p.Collapse[:min(len(p.Collapse), 64)]
 	}
-	body, err := json.Marshal(map[string]any{"message": map[string]any{
-		"token":        p.Token,
-		"notification": map[string]string{"title": p.Title, "body": p.Body},
-		"data":         p.Data,
-		"android":      android,
-		"apns":         map[string]any{"headers": apnsHeaders},
-	}})
+	message := map[string]any{
+		"token":   p.Token,
+		"data":    p.Data,
+		"android": android,
+		"apns":    map[string]any{"headers": apnsHeaders},
+	}
+	if !p.DataOnly {
+		message["notification"] = map[string]string{"title": p.Title, "body": p.Body}
+	}
+	body, err := json.Marshal(map[string]any{"message": message})
 	if err != nil {
 		return fmt.Errorf("encode fcm message: %w", err)
 	}

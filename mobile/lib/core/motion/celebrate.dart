@@ -348,11 +348,11 @@ class _Piece {
   final bool round;
 
   static const _colors = [
-    Color(0xFF283F94),
     Color(0xFFFFB81C),
-    Color(0xFFB0367C),
-    Color(0xFF12A39A),
-    Color(0xFFB7B0F2),
+    Color(0xFFD2559C),
+    Color(0xFF6D63E0),
+    Color(0xFF12A89C),
+    Color(0xFF2C8BD6),
   ];
 
   static List<_Piece> burst(math.Random r, int count) => [

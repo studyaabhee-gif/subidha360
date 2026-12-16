@@ -25,7 +25,9 @@ ValueNotifier<int> sessionExpiredSignal(Ref ref) {
   return signal;
 }
 
-BaseOptions _options() => BaseOptions(
+/// How the app reaches the API. Also used by code that runs while the app is
+/// closed, which has no providers.
+BaseOptions apiOptions() => BaseOptions(
   baseUrl: AppConfig.apiBaseUrl,
   connectTimeout: const Duration(seconds: 15),
   receiveTimeout: const Duration(seconds: 20),
@@ -35,11 +37,11 @@ BaseOptions _options() => BaseOptions(
 @Riverpod(keepAlive: true)
 Dio dio(Ref ref) {
   final signal = ref.watch(sessionExpiredSignalProvider);
-  return Dio(_options())
+  return Dio(apiOptions())
     ..interceptors.add(
       AuthInterceptor(
         storage: ref.watch(tokenStorageProvider),
-        plainDio: Dio(_options()),
+        plainDio: Dio(apiOptions()),
         onSessionExpired: () => signal.value++,
       ),
     );

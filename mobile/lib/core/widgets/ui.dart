@@ -7,148 +7,96 @@ import '../theme/app_theme.dart';
 import 'illustrations.dart';
 import 'photo.dart';
 
-/// The app's mark: a tiered Nepali temple crowned by a marigold finial.
-/// The master artwork is assets/brand/logo.svg; the app icons are made
-/// from it too.
+/// The brand's colours, from the web app logo kit (16 December 2026).
+abstract final class Brand {
+  /// "Subidha" in the name, on light backgrounds.
+  static const navy = Color(0xFF12315D);
+
+  /// "360" in the name runs from teal to blue, like the mark.
+  static const teal = Color(0xFF11938F);
+  static const blue = Color(0xFF1C61A6);
+
+  /// The same, lighter, for dark backgrounds.
+  static const tealOnDark = Color(0xFF3CC8C0);
+  static const blueOnDark = Color(0xFF5A9CEB);
+
+  /// The name's typeface. Only the name uses it.
+  static const nameFont = 'Poppins';
+}
+
+/// The app's mark: an S inside a circular arrow, for all-round service. The
+/// light version is teal to navy, for light backgrounds; the dark version is
+/// lighter and glows, for dark ones. The artwork is assets/brand/logo.png and
+/// logo-dark.png, cut from the designer's logo-horizontal.png; the app icons
+/// are made from logo.png by tool/make_icons_test.dart.
 class BrandMark extends StatelessWidget {
-  const BrandMark({this.size = 56, super.key});
+  const BrandMark({this.size = 56, this.onDark, super.key});
 
   final double size;
 
+  /// Whether the mark sits on a dark background. Defaults to the theme.
+  final bool? onDark;
+
+  static const light = 'assets/brand/logo.png';
+  static const dark = 'assets/brand/logo-dark.png';
+
   @override
   Widget build(BuildContext context) {
+    final isDark = onDark ?? Theme.of(context).brightness == Brightness.dark;
     return Semantics(
-      label: 'Subidha360',
+      label: 'Subidha 360',
       image: true,
-      child: CustomPaint(
-        size: Size.square(size),
-        painter: const BrandMarkPainter(),
+      child: Image.asset(
+        isDark ? dark : light,
+        width: size,
+        height: size,
+        filterQuality: FilterQuality.medium,
       ),
     );
   }
 }
 
-/// Draws the mark from assets/brand/logo.svg: the brand sweep of dusk plum,
-/// night indigo and glacier teal, a white tiered temple and a marigold gajur (finial). Also used
-/// by tool/make_icons_test.dart to draw the app icons.
-class BrandMarkPainter extends CustomPainter {
-  const BrandMarkPainter({this.fullBleed = false, this.content = 1});
-
-  /// Fills the whole square with no rounded corners, for icons the system
-  /// masks itself (iOS and maskable web icons).
-  final bool fullBleed;
-
-  /// How large the temple is, from 0 to 1. Maskable icons need a
-  /// margin so no shape crops into them.
-  final double content;
-
-  static const plum = Color(0xFF7A2A5E);
-  static const indigo = Color(0xFF17366F);
-  static const teal = Color(0xFF08807A);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final s = size.width / 1024;
-    canvas.scale(s);
-    const square = Rect.fromLTWH(0, 0, 1024, 1024);
-    final background = Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [plum, indigo, teal],
-      ).createShader(square);
-    if (fullBleed) {
-      canvas.drawRect(square, background);
-    } else {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(square, const Radius.circular(232)),
-        background,
-      );
-    }
-
-    canvas
-      ..translate(512, 512)
-      ..scale(content)
-      ..translate(-512, -512);
-
-    const gold = AppTheme.marigold;
-    final white = Paint()..color = Colors.white;
-    canvas
-      // Foundation.
-      ..drawRRect(
-        RRect.fromRectAndRadius(
-          const Rect.fromLTWH(242, 692, 540, 60),
-          const Radius.circular(16),
-        ),
-        white,
-      )
-      // Base tier.
-      ..drawPath(
-        Path()
-          ..moveTo(268, 668)
-          ..lineTo(304, 592)
-          ..lineTo(720, 592)
-          ..lineTo(756, 668)
-          ..close(),
-        white,
-      )
-      // Middle tier.
-      ..drawPath(
-        Path()
-          ..moveTo(330, 568)
-          ..lineTo(362, 496)
-          ..lineTo(662, 496)
-          ..lineTo(694, 568)
-          ..close(),
-        white,
-      )
-      // Pitched pagoda roof: straight slopes, flat underside, tips flick up.
-      ..drawPath(
-        Path()
-          ..moveTo(272, 430)
-          ..lineTo(512, 352)
-          ..lineTo(752, 430)
-          ..lineTo(712, 472)
-          ..lineTo(312, 472)
-          ..close(),
-        white,
-      )
-      // Finial neck.
-      ..drawRRect(
-        RRect.fromRectAndRadius(
-          const Rect.fromLTWH(490, 318, 44, 48),
-          const Radius.circular(10),
-        ),
-        white,
-      )
-      // The marigold gajur.
-      ..drawCircle(const Offset(512, 280), 50, Paint()..color = gold);
-  }
-
-  @override
-  bool shouldRepaint(BrandMarkPainter old) =>
-      old.fullBleed != fullBleed || old.content != content;
-}
-
+/// "Subidha 360" as the logo kit writes it, in Poppins: "Subidha" in navy
+/// (white on dark backgrounds) and "360" in a teal to blue gradient.
 class Wordmark extends StatelessWidget {
-  const Wordmark({this.style, super.key});
+  const Wordmark({this.style, this.onDark, super.key});
 
   final TextStyle? style;
 
+  /// Whether the name sits on a dark background. Defaults to the theme.
+  final bool? onDark;
+
   @override
   Widget build(BuildContext context) {
-    final base = style ?? context.text.titleLarge!;
+    final isDark = onDark ?? Theme.of(context).brightness == Brightness.dark;
+    final text = (style ?? context.text.titleLarge!).copyWith(
+      fontFamily: Brand.nameFont,
+      fontWeight: FontWeight.w500,
+      letterSpacing: 0,
+      color: isDark ? Colors.white : Brand.navy,
+    );
+    final gradient = LinearGradient(
+      colors: isDark
+          ? const [Brand.tealOnDark, Brand.blueOnDark]
+          : const [Brand.teal, Brand.blue],
+    );
     return Text.rich(
       TextSpan(
-        style: base.copyWith(fontWeight: FontWeight.w800),
+        style: text,
         children: [
-          TextSpan(text: tr('Subidha')),
-          TextSpan(
-            text: '360',
-            style: TextStyle(color: context.colors.secondary),
+          TextSpan(text: '${tr('Subidha')} '),
+          WidgetSpan(
+            alignment: PlaceholderAlignment.baseline,
+            baseline: TextBaseline.alphabetic,
+            child: ShaderMask(
+              blendMode: BlendMode.srcIn,
+              shaderCallback: gradient.createShader,
+              child: Text('360', style: text),
+            ),
           ),
         ],
       ),
+      semanticsLabel: 'Subidha 360',
     );
   }
 }

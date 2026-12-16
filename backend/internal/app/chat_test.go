@@ -14,6 +14,8 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 
 	"subidha360/backend/internal/app"
+	"subidha360/backend/internal/chat"
+	"subidha360/backend/internal/notify"
 	"subidha360/backend/internal/platform/mongodb"
 )
 
@@ -658,5 +660,101 @@ func TestSupportRepliesArriveLive(t *testing.T) {
 	h.must(200, "POST", "/v1/admin/support/"+thread["id"].(string)+"/messages", admin.access, map[string]string{"body": "Sent today"})
 	if ev := personLive.await("support.message"); ev["data"].(map[string]any)["thread_id"] != thread["id"] {
 		t.Fatalf("person event = %v", ev)
+	}
+}
+
+// waitPush waits for the call push sent in the background to reach a phone.
+func (h *harness) waitPush(token, kind string) notify.Push {
+	h.t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if got := h.push.to(token, kind); len(got) > 0 {
+			return got[0]
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	h.t.Fatalf("no %s push reached %s", kind, token)
+	return notify.Push{}
+}
+
+func TestCallRingsAClosedPhone(t *testing.T) {
+	h := newHarness(t)
+	seeker, provider, jobID := h.startedJob()
+	conv := h.chatID(seeker, jobID, "")
+	h.device(provider, "provider-phone")
+	live := h.connect(seeker)
+
+	live.send(map[string]any{"type": "call", "conv": conv, "data": map[string]any{"action": "offer", "call_id": "c1"}})
+	live.sync()
+	ring := h.waitPush("provider-phone", "call.ring")
+	if !ring.DataOnly || ring.TTL != chat.RingFor {
+		t.Errorf("ring must be data only and expire with the call: %+v", ring)
+	}
+	if ring.Data["call_id"] != "c1" || ring.Data["conv_id"] != conv || ring.Data["caller"] == "" || ring.Data["sent_at"] == "" {
+		t.Errorf("ring data = %v", ring.Data)
+	}
+	if len(h.push.to("provider-phone", "chat.call")) != 0 {
+		t.Error("a ringing phone must not also get a plain notification")
+	}
+
+	// The caller gives up: the phone stops ringing and shows a missed call.
+	live.send(map[string]any{"type": "call", "conv": conv, "data": map[string]any{"action": "cancel", "call_id": "c1"}})
+	live.sync()
+	if got := h.waitPush("provider-phone", "call.cancel"); got.Data["call_id"] != "c1" {
+		t.Errorf("cancel data = %v", got.Data)
+	}
+}
+
+func TestClosedPhoneCanDeclineACall(t *testing.T) {
+	h := newHarness(t)
+	seeker, provider, jobID := h.startedJob()
+	conv := h.chatID(seeker, jobID, "")
+	callerLive := h.connect(seeker)
+
+	h.must(204, "POST", "/v1/chats/"+conv+"/call", provider.access, map[string]string{"action": "ringing", "call_id": "c1"})
+	if ev := callerLive.await("call"); ev["data"].(map[string]any)["action"] != "ringing" {
+		t.Fatalf("event = %v", ev)
+	}
+	h.must(204, "POST", "/v1/chats/"+conv+"/call", provider.access, map[string]string{"action": "decline", "call_id": "c1"})
+	if ev := callerLive.await("call"); ev["data"].(map[string]any)["action"] != "decline" {
+		t.Fatalf("event = %v", ev)
+	}
+	// Only those two: the rest of a call needs the live connection.
+	h.must(400, "POST", "/v1/chats/"+conv+"/call", provider.access, map[string]string{"action": "offer", "call_id": "c1"})
+	// And only in a chat the person is part of.
+	stranger := h.login()
+	h.must(404, "POST", "/v1/chats/"+conv+"/call", stranger.access, map[string]string{"action": "decline", "call_id": "c1"})
+}
+
+func TestCancelReachesOlderAppsAsEnd(t *testing.T) {
+	h := newHarness(t)
+	seeker, provider, jobID := h.startedJob()
+	conv := h.chatID(seeker, jobID, "")
+	callerLive, calleeLive := h.connect(seeker), h.connect(provider)
+
+	callerLive.send(map[string]any{"type": "call", "conv": conv, "data": map[string]any{"action": "cancel", "call_id": "c1"}})
+	if ev := calleeLive.await("call"); ev["data"].(map[string]any)["action"] != "end" {
+		t.Fatalf("event = %v", ev)
+	}
+}
+
+func TestReofferReachesTheOtherPhoneWithoutRinging(t *testing.T) {
+	h := newHarness(t)
+	seeker, provider, jobID := h.startedJob()
+	conv := h.chatID(seeker, jobID, "")
+	h.device(provider, "provider-phone")
+	callerLive, calleeLive := h.connect(seeker), h.connect(provider)
+
+	calleeLive.send(map[string]any{"type": "call", "conv": conv, "data": map[string]any{"action": "ready", "call_id": "c1"}})
+	if ev := callerLive.await("call"); ev["data"].(map[string]any)["action"] != "ready" {
+		t.Fatalf("event = %v", ev)
+	}
+	callerLive.send(map[string]any{"type": "call", "conv": conv, "data": map[string]any{"action": "reoffer", "call_id": "c1"}})
+	if ev := calleeLive.await("call"); ev["data"].(map[string]any)["action"] != "offer" {
+		t.Fatalf("event = %v", ev)
+	}
+	time.Sleep(200 * time.Millisecond)
+	if n := len(h.push.to("provider-phone", "call.ring")); n != 0 {
+		t.Errorf("a re-sent offer rang the phone %d times", n)
 	}
 }

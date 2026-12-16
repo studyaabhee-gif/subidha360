@@ -99,9 +99,10 @@ class SiteScaffold extends StatelessWidget {
   }
 }
 
-/// A floating white bar over the brand sweep: page links on the left, the
-/// mark in the middle and account actions on the right. It stays white in
-/// dark mode too, so it reads as one solid object over the gradient.
+/// A floating bar over the brand sweep: page links on the left, the mark in
+/// the middle and account actions on the right. It follows the theme, white
+/// with the light logo by day and dark with the dark logo by night, as the
+/// brand guide asks.
 class _SiteHeader extends ConsumerWidget implements PreferredSizeWidget {
   const _SiteHeader();
 
@@ -124,133 +125,127 @@ class _SiteHeader extends ConsumerWidget implements PreferredSizeWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: _margin),
         child: PageWidth(
-          child: Theme(
-            data: AppTheme.light(),
-            child: Builder(
-              builder: (context) {
-                final logo = Semantics(
-                  button: true,
-                  label: tr('Subidha360 home'),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-                    onTap: () => context.go('/'),
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 6),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          BrandMark(size: 32),
-                          SizedBox(width: AppTheme.gapSm),
-                          Wordmark(),
-                        ],
-                      ),
+          child: Builder(
+            builder: (context) {
+              final logo = Semantics(
+                button: true,
+                label: tr('Subidha360 home'),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                  onTap: () => context.go('/'),
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 6),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        BrandMark(size: 32),
+                        SizedBox(width: AppTheme.gapSm),
+                        Wordmark(),
+                      ],
                     ),
                   ),
-                );
-                final account = signedIn ? tr('My account') : tr('Log in');
-                void openAccount() => context.go(signedIn ? '/home' : '/login');
+                ),
+              );
+              final account = signedIn ? tr('My account') : tr('Log in');
+              void openAccount() => context.go(signedIn ? '/home' : '/login');
 
-                return Container(
-                  height: _barHeight,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(18),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF111220).withValues(alpha: 0.22),
-                        blurRadius: 28,
-                        offset: const Offset(0, 10),
-                      ),
-                    ],
-                  ),
-                  child: wide
-                      ? Row(
-                          children: [
-                            Expanded(
-                              child: _Fit(
-                                alignment: Alignment.centerLeft,
-                                children: [
-                                  for (final (label, to) in [
-                                    (tr('Services'), '/services'),
-                                    (tr('Our guarantee'), '/guarantee'),
-                                    (
-                                      tr('Become a provider'),
-                                      '/become-provider',
-                                    ),
-                                  ])
-                                    _HeaderLink(
-                                      label,
-                                      active: path.startsWith(to),
-                                      onTap: () => context.go(to),
-                                    ),
-                                ],
-                              ),
-                            ),
-                            logo,
-                            Expanded(
-                              child: _Fit(
-                                alignment: Alignment.centerRight,
-                                children: [
-                                  const ThemeSwitch(compact: true),
-                                  const LanguageSwitch(),
-                                  const SizedBox(width: AppTheme.gapSm),
-                                  FilledButton.icon(
-                                    style: FilledButton.styleFrom(
-                                      minimumSize: const Size(0, 40),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: AppTheme.gapLg,
-                                      ),
-                                      shape: const StadiumBorder(),
-                                    ),
-                                    onPressed: openAccount,
-                                    icon: const Icon(
-                                      Icons.person_rounded,
-                                      size: 18,
-                                    ),
-                                    label: Text(account),
+              return Container(
+                height: _barHeight,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                decoration: BoxDecoration(
+                  color: context.colors.surface,
+                  borderRadius: BorderRadius.circular(18),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF111220).withValues(alpha: 0.22),
+                      blurRadius: 28,
+                      offset: const Offset(0, 10),
+                    ),
+                  ],
+                ),
+                child: wide
+                    ? Row(
+                        children: [
+                          Expanded(
+                            child: _Fit(
+                              alignment: Alignment.centerLeft,
+                              children: [
+                                for (final (label, to) in [
+                                  (tr('Services'), '/services'),
+                                  (tr('Our guarantee'), '/guarantee'),
+                                  (tr('Become a provider'), '/become-provider'),
+                                ])
+                                  _HeaderLink(
+                                    label,
+                                    active: path.startsWith(to),
+                                    onTap: () => context.go(to),
                                   ),
-                                ],
-                              ),
+                              ],
                             ),
-                          ],
-                        )
-                      : Row(
-                          children: [
-                            // Shrinks rather than overflowing on small phones
-                            // with large text.
-                            Expanded(
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: logo,
+                          ),
+                          logo,
+                          Expanded(
+                            child: _Fit(
+                              alignment: Alignment.centerRight,
+                              children: [
+                                const ThemeSwitch(compact: true),
+                                const LanguageSwitch(),
+                                const SizedBox(width: AppTheme.gapSm),
+                                FilledButton.icon(
+                                  style: FilledButton.styleFrom(
+                                    minimumSize: const Size(0, 40),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: AppTheme.gapLg,
+                                    ),
+                                    shape: const StadiumBorder(),
+                                  ),
+                                  onPressed: openAccount,
+                                  icon: const Icon(
+                                    Icons.person_rounded,
+                                    size: 18,
+                                  ),
+                                  label: Text(account),
                                 ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      )
+                    : Row(
+                        children: [
+                          // Shrinks rather than overflowing on small phones
+                          // with large text.
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: logo,
                               ),
                             ),
-                            const ThemeSwitch(compact: true),
-                            const LanguageSwitch(compact: true),
-                            TextButton(
-                              style: TextButton.styleFrom(
-                                minimumSize: const Size(48, 40),
-                                shape: const StadiumBorder(),
-                              ),
-                              onPressed: openAccount,
-                              child: Text(
-                                signedIn ? tr('Account') : tr('Log in'),
-                              ),
+                          ),
+                          const ThemeSwitch(compact: true),
+                          const LanguageSwitch(compact: true),
+                          TextButton(
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(48, 40),
+                              shape: const StadiumBorder(),
                             ),
-                            IconButton(
-                              tooltip: tr('Menu'),
-                              icon: const Icon(Icons.menu_rounded),
-                              onPressed: () =>
-                                  Scaffold.of(context).openEndDrawer(),
+                            onPressed: openAccount,
+                            child: Text(
+                              signedIn ? tr('Account') : tr('Log in'),
                             ),
-                          ],
-                        ),
-                );
-              },
-            ),
+                          ),
+                          IconButton(
+                            tooltip: tr('Menu'),
+                            icon: const Icon(Icons.menu_rounded),
+                            onPressed: () =>
+                                Scaffold.of(context).openEndDrawer(),
+                          ),
+                        ],
+                      ),
+              );
+            },
           ),
         ),
       ),

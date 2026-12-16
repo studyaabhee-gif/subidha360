@@ -2,5 +2,7 @@
 <resources>
     <!-- The brand night indigo the intro starts on, so the launch screen
          hands over to the app's intro without a flash. -->
-    <color name="launch_blue">#17366F</color>
+    <color name="launch_blue">#173773</color>
+    <!-- Tints the small icon on push notifications. -->
+    <color name="notification_accent">#1E808F</color>
 </resources>

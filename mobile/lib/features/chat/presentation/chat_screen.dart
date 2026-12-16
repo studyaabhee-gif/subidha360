@@ -1016,8 +1016,8 @@ class _Bubble extends ConsumerWidget {
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                     colors: [
-                      Color.lerp(colors.primary, colors.secondary, 0.3)!,
-                      colors.primary,
+                      context.palette.bubbleStart,
+                      context.palette.bubbleEnd,
                     ],
                   )
                 : null,

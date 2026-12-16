@@ -470,3 +470,22 @@ func TestInboxIsPrivate(t *testing.T) {
 		t.Fatal("seeker should see it")
 	}
 }
+
+// A chat push names its conversation, so tapping it can open that chat.
+func TestChatPushNamesConversation(t *testing.T) {
+	h := newHarness(t)
+	seeker, provider, jobID := h.startedJob()
+	conv := h.chatID(seeker, jobID, "")
+	h.device(seeker, "seeker-phone")
+
+	h.say(provider, conv, "On my way")
+	h.deliver(0)
+
+	got := h.push.to("seeker-phone", "chat.message")
+	if len(got) != 1 {
+		t.Fatalf("got %d chat pushes", len(got))
+	}
+	if got[0].Data["group_key"] != "chat:"+conv {
+		t.Errorf("group_key = %q, want chat:%s", got[0].Data["group_key"], conv)
+	}
+}

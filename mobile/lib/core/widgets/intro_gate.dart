@@ -14,7 +14,7 @@ import 'ui.dart';
 /// The night indigo of the brand, fading into the Himalayan sky of the intro
 /// photo. The Android launch screen uses the same colour, so the hand-over
 /// from it is seamless.
-const introIndigo = Color(0xFF17366F);
+const introIndigo = Color(0xFF173773);
 
 /// Shows a short branded intro over the app each time it opens, while the
 /// app signs in and loads underneath. Only in the phone apps: on the web the
@@ -181,7 +181,7 @@ class _IntroScreenState extends State<IntroScreen>
                   colors: [
                     introIndigo,
                     introIndigo,
-                    Color(0x0017366F),
+                    Color(0x00173773),
                     Color(0xCC3A1236),
                   ],
                 ),
@@ -197,32 +197,20 @@ class _IntroScreenState extends State<IntroScreen>
                       scale: Tween(begin: 0.6, end: 1.0).animate(logo),
                       child: FadeTransition(
                         opacity: logo,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(24),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Color(0x2E000000),
-                                blurRadius: 40,
-                                offset: Offset(0, 6),
-                              ),
-                            ],
-                          ),
-                          child: const BrandMark(size: 104),
+                        // The circular arrow turns into place as it appears.
+                        child: RotationTransition(
+                          turns: Tween(begin: -0.3, end: 0.0).animate(logo),
+                          child: const BrandMark(size: 112, onDark: true),
                         ),
                       ),
                     ),
                     const SizedBox(height: 24),
                     _Rise(
                       animation: name,
-                      child: Text(
-                        'Subidha360',
+                      child: Wordmark(
+                        onDark: true,
                         style: Theme.of(context).textTheme.headlineLarge!
-                            .copyWith(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.5,
-                            ),
+                            .copyWith(letterSpacing: -0.5),
                       ),
                     ),
                     const SizedBox(height: 10),

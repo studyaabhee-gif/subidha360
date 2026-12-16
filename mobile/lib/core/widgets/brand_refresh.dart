@@ -49,50 +49,55 @@ class _BrandRefreshState extends State<BrandRefresh>
     final armed =
         _status == RefreshIndicatorStatus.armed ||
         _status == RefreshIndicatorStatus.refresh;
-    return Stack(
-      children: [
-        RefreshIndicator.noSpinner(
-          onRefresh: widget.onRefresh,
-          onStatusChange: _changed,
-          child: widget.child,
-        ),
-        Positioned(
-          top: 12,
-          left: 0,
-          right: 0,
-          child: IgnorePointer(
-            child: Center(
-              child: AnimatedSlide(
-                offset: showing ? Offset.zero : const Offset(0, -1.6),
-                duration: Motion.fast,
-                curve: Motion.curve,
-                child: AnimatedScale(
-                  scale: armed ? 1 : 0.8,
+    // The mark waits just above the page, slid up by a paint transform that
+    // the Stack does not clip. Clip it here, or on wide screens it shows over
+    // the top bar drawn above the page.
+    return ClipRect(
+      child: Stack(
+        children: [
+          RefreshIndicator.noSpinner(
+            onRefresh: widget.onRefresh,
+            onStatusChange: _changed,
+            child: widget.child,
+          ),
+          Positioned(
+            top: 12,
+            left: 0,
+            right: 0,
+            child: IgnorePointer(
+              child: Center(
+                child: AnimatedSlide(
+                  offset: showing ? Offset.zero : const Offset(0, -1.6),
                   duration: Motion.fast,
-                  child: Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: context.colors.surface,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.18),
-                          blurRadius: 10,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
-                    ),
-                    child: RotationTransition(
-                      turns: _spin,
-                      child: const BrandMark(size: 30),
+                  curve: Motion.curve,
+                  child: AnimatedScale(
+                    scale: armed ? 1 : 0.8,
+                    duration: Motion.fast,
+                    child: Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: context.colors.surface,
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.18),
+                            blurRadius: 10,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      child: RotationTransition(
+                        turns: _spin,
+                        child: const BrandMark(size: 30),
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

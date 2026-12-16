@@ -11,6 +11,7 @@ import 'package:subidha360/core/l10n/tr.dart';
 import 'package:subidha360/core/theme/app_theme.dart';
 import 'package:subidha360/core/widgets/photo.dart';
 import 'package:subidha360/core/widgets/sheets.dart';
+import 'package:subidha360/core/widgets/ui.dart';
 import 'package:subidha360/features/auth/domain/user.dart';
 import 'package:subidha360/features/auth/presentation/otp_screen.dart';
 import 'package:subidha360/features/auth/presentation/phone_screen.dart';
@@ -43,6 +44,7 @@ import 'package:subidha360/features/jobs/providers/job_providers.dart';
 import 'package:subidha360/features/notifications/data/notification_repository.dart';
 import 'package:subidha360/features/provider/data/provider_api.dart';
 import 'package:subidha360/features/notifications/domain/app_notification.dart';
+import 'package:subidha360/features/notifications/presentation/inbox_tab.dart';
 import 'package:subidha360/features/wallet/data/wallet_repository.dart';
 import 'package:subidha360/features/wallet/domain/wallet.dart';
 
@@ -602,8 +604,8 @@ final scenes = [
   const Scene('18b_chats', ChatsScreen()),
   const Scene('18c_saved', FavoritesScreen()),
   const Scene('19_wallet', HomeScreen(initialTab: 2)),
-  const Scene('20_inbox', HomeScreen(initialTab: 3)),
-  const Scene('21_profile', HomeScreen(initialTab: 4)),
+  const Scene('20_inbox', InboxScreen()),
+  const Scene('21_profile', HomeScreen(initialTab: 3)),
   const Scene('26_my_jobs', HomeScreen(initialTab: 1)),
   const Scene('27_home_full', HomeScreen(), tall: true),
   Scene(
@@ -632,13 +634,20 @@ final scenes = [
 ];
 
 Future<void> loadFonts() async {
-  final family = FontLoader(AppTheme.fontFamily);
-  for (final weight in [400, 500, 600, 700, 800]) {
-    final bytes = File('assets/fonts/PlusJakartaSans-$weight.ttf')
-        .readAsBytesSync();
-    family.addFont(Future.value(ByteData.sublistView(bytes)));
+  // Variable fonts: one file holds every weight.
+  for (final (family, file) in [
+    (AppTheme.fontFamily, 'IBMPlexSans'),
+    (AppTheme.titleFontFamily, 'MirandaSans'),
+  ]) {
+    final bytes = File('assets/fonts/$file-Variable.ttf').readAsBytesSync();
+    await (FontLoader(
+      family,
+    )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
   }
-  await family.load();
+  final poppins = File('assets/fonts/Poppins-Medium.ttf').readAsBytesSync();
+  await (FontLoader(
+    Brand.nameFont,
+  )..addFont(Future.value(ByteData.sublistView(poppins)))).load();
 
   final nepali = FontLoader(AppTheme.fontFallback.first);
   for (final weight in ['Regular', 'SemiBold', 'Bold']) {
@@ -797,6 +806,37 @@ void main() {
       await expectLater(
         find.byType(MaterialApp),
         matchesGoldenFile('out/desktop/${scene.name}.png'),
+      );
+      await tearDownScene(tester);
+    });
+
+    testWidgets('dark phone ${scene.name}', skip: skip, (tester) async {
+      await pumpScene(
+        tester,
+        scene,
+        theme: AppTheme.dark(),
+        size: Size(412, scene.tall ? 4300 : 880),
+        decodeImages: true,
+      );
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('out/dark-phone/${scene.name}.png'),
+      );
+      await tearDownScene(tester);
+    });
+
+    testWidgets('dark desktop ${scene.name}', skip: skip, (tester) async {
+      await pumpScene(
+        tester,
+        scene,
+        theme: AppTheme.dark(),
+        size: Size(1280, scene.tall ? 4200 : 820),
+        dpr: 1,
+        decodeImages: true,
+      );
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('out/dark-desktop/${scene.name}.png'),
       );
       await tearDownScene(tester);
     });

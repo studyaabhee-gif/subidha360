@@ -70,6 +70,12 @@ type Push struct {
 	// Collapse makes a phone replace an earlier notification with the same
 	// value instead of showing another one.
 	Collapse string
+	// DataOnly sends no visible notification, so the app decides what to
+	// show. Calls use it to bring up the phone's own incoming-call screen.
+	DataOnly bool
+	// TTL is how long Firebase keeps trying a phone that is offline. Zero
+	// means Firebase's default of four weeks.
+	TTL time.Duration
 }
 
 // Pusher sends to a device. Errors other than ErrInvalidToken are retried.
@@ -298,6 +304,11 @@ func (s *Service) pushToDevices(ctx context.Context, m *Message) (delivered, ret
 	if m.JobID != "" {
 		data["job_id"] = m.JobID
 	}
+	// The app opens the matching chat or call from this when a
+	// notification is tapped.
+	if m.GroupKey != "" {
+		data["group_key"] = m.GroupKey
+	}
 	for _, d := range rows {
 		err := s.push.Push(ctx, Push{Token: d.Token, Title: m.Title, Body: m.Body, Data: data, Collapse: m.GroupKey})
 		switch {
@@ -361,6 +372,62 @@ func (s *Service) Run(ctx context.Context, interval time.Duration) {
 			}
 		}
 	}
+}
+
+// Record adds a message to the person's inbox without sending it anywhere.
+func (s *Service) Record(ctx context.Context, m Message) error {
+	now := time.Now().UTC()
+	m.ID = uuid.NewString()
+	m.Status = StatusInboxOnly
+	m.NextAttemptAt = now
+	m.CreatedAt = now
+	if _, err := s.messages.InsertOne(ctx, m); err != nil {
+		return fmt.Errorf("record notification: %w", err)
+	}
+	return nil
+}
+
+// Ring is an urgent push for a call.
+type Ring struct {
+	// Title and Body are what iPhones show. Android phones get Data only and
+	// show their own incoming-call or missed-call screen.
+	Title, Body string
+	Data        map[string]string
+	// TTL should be how long the call rings, so a phone that comes online
+	// later does not ring for a call that is over.
+	TTL time.Duration
+}
+
+// SendRing pushes a call to every phone the person has, straight away rather
+// than through the outbox, since a call only rings for seconds. Nothing is
+// retried: a late ring is worse than none.
+func (s *Service) SendRing(ctx context.Context, userID string, r Ring) error {
+	cur, err := s.devices.Find(ctx, bson.M{"user_id": userID})
+	if err != nil {
+		return fmt.Errorf("find devices: %w", err)
+	}
+	var rows []device
+	if err := cur.All(ctx, &rows); err != nil {
+		return fmt.Errorf("read devices: %w", err)
+	}
+	for _, d := range rows {
+		p := Push{Token: d.Token, Data: r.Data, TTL: r.TTL}
+		if d.Platform == "android" {
+			p.DataOnly = true
+		} else {
+			p.Title, p.Body = r.Title, r.Body
+		}
+		err := s.push.Push(ctx, p)
+		switch {
+		case errors.Is(err, ErrInvalidToken):
+			if _, err := s.devices.DeleteOne(ctx, bson.M{"_id": d.Token}); err != nil {
+				return fmt.Errorf("remove dead device: %w", err)
+			}
+		case err != nil:
+			slog.Warn("call push failed", "user", userID, "err", err)
+		}
+	}
+	return nil
 }
 
 // RegisterDevice links a push token to a user. Tokens belong to an app install,

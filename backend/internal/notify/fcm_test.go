@@ -83,3 +83,31 @@ func TestBackoffDoublesThenCaps(t *testing.T) {
 		}
 	}
 }
+
+func TestFCMDataOnlyPushWithExpiry(t *testing.T) {
+	var seen map[string]any
+	f := fakeFCM(t, 200, `{"name":"projects/p/messages/1"}`, &seen)
+
+	err := f.Push(context.Background(), Push{
+		Token: "tok", Data: map[string]string{"type": "call.ring"},
+		DataOnly: true, TTL: 45 * time.Second, Collapse: "call:c1",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := seen["message"].(map[string]any)
+	if _, ok := m["notification"]; ok {
+		t.Error("a data-only push must have no notification")
+	}
+	android := m["android"].(map[string]any)
+	if android["ttl"] != "45s" || android["priority"] != "HIGH" {
+		t.Errorf("android = %v", android)
+	}
+	if _, ok := android["notification"]; ok {
+		t.Error("a data-only push must not set an Android notification tag")
+	}
+	headers := m["apns"].(map[string]any)["headers"].(map[string]any)
+	if headers["apns-expiration"] == nil {
+		t.Errorf("apns headers = %v", headers)
+	}
+}
