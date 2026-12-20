@@ -11,6 +11,7 @@ import '../../../core/widgets/ui.dart';
 import '../../home/data/account_api.dart';
 import '../data/notification_repository.dart';
 import '../domain/app_notification.dart';
+import '../push.dart';
 
 /// The bell in the top bar, with the number of unread updates.
 class InboxButton extends ConsumerWidget {
@@ -158,6 +159,12 @@ class NotificationRow extends StatelessWidget {
     'bid.received' => (Icons.sell_rounded, Tone.brand),
     'chat.message' => (Icons.chat_bubble_outline_rounded, Tone.brand),
     'chat.call' => (Icons.call_outlined, Tone.brand),
+    'provider.police' => (Icons.local_police_outlined, Tone.brand),
+    'provider.selfie' => (Icons.face_retouching_natural_rounded, Tone.warning),
+    'provider.verification' => (Icons.verified_user_outlined, Tone.brand),
+    'provider.free' => (Icons.notifications_active_rounded, Tone.success),
+    'repeat.posted' => (Icons.event_repeat_rounded, Tone.brand),
+    'repeat.paused' => (Icons.event_busy_rounded, Tone.warning),
     _ => (Icons.work_outline_rounded, Tone.info),
   };
 
@@ -169,6 +176,9 @@ class NotificationRow extends StatelessWidget {
         return '/chats/${key.substring(prefix.length)}';
       }
     }
+    if (checkNotices.contains(item.type)) return '/provider/verify';
+    final screen = screenNotices[item.type];
+    if (screen != null) return screen;
     return item.jobId == null ? null : '/jobs/${item.jobId}';
   }
 

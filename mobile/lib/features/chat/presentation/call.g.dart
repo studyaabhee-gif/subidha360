@@ -44,7 +44,7 @@ final class CallManagerProvider
   }
 }
 
-String _$callManagerHash() => r'9682d99ca68145bcd709b1fd1293805203a6716d';
+String _$callManagerHash() => r'81a7c2dfe7ebbe3c4510eecdefbbd1bba0f7f08f';
 
 /// Watches for incoming calls and keeps track of the one in progress.
 

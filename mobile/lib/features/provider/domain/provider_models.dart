@@ -62,13 +62,21 @@ class MyProviderState {
     this.card = const CardDetails(),
     this.name = '',
     this.bio = '',
+    this.police = const PoliceStatus(),
+    this.selfie = const SelfieStatus(),
+    this.categoryIds = const [],
   });
 
   factory MyProviderState.fromJson(Json j) {
     final v = j['verification'] as Json?;
     final p = j['provider_profile'] as Json?;
     return MyProviderState(
+      police: PoliceStatus.fromJson(j['police_check'] as Json?),
+      selfie: SelfieStatus.fromJson(j['selfie_check'] as Json?),
       online: p?['is_online'] == true,
+      categoryIds: [
+        for (final id in (p?['category_ids'] as List?) ?? const []) _int(id),
+      ],
       name: _str(j['display_name']),
       bio: _str(p?['bio']),
       id: _str(j['id']),
@@ -95,6 +103,80 @@ class MyProviderState {
   final bool online;
   final String name;
   final String bio;
+
+  /// The police report behind the Police checked badge.
+  final PoliceStatus police;
+
+  /// The occasional fresh selfie that keeps the Verified badge.
+  final SelfieStatus selfie;
+
+  /// The services the provider offers.
+  final List<int> categoryIds;
+}
+
+/// A provider's police clearance report check.
+class PoliceStatus {
+  const PoliceStatus({this.status = '', this.reason = '', this.validUntil});
+
+  factory PoliceStatus.fromJson(Json? j) => PoliceStatus(
+    status: _str(j?['status']),
+    reason: _str(j?['reason']),
+    validUntil: _date(j?['valid_until']),
+  );
+
+  /// PENDING, APPROVED or REJECTED for the latest report; empty if none.
+  final String status;
+  final String reason;
+
+  /// The badge shows until then: a year from the date on the report.
+  final DateTime? validUntil;
+
+  bool get valid => validUntil?.isAfter(DateTime.now()) ?? false;
+
+  /// Had a badge that has now run out.
+  bool get expired => validUntil != null && !valid;
+
+  /// Runs out within a month, so it is time to renew.
+  bool get endingSoon =>
+      valid && validUntil!.difference(DateTime.now()).inDays < 30;
+}
+
+/// Selfie check states, as the API sends them. Empty means nothing asked.
+abstract final class SelfieState {
+  static const asked = 'ASKED';
+  static const pending = 'PENDING';
+  static const rejected = 'REJECTED';
+}
+
+/// The occasional fresh selfie asked of verified providers.
+class SelfieStatus {
+  const SelfieStatus({
+    this.status = '',
+    this.reason = '',
+    this.dueBy,
+    this.paused = false,
+  });
+
+  factory SelfieStatus.fromJson(Json? j) => SelfieStatus(
+    status: _str(j?['status']),
+    reason: _str(j?['reason']),
+    dueBy: _date(j?['due_by']),
+    paused: j?['paused'] == true,
+  );
+
+  final String status;
+  final String reason;
+  final DateTime? dueBy;
+
+  /// The badge is off until a new selfie passes.
+  final bool paused;
+
+  /// A selfie is wanted now.
+  bool get needed =>
+      status == SelfieState.asked || status == SelfieState.rejected;
+
+  /// Worth showing: something is wanted, waiting, or the badge is paused.
+  bool get showing => needed || paused || status == SelfieState.pending;
 }
 
 abstract final class DocumentKind {
@@ -371,3 +453,47 @@ class Earnings {
   bool get hasWaitingWithdrawal =>
       withdrawals.any((w) => w.status == WithdrawalStatus.pending);
 }
+
+/// A price a provider saved to reuse when bidding.
+class QuoteTemplate {
+  const QuoteTemplate({
+    required this.id,
+    required this.title,
+    required this.amountPaisa,
+    this.categoryId = 0,
+    this.partsIncluded = false,
+    this.note = '',
+  });
+
+  factory QuoteTemplate.fromJson(Json j) => QuoteTemplate(
+    id: _str(j['id']),
+    title: _str(j['title']),
+    categoryId: _int(j['category_id']),
+    amountPaisa: _int(j['amount_paisa']),
+    partsIncluded: j['parts_included'] == true,
+    note: _str(j['note']),
+  );
+
+  Json toJson() => {
+    'title': title,
+    if (categoryId != 0) 'category_id': categoryId,
+    'amount_paisa': amountPaisa,
+    'parts_included': partsIncluded,
+    if (note.isNotEmpty) 'note': note,
+  };
+
+  final String id;
+  final String title;
+
+  /// 0 means it suits any service.
+  final int categoryId;
+  final int amountPaisa;
+  final bool partsIncluded;
+  final String note;
+
+  /// Whether it is offered when bidding on a job in [category].
+  bool suits(int category) => categoryId == 0 || categoryId == category;
+}
+
+/// The most quote templates a provider can keep. Matches the server.
+const maxQuoteTemplates = 20;

@@ -9,8 +9,10 @@ left needs your accounts, a Mac for iOS, and a finished launch checklist.
 Do not publish until these are done; both stores reject or remove apps that
 take payments or personal documents without them.
 
-- [ ] Real payments connected (the test top-up must not be in a store build;
-      it is already hidden in release builds and blocked by the server proxy).
+- [ ] Real payments switched on: eSewa and Khalti top-ups are built; they
+      need live merchant accounts (`ESEWA_LIVE`, `KHALTI_LIVE`) and one real
+      payment through each. The test top-up is already hidden in release
+      builds and blocked by the server proxy.
 - [ ] Terms, privacy and refund pages reviewed by a Nepali lawyer, and the
       `[square brackets]` filled in.
 - [ ] Company name, registration number and PAN entered in Admin > Services >

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
@@ -122,6 +123,11 @@ func TestBackupRestoresEverything(t *testing.T) {
 func TestPageViewsAreCountedWithoutTracking(t *testing.T) {
 	h := newHarness(t)
 	admin := h.admin()
+	// The limit counts per clock minute, and the requests below take a few
+	// seconds. Start early in a minute so they all land in the same one.
+	if now := time.Now(); now.Second() >= 45 {
+		time.Sleep(now.Truncate(time.Minute).Add(time.Minute).Sub(now))
+	}
 	for _, route := range []string{"/", "/", "/", "/service/:id", "/login", "/jobs/new"} {
 		h.must(204, "POST", "/v1/views", "", map[string]string{"route": route})
 	}

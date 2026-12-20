@@ -16,6 +16,12 @@ import 'package:subidha360/features/home/presentation/profile_tab.dart';
 import 'package:subidha360/features/provider/data/provider_api.dart';
 import 'package:subidha360/features/provider/domain/provider_models.dart';
 import 'package:subidha360/features/provider/presentation/availability_screen.dart';
+import 'package:subidha360/features/provider/presentation/calendar_screen.dart';
+import 'package:subidha360/features/provider/presentation/quotes_screen.dart';
+import 'package:subidha360/features/jobs/domain/job.dart';
+import 'package:subidha360/features/jobs/presentation/bid_sheet.dart';
+import 'package:subidha360/features/jobs/providers/job_providers.dart';
+import 'package:subidha360/core/widgets/schedule_picker.dart';
 import 'package:subidha360/features/provider/presentation/earnings_screen.dart';
 import 'package:subidha360/features/provider/presentation/gallery_screen.dart';
 import 'package:subidha360/features/provider/presentation/verification_screen.dart';
@@ -42,14 +48,22 @@ String _month(int back) {
 final _photo = File('assets/photos/cat_plumbing.jpg').readAsBytesSync();
 
 class FakeProviderApi implements ProviderApi {
-  FakeProviderApi({this.status = 'PENDING', this.reason = ''});
+  FakeProviderApi({
+    this.status = 'PENDING',
+    this.reason = '',
+    this.extra = const {},
+  });
 
   final String status;
   final String reason;
 
+  /// More fields for /v1/me, such as police and selfie checks.
+  final Map<String, dynamic> extra;
+
   @override
   Future<MyProviderState> state() async => MyProviderState.fromJson({
     'id': 'p1',
+    ...extra,
     'is_verified': status == 'APPROVED',
     if (status.isNotEmpty)
       'verification': {
@@ -177,8 +191,59 @@ class FakeProviderApi implements ProviderApi {
   Future<Uint8List> galleryPhoto(String providerId, String id) async => _photo;
 
   @override
+  Future<List<QuoteTemplate>> quoteTemplates() async => [
+    for (final row in [
+      {
+        'id': 'q1',
+        'title': 'Tap washer change',
+        'category_id': 1,
+        'amount_paisa': 80000,
+        'parts_included': true,
+        'note': 'Washer and tape included. I can come today.',
+      },
+      {
+        'id': 'q2',
+        'title': 'Tank cleaning, 1000 litres',
+        'category_id': 1,
+        'amount_paisa': 250000,
+      },
+      {'id': 'q3', 'title': 'Inspection visit', 'amount_paisa': 50000},
+    ])
+      QuoteTemplate.fromJson(row),
+  ];
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
 }
+
+/// Jobs the provider is booked for, over the next week.
+final calendarJobs = [
+  for (final (id, cat, days, slot, what, where) in [
+    ('c1', 1, null, null, 'Water pump stopped', 'Baneshwor'),
+    ('c2', 1, 0, '10-12', 'Kitchen tap leaking', 'Koteshwor'),
+    ('c3', 1, 0, '14-16', 'Toilet flush broken', 'Sinamangal'),
+    ('c4', 2, 2, '08-10', 'Socket sparking', 'Thapathali'),
+    ('c5', 1, 5, '12-14', 'Tank cleaning', 'Old Baneshwor'),
+  ])
+    Job(
+      id: id,
+      seekerId: 's-',
+      providerId: 'p1',
+      categoryId: cat,
+      status: days == 0 && slot == '10-12'
+          ? JobStatus.inProgress
+          : JobStatus.accepted,
+      description: what,
+      address: where,
+      bidCount: 2,
+      escrowAmountPaisa: 120000,
+      createdAt: _now,
+      preferredDate: days == null
+          ? null
+          : isoDate(DateTime.now().add(Duration(days: days))),
+      preferredSlot: slot,
+    ),
+];
 
 typedef ToolScene = ({
   String name,
@@ -239,6 +304,62 @@ final scenes = <ToolScene>[
     api: FakeProviderApi(status: 'APPROVED'),
     tall: 2300,
   ),
+  (
+    name: 'calendar',
+    child: const CalendarScreen(),
+    api: FakeProviderApi(status: 'APPROVED'),
+    tall: 2000,
+  ),
+  (
+    name: 'quotes',
+    child: const QuotesScreen(),
+    api: FakeProviderApi(status: 'APPROVED'),
+    tall: 900,
+  ),
+  (
+    name: 'bid-quotes',
+    child: const Scaffold(body: BidSheet(categoryId: 1)),
+    api: FakeProviderApi(status: 'APPROVED'),
+    tall: 900,
+  ),
+  (
+    name: 'verify-checks',
+    child: const VerificationScreen(),
+    api: FakeProviderApi(
+      status: 'APPROVED',
+      extra: {
+        'selfie_check': {
+          'status': 'ASKED',
+          'due_by': _ago(const Duration(days: -5)),
+        },
+        'police_check': {
+          'status': 'PENDING',
+          'valid_until': _ago(const Duration(days: -20)),
+        },
+      },
+    ),
+    tall: 2500,
+  ),
+  (
+    name: 'verify-paused',
+    child: const VerificationScreen(),
+    api: FakeProviderApi(
+      status: 'APPROVED',
+      extra: {
+        'is_verified': false,
+        'selfie_check': {
+          'status': 'REJECTED',
+          'reason': 'The photo is blurred or too dark.',
+          'paused': true,
+        },
+        'police_check': {
+          'status': 'APPROVED',
+          'valid_until': _ago(const Duration(days: -200)),
+        },
+      },
+    ),
+    tall: 2500,
+  ),
 ];
 
 Future<void> pumpTool(
@@ -265,6 +386,7 @@ Future<void> pumpTool(
         dioProvider.overrideWithValue(Dio()),
         authControllerProvider.overrideWith(() => FakeAuth(providerUser)),
         providerApiProvider.overrideWithValue(scene.api),
+        calendarProvider.overrideWith((_) async => calendarJobs),
       ],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,

@@ -26,6 +26,7 @@ enum AdminSection {
   safety('Safety', Icons.shield_outlined, '/admin/safety'),
   services('Services', Icons.design_services_outlined, '/admin/services'),
   reports('Reports', Icons.insert_chart_outlined_rounded, '/admin/reports'),
+  demand('Demand map', Icons.map_outlined, '/admin/demand'),
   audit('Audit log', Icons.history_rounded, '/admin/audit');
 
   const AdminSection(this.label, this.icon, this.path);

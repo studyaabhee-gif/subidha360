@@ -63,7 +63,7 @@ class IdentityPanel extends ConsumerWidget {
   Future<void> _reject(BuildContext context, WidgetRef ref) async {
     final reason = await showDialog<String>(
       context: context,
-      builder: (_) => const _RejectDialog(),
+      builder: (_) => const RejectReasonDialog(),
     );
     if (reason == null || !context.mounted) return;
     await _send(context, ref, approve: false, reason: reason);
@@ -96,33 +96,8 @@ class IdentityPanel extends ConsumerWidget {
     }
   }
 
-  void _open(BuildContext context, AdminDocument d) {
-    showDialog<void>(
-      context: context,
-      builder: (_) => Dialog(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(AppTheme.gapLg),
-              child: Text(d.title, style: context.text.titleMedium),
-            ),
-            Flexible(
-              child: InteractiveViewer(
-                maxScale: 5,
-                child: _DocImage(id: d.id, fit: BoxFit.contain),
-              ),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Close'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  void _open(BuildContext context, AdminDocument d) =>
+      openAdminDocument(context, d);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -138,6 +113,10 @@ class IdentityPanel extends ConsumerWidget {
       _ => ('Not sent yet', Tone.neutral),
     };
     final card = detail.card;
+    // Police reports and fresh selfies have their own panels.
+    final documents = detail.documents
+        .where((d) => d.kind != 'police_clearance' && d.kind != 'selfie_check')
+        .toList();
     final pending = u.check == 'PENDING';
     final required = {
       'citizenship_front',
@@ -166,7 +145,7 @@ class IdentityPanel extends ConsumerWidget {
             _CardDetails(card: card, accountName: u.name),
           ],
           const SizedBox(height: AppTheme.gapMd),
-          if (detail.documents.isEmpty)
+          if (documents.isEmpty)
             Text('No documents uploaded.', style: muted)
           else ...[
             Text(
@@ -178,7 +157,7 @@ class IdentityPanel extends ConsumerWidget {
               spacing: AppTheme.gapMd,
               runSpacing: AppTheme.gapMd,
               children: [
-                for (final d in detail.documents)
+                for (final d in documents)
                   SizedBox(
                     width: d.order < 2 ? 280 : 200,
                     child: Column(
@@ -196,7 +175,7 @@ class IdentityPanel extends ConsumerWidget {
                                   ? 1
                                   : 1.58,
                               child: d.isImage
-                                  ? _DocImage(id: d.id)
+                                  ? AdminDocImage(id: d.id)
                                   : const IconTile(
                                       icon: Icons.picture_as_pdf_outlined,
                                     ),
@@ -445,14 +424,25 @@ class _ChecklistDialogState extends State<_ChecklistDialog> {
 }
 
 /// Rejection with a specific reason the provider will see.
-class _RejectDialog extends StatefulWidget {
-  const _RejectDialog();
+class RejectReasonDialog extends StatefulWidget {
+  const RejectReasonDialog({
+    this.title = 'Reject this check?',
+    this.intro =
+        'They see your reason and can send new documents. Pick one or '
+        'write your own.',
+    this.reasons = _rejectReasons,
+    super.key,
+  });
+
+  final String title;
+  final String intro;
+  final List<String> reasons;
 
   @override
-  State<_RejectDialog> createState() => _RejectDialogState();
+  State<RejectReasonDialog> createState() => _RejectReasonDialogState();
 }
 
-class _RejectDialogState extends State<_RejectDialog> {
+class _RejectReasonDialogState extends State<RejectReasonDialog> {
   final _text = TextEditingController();
 
   @override
@@ -464,23 +454,20 @@ class _RejectDialogState extends State<_RejectDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Reject this check?'),
+      title: Text(widget.title),
       content: SizedBox(
         width: 460,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'They see your reason and can send new documents. Pick one or '
-              'write your own.',
-            ),
+            Text(widget.intro),
             const SizedBox(height: AppTheme.gapMd),
             Wrap(
               spacing: AppTheme.gapSm,
               runSpacing: AppTheme.gapSm,
               children: [
-                for (final r in _rejectReasons)
+                for (final r in widget.reasons)
                   ActionChip(
                     label: Text(r),
                     onPressed: () => setState(() => _text.text = r),
@@ -514,8 +501,8 @@ class _RejectDialogState extends State<_RejectDialog> {
   }
 }
 
-class _DocImage extends ConsumerWidget {
-  const _DocImage({required this.id, this.fit = BoxFit.cover});
+class AdminDocImage extends ConsumerWidget {
+  const AdminDocImage({required this.id, this.fit = BoxFit.cover, super.key});
 
   final String id;
   final BoxFit fit;
@@ -547,4 +534,33 @@ class WithdrawalsPanel extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Shows a document full size, with zoom.
+void openAdminDocument(BuildContext context, AdminDocument d) {
+  showDialog<void>(
+    context: context,
+    builder: (_) => Dialog(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(AppTheme.gapLg),
+            child: Text(d.title, style: context.text.titleMedium),
+          ),
+          Flexible(
+            child: InteractiveViewer(
+              maxScale: 5,
+              child: AdminDocImage(id: d.id, fit: BoxFit.contain),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    ),
+  );
 }

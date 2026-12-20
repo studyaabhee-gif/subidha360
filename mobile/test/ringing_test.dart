@@ -123,6 +123,13 @@ void main() {
   }
 
   group('Ring', () {
+    test('knows a video call', () {
+      final r = Ring.from({'call_id': 'c1', 'conv_id': 'conv1', 'video': '1'})!;
+      expect(r.video, isTrue);
+      expect(Ring.from(r.extra)!.video, isTrue);
+      expect(Ring.from({'call_id': 'c1', 'conv_id': 'conv1'})!.video, isFalse);
+    });
+
     test('reads a call push', () {
       final r = Ring.from({
         'call_id': 'c1',
@@ -213,6 +220,15 @@ void main() {
     });
   });
 
+  test('an incoming video call offers voice or video', () async {
+    final c = start();
+    live.emit('call', {...offer('v1'), 'video': true});
+    await until(() => c.read(callManagerProvider) != null);
+    final session = c.read(callManagerProvider)!;
+    expect(session.peerCamera, isTrue);
+    expect(session.video, isTrue);
+  });
+
   group('CallSession', () {
     CallSession outgoing(TestRealtime live) => CallSession(
       live: live,
@@ -234,6 +250,38 @@ void main() {
       final session = outgoing(live)..phase = CallPhase.active;
       session.hangUp();
       expect(live.actions, ['end']);
+    });
+
+    test('the other person turning their camera on and off shows', () async {
+      final session = outgoing(live)..phase = CallPhase.active;
+      expect(session.peerCamera, isFalse);
+      await session.handle({
+        'action': 'camera',
+        'call_id': 'c9',
+        'camera': true,
+      });
+      expect(session.peerCamera, isTrue);
+      await session.handle({
+        'action': 'camera',
+        'call_id': 'c9',
+        'camera': false,
+      });
+      expect(session.peerCamera, isFalse);
+    });
+
+    test('a video call is logged as one', () {
+      ChatCall? logged;
+      CallSession(
+        live: live,
+        conversationId: 'conv1',
+        callId: 'c8',
+        peerName: 'Sita',
+        outgoing: true,
+        video: true,
+        iceServers: const [],
+        onFinished: (_, call) => logged = call,
+      ).hangUp();
+      expect(logged?.video, isTrue);
     });
   });
 }

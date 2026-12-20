@@ -394,8 +394,6 @@ const nepaliText = <String, String>{
   'Time changed': 'समय बदलियो',
   'Today': 'आज',
   'Tomorrow': 'भोलि',
-  'Top-ups with eSewa and Khalti are coming soon.':
-      'eSewa र Khalti बाट रकम थप्ने सुविधा छिट्टै आउँदैछ।',
   'Try "tap dripping" or "no hot water"':
       '"धारा चुहिएको" वा "तातो पानी छैन" लेखेर हेर्नुहोस्',
   'Try again': 'फेरि प्रयास गर्नुहोस्',
@@ -747,7 +745,7 @@ const nepaliText = <String, String>{
   'Certificate': 'प्रमाणपत्र',
   'Add a certificate': 'प्रमाणपत्र थप्नुहोस्',
   'Who sees these': 'यी कसले देख्छ',
-  'Only Subidha360 staff, to check who you are. Customers only see the Verified badge, never your documents.': 'तपाईं को हो भनी जाँच्न Subidha360 का कर्मचारीले मात्र। ग्राहकले प्रमाणित ब्याज मात्र देख्छन्, तपाईंका कागजात कहिल्यै देख्दैनन्।',
+  'Only Subidha360 staff, to check who you are. Customers only see your badges, never your documents.': 'तपाईं को हो भनी जाँच्न Subidha360 का कर्मचारीले मात्र। ग्राहकले तपाईंका ब्याज मात्र देख्छन्, तपाईंका कागजात कहिल्यै देख्दैनन्।',
   'Waiting for our check': 'हाम्रो जाँचको प्रतीक्षामा',
   'Send for checking': 'जाँचका लागि पठाउनुहोस्',
   'We usually check documents within one working day. You can keep bidding meanwhile.': 'हामी प्रायः एक कार्य दिनभित्र कागजात जाँच गर्छौं। त्यतिन्जेल बोली लगाइरहन सक्नुहुन्छ।',
@@ -1150,6 +1148,13 @@ const nepaliText = <String, String>{
   'Location': 'स्थान',
   'Call': 'कल',
   'You: {0}': 'तपाईं: {0}',
+  'You': 'तपाईं',
+  'Reply': 'जवाफ दिनुहोस्',
+  'Replying to {0}': '{0} लाई जवाफ',
+  'Replying to yourself': 'आफ्नै सन्देशलाई जवाफ',
+  'Cancel reply': 'जवाफ रद्द गर्नुहोस्',
+  'React with {0}': '{0} ले प्रतिक्रिया दिनुहोस्',
+  'Reactions: {0}': 'प्रतिक्रियाहरू: {0}',
   'The customer chose another provider, so this chat is closed.':
       'ग्राहकले अर्को सेवा प्रदायक रोज्नुभयो, त्यसैले यो च्याट बन्द भयो।',
   'You blocked this person. Unblock them to send messages.':
@@ -1350,4 +1355,279 @@ const nepaliText = <String, String>{
   'ID-checked providers': 'परिचय जाँच गरिएका सेवा प्रदायक',
   'Pay only when it is done': 'काम सकिएपछि मात्र भुक्तानी',
   'From problem to fixed, in four steps': 'समस्यादेखि समाधानसम्म, चार चरणमा',
+  // The landing page and dashboards, rewritten in December 2026.
+  "What's gone wrong?": 'के बिग्रियो?',
+  'What people book most': 'मानिसहरूले सबैभन्दा धेरै बुक गर्ने काम',
+  'Get a price before anyone picks up a tool.':
+      'कसैले औजार उठाउनुअघि नै मूल्य थाहा पाउनुहोस्।',
+  'Describe the problem and plumbers, electricians and cleaners near you '
+          'reply with what they would charge. You pick one, and they are paid '
+          'once you say the job is done.':
+      'समस्या लेख्नुहोस्, नजिकका प्लम्बर, इलेक्ट्रिसियन र सफाइ गर्नेहरूले कति '
+      'लिन्छन् भनेर जवाफ दिन्छन्। तपाईं एक जना छान्नुहुन्छ, र काम सकियो '
+      'भनेपछि मात्र उनीहरूले भुक्तानी पाउँछन्।',
+  'How a job works': 'काम कसरी हुन्छ',
+  'Say what is wrong.': 'के बिग्रियो भन्नुहोस्।',
+  'Pick a service, add a photo if it helps, and choose when someone can '
+          'come round.':
+      'सेवा छान्नुहोस्, सजिलो हुन्छ भने फोटो थप्नुहोस्, र कोही कहिले आउन '
+      'सक्छ छान्नुहोस्।',
+  'Look at the prices.': 'मूल्यहरू हेर्नुहोस्।',
+  'Providers nearby reply with what they would charge, and whether parts '
+          'are included.':
+      'नजिकका सेवा प्रदायकहरूले कति लिन्छन् र पार्टपुर्जा समावेश छ कि छैन '
+      'भनेर जवाफ दिन्छन्।',
+  'Accept one.': 'एउटा स्वीकार गर्नुहोस्।',
+  'You pay when you accept, and we keep the money while the work is done.':
+      'स्वीकार गर्दा तपाईं तिर्नुहुन्छ, र काम हुँदासम्म रकम हामी राख्छौं।',
+  'Say it is fixed.': 'बनिसक्यो भन्नुहोस्।',
+  'The provider is paid as soon as you confirm. Then you can leave a '
+          'review.':
+      'तपाईंले पुष्टि गर्नासाथ सेवा प्रदायकले भुक्तानी पाउँछन्। त्यसपछि '
+      'समीक्षा लेख्न सक्नुहुन्छ।',
+  'We hold your payment until the job is done':
+      'काम नसकिँदासम्म तपाईंको भुक्तानी हामी राख्छौं',
+  'When you accept a bid, the money comes to us first. We pass it on to the '
+          'provider once you confirm the work is finished.':
+      'बोली स्वीकार गर्दा रकम पहिले हामीकहाँ आउँछ। काम सकियो भनी तपाईंले '
+      'पुष्टि गरेपछि हामी सेवा प्रदायकलाई दिन्छौं।',
+  'What the 30-day guarantee covers': '३० दिने ग्यारेन्टीले के समेट्छ',
+  'You accept a bid and pay': 'तपाईं बोली स्वीकार गरी तिर्नुहुन्छ',
+  'Subidha 360 holds it': 'Subidha 360 ले राख्छ',
+  'You confirm, the provider is paid':
+      'तपाईं पुष्टि गर्नुहुन्छ, सेवा प्रदायकले पाउँछन्',
+  'Working in the Kathmandu Valley and Pokhara':
+      'काठमाडौं उपत्यका र पोखरामा सेवा',
+  'Do you fix things for a living?': 'मर्मत गरेर जीविका चलाउनुहुन्छ?',
+  'Pick jobs near you and quote your own price. Joining is free, and you '
+          'keep 90% of what each job pays.':
+      'नजिकका काम छान्नुहोस् र आफ्नै मूल्य भन्नुहोस्। जोडिन निःशुल्क छ, र '
+      'हरेक कामको ९०% तपाईंकै हुन्छ।',
+  'Questions people ask us': 'मानिसहरूले सोध्ने प्रश्नहरू',
+  'Post your job. It is free.': 'आफ्नो काम पोस्ट गर्नुहोस्। निःशुल्क छ।',
+  'You only pay when you accept a price you are happy with.':
+      'चित्त बुझेको मूल्य स्वीकार गरेपछि मात्र तपाईं तिर्नुहुन्छ।',
+  'To do': 'गर्नुपर्ने',
+  'Leaking taps, blocked drains, water pumps and tank cleaning':
+      'चुहिने धारा, थुनिएको ढल, पानी पम्प र ट्याङ्की सफाइ',
+  'Power cuts in one room, fans and lights, inverters, wiring':
+      'एउटा कोठामा बत्ती नआउने, पंखा र बत्ती, इन्भर्टर, वायरिङ',
+  'Deep cleans before moving in or out, bathrooms, sofas':
+      'सर्नुअघि वा सरेपछि पूरा सफाइ, बाथरुम, सोफा',
+  'Doors that stick, broken locks, furniture repair':
+      'अड्किने ढोका, बिग्रेको ताल्चा, फर्निचर मर्मत',
+  'Single rooms or whole flats, damp and seepage':
+      'एउटा कोठा वा पूरा फ्ल्याट, ओसिलो र चुहावट',
+  'Washing machines, fridges, geysers, AC servicing':
+      'वासिङ मेसिन, फ्रिज, गिजर, एसी सर्भिसिङ',
+  'Slow laptops, Wi-Fi that drops, printers':
+      'ढिलो ल्यापटप, बेलाबेला जाने वाइफाइ, प्रिन्टर',
+  'Cockroaches, ants, termites, bed bugs': 'साङ्ला, कमिला, धमिरा, उडुस',
+  'Enter whole rupees': 'पूरा रुपैयाँ लेख्नुहोस्',
+  'Add between {0} and {1}': '{0} देखि {1} सम्म थप्नुहोस्',
+  'Adding money is switched off for now.': 'अहिलेलाई रकम थप्न बन्द छ।',
+  'Add money': 'रकम थप्नुहोस्',
+  'You pay on the eSewa or Khalti page. The money shows here as soon as they confirm it.': 'तपाईं eSewa वा Khalti को पेजमा तिर्नुहुन्छ। उनीहरूले पुष्टि गर्नेबित्तिकै रकम यहाँ देखिन्छ।',
+  'Pay with': 'तिर्ने माध्यम',
+  'Continue to {0}': '{0} मा जानुहोस्',
+  'Could not open {0}. Try again.': '{0} खोल्न सकिएन। फेरि प्रयास गर्नुहोस्।',
+  '{0} added to your wallet': 'तपाईंको वालेटमा {0} थपियो',
+  'The payment did not go through. No money was taken.':
+      'भुक्तानी पूरा भएन। कुनै रकम काटिएको छैन।',
+  'Allow the camera to show video.': 'भिडियो देखाउन क्यामेरा चलाउन दिनुहोस्।',
+  'Incoming video call': 'भिडियो कल आउँदैछ',
+  'Voice': 'आवाज',
+  'Camera': 'क्यामेरा',
+  'Video call in the app': 'एपमै भिडियो कल गर्नुहोस्',
+  'Video call · {0}': 'भिडियो कल · {0}',
+  'Subidha360 video call': 'Subidha360 भिडियो कल',
+  // Selfie re-checks.
+  'Sent. We usually check it within one working day.':
+      'पठाइयो। हामी प्रायः एक कार्यदिनभित्र जाँच्छौं।',
+  'Selfie sent': 'सेल्फी पठाइयो',
+  'Our team is checking it, usually within one working day. You get jobs again as soon as it passes.': 'हाम्रो टोलीले प्रायः एक कार्यदिनभित्र जाँच्छ। पास हुनेबित्तिकै तपाईंले फेरि काम पाउनुहुन्छ।',
+  'Our team is checking it, usually within one working day.':
+      'हाम्रो टोलीले प्रायः एक कार्यदिनभित्र जाँच्छ।',
+  'Selfie not accepted': 'सेल्फी स्वीकार भएन',
+  'Your Verified badge is paused until a new selfie passes.':
+      'नयाँ सेल्फी पास नभएसम्म तपाईंको प्रमाणित ब्याज रोकिएको छ।',
+  'Verified badge paused': 'प्रमाणित ब्याज रोकियो',
+  'Send the selfie we asked for to start getting jobs again. It takes a minute.':
+      'फेरि काम पाउन हामीले मागेको सेल्फी पठाउनुहोस्। एक मिनेट मात्र लाग्छ।',
+  'Time for a quick selfie': 'छिटो एउटा सेल्फी खिच्ने बेला भयो',
+  'To keep your Verified badge, take a selfie. It shows nobody else is using your account.': 'प्रमाणित ब्याज कायम राख्न एउटा सेल्फी खिच्नुहोस्। यसले तपाईंको खाता अरू कसैले चलाइरहेको छैन भन्ने देखाउँछ।',
+  'To keep your Verified badge, take a selfie by {0}. It shows nobody else is using your account.': 'प्रमाणित ब्याज कायम राख्न {0} सम्म एउटा सेल्फी खिच्नुहोस्। यसले तपाईंको खाता अरू कसैले चलाइरहेको छैन भन्ने देखाउँछ।',
+  'Take a new selfie': 'नयाँ सेल्फी खिच्नुहोस्',
+  'Take the selfie': 'सेल्फी खिच्नुहोस्',
+  'Face the camera in good light, with nothing covering your face. You do not need your card.': 'राम्रो उज्यालोमा क्यामेरातिर हेर्नुहोस्, अनुहार केहीले नछोपियोस्। कार्ड चाहिँदैन।',
+  'Jobs appear here again once your selfie passes.':
+      'सेल्फी पास भएपछि काम फेरि यहाँ देखिन्छन्।',
+  // Police reports.
+  'A police report from Nepal Police less than a year old earns a Police checked badge on your profile and bids.': 'एक वर्षभन्दा कम पुरानो नेपाल प्रहरीको प्रहरी चारित्रिक प्रमाणपत्रले तपाईंको प्रोफाइल र बोलपत्रमा "प्रहरी जाँच भएको" ब्याज दिन्छ।',
+  'Upload a new report': 'नयाँ प्रमाणपत्र अपलोड गर्नुहोस्',
+  'Upload a new report.': 'नयाँ प्रमाणपत्र अपलोड गर्नुहोस्।',
+  'The Police checked badge is removed with it.':
+      'यससँगै "प्रहरी जाँच भएको" ब्याज पनि हट्छ।',
+  'Your current badge stays on until {0}.':
+      'तपाईंको हालको ब्याज {0} सम्म रहन्छ।',
+  'We usually check reports within one working day.':
+      'हामी प्रायः एक कार्यदिनभित्र प्रमाणपत्र जाँच्छौं।',
+  'Report not accepted': 'प्रमाणपत्र स्वीकार भएन',
+  'Renew your police report': 'प्रहरी चारित्रिक प्रमाणपत्र नवीकरण गर्नुहोस्',
+  'Your badge runs out on {0}. Get a new report from Nepal Police and upload it here.': 'तपाईंको ब्याज {0} मा सकिन्छ। नेपाल प्रहरीबाट नयाँ प्रमाणपत्र लिएर यहाँ अपलोड गर्नुहोस्।',
+  'Police checked': 'प्रहरी जाँच भएको',
+  'Customers see the badge until {0}.': 'ग्राहकले {0} सम्म ब्याज देख्छन्।',
+  'Report out of date': 'प्रमाणपत्र पुरानो भयो',
+  'Your police report is more than a year old. Upload a new one to get the badge back.': 'तपाईंको प्रहरी चारित्रिक प्रमाणपत्र एक वर्षभन्दा पुरानो भयो। ब्याज फिर्ता पाउन नयाँ अपलोड गर्नुहोस्।',
+  'Police report checked by Subidha360 this year':
+      'यो वर्ष Subidha360 ले प्रहरी चारित्रिक प्रमाणपत्र जाँचेको',
+  // Private ratings of customers.
+  'How was this customer?': 'यो ग्राहक कस्तो हुनुहुन्थ्यो?',
+  'Private. The customer never sees this. It helps our team keep providers safe.': 'गोप्य। ग्राहकले यो कहिल्यै देख्दैनन्। यसले हाम्रो टोलीलाई सेवा प्रदायकहरू सुरक्षित राख्न मद्दत गर्छ।',
+  'Anything go wrong?': 'केही गडबड भयो?',
+  'Not home at the agreed time': 'तय भएको समयमा घरमा हुनुहुन्नथ्यो',
+  'Job was different from the post': 'काम पोस्टमा भनेभन्दा फरक थियो',
+  'Rude or abusive': 'असभ्य वा गालीगलौज',
+  'Felt unsafe': 'असुरक्षित महसुस भयो',
+  'Our team will look into this. If you are in danger now, call the police on 100.': 'हाम्रो टोलीले यो हेर्नेछ। अहिले खतरामा हुनुहुन्छ भने १०० मा प्रहरीलाई फोन गर्नुहोस्।',
+  'Anything our team should know? (optional)':
+      'हाम्रो टोलीले थाहा पाउनुपर्ने केही छ? (ऐच्छिक)',
+  'Save rating': 'रेटिङ सेभ गर्नुहोस्',
+  'Saved. Thank you for helping keep providers safe.':
+      'सेभ भयो। सेवा प्रदायकहरू सुरक्षित राख्न मद्दत गर्नुभएकोमा धन्यवाद।',
+  'Rate this customer': 'यो ग्राहकलाई रेटिङ दिनुहोस्',
+  // Reasons the team gives when a check does not pass.
+  'The photo is blurred or too dark.': 'फोटो धमिलो वा धेरै अँध्यारो छ।',
+  'The face in the selfie does not match the card.':
+      'सेल्फीको अनुहार कार्डसँग मेल खाँदैन।',
+  'The details typed do not match the card.':
+      'टाइप गरिएका विवरण कार्डसँग मेल खाँदैनन्।',
+  'Part of the card is cut off or covered.':
+      'कार्डको केही भाग काटिएको वा छोपिएको छ।',
+  'The selfie does not show you holding the card.':
+      'सेल्फीमा तपाईंले कार्ड समातेको देखिँदैन।',
+  'The date of birth shows you are under 18.':
+      'जन्म मितिअनुसार तपाईं १८ वर्षभन्दा कम हुनुहुन्छ।',
+  'Your face is covered or not fully in view.':
+      'तपाईंको अनुहार छोपिएको छ वा पूरा देखिँदैन।',
+  'This is not the same person as on the citizenship card.':
+      'यो नागरिकता कार्डमा भएको व्यक्ति होइन।',
+  'This is a photo of a photo or a screen.': 'यो फोटो वा स्क्रिनको फोटो हो।',
+  'The report is more than a year old.': 'प्रमाणपत्र एक वर्षभन्दा पुरानो छ।',
+  'The report is blurred or cut off.': 'प्रमाणपत्र धमिलो छ वा काटिएको छ।',
+  'The name on the report does not match the citizenship card.':
+      'प्रमाणपत्रको नाम नागरिकता कार्डसँग मेल खाँदैन।',
+  'This is not a police clearance report from Nepal Police.':
+      'यो नेपाल प्रहरीको प्रहरी चारित्रिक प्रमाणपत्र होइन।',
+
+  // Regular bookings, provider ranks and saved providers being free.
+  'Regular bookings': 'नियमित बुकिङहरू',
+  'Regular booking': 'नियमित बुकिङ',
+  'Every week': 'हरेक हप्ता',
+  'Every 2 weeks': 'हरेक २ हप्तामा',
+  'Every month': 'हरेक महिना',
+  'Trusted': 'भरपर्दो',
+  'Fewer than 5 jobs finished on Subidha360 so far':
+      'Subidha360 मा अहिलेसम्म ५ भन्दा कम काम सकिएका',
+  'Verified, 5+ jobs and rated 4.3 or higher':
+      'प्रमाणित, ५+ काम र ४.३ वा बढी मूल्याङ्कन',
+  'Verified, 25+ jobs and rated 4.7 or higher':
+      'प्रमाणित, २५+ काम र ४.७ वा बढी मूल्याङ्कन',
+  "We'll send you a notification when they're free.":
+      'उहाँ फुर्सदमा हुनुभएपछि हामी तपाईंलाई सूचना पठाउनेछौं।',
+  'Free now': 'अहिले फुर्सदमा',
+  'On a job right now': 'अहिले काममा हुनुहुन्छ',
+  'Not taking jobs right now': 'अहिले काम लिइरहनुभएको छैन',
+  "We'll tell you": 'हामी भन्नेछौं',
+  'Tell me when free': 'फुर्सद भएपछि भन्नुहोस्',
+  'Posted by your regular booking': 'तपाईंको नियमित बुकिङले पोस्ट गरेको',
+  'A regular booking: this customer books it again and again':
+      'नियमित बुकिङ: यी ग्राहकले यो काम बारम्बार बुक गर्नुहुन्छ',
+  'Done. We will post each visit two days before, starting {0}.':
+      'भयो। {0} देखि सुरु गरी हरेक भ्रमण दुई दिनअघि पोस्ट गर्नेछौं।',
+  'Book this regularly': 'यो नियमित रूपमा बुक गर्नुहोस्',
+  'We post each visit two days ahead and ask the same provider first. You still accept the price each time, so nothing is paid without you.': 'हामी हरेक भ्रमण दुई दिनअघि पोस्ट गर्छौं र पहिले उही सेवा प्रदायकलाई सोध्छौं। हरेक पटक मूल्य तपाईं आफैं स्वीकार गर्नुहुन्छ, त्यसैले तपाईंबिना केही तिरिँदैन।',
+  'How often': 'कति पटक',
+  'First visit': 'पहिलो भ्रमण',
+  'Start regular booking': 'नियमित बुकिङ सुरु गर्नुहोस्',
+  'No regular bookings yet': 'अहिलेसम्म नियमित बुकिङ छैन',
+  'Open a finished job and choose Book this regularly, for weekly cleaning or a monthly service.': 'हप्तैपिच्छे सरसफाइ वा मासिक सर्भिसका लागि सकिएको काम खोलेर "यो नियमित रूपमा बुक गर्नुहोस्" छान्नुहोस्।',
+  "Couldn't load your regular bookings": 'नियमित बुकिङहरू लोड हुन सकेनन्',
+  'Stop this regular booking?': 'यो नियमित बुकिङ बन्द गर्ने?',
+  'No more visits will be posted. Jobs already posted stay as they are.':
+      'अब कुनै भ्रमण पोस्ट हुने छैन। पोस्ट भइसकेका काम जस्ताको तस्तै रहन्छन्।',
+  'Stop': 'बन्द गर्नुहोस्',
+  'Paused': 'रोकिएको',
+  'On': 'चालू',
+  'Next visit {0}, once restarted': 'फेरि सुरु गरेपछि अर्को भ्रमण {0}',
+  'Next visit {0}': 'अर्को भ्रमण {0}',
+  '{0} is asked first': 'पहिले {0} लाई सोधिन्छ',
+  "We couldn't post the last visit": 'पछिल्लो भ्रमण पोस्ट गर्न सकिएन',
+  'Restart': 'फेरि सुरु गर्नुहोस्',
+  'Skip next visit': 'अर्को भ्रमण छोड्नुहोस्',
+  'Latest job': 'पछिल्लो काम',
+  'Regular booking paused': 'नियमित बुकिङ रोकिएको छ',
+  'Repeats: {0}. Next visit {1}.': 'दोहोरिन्छ: {0}। अर्को भ्रमण {1}।',
+  'Manage': 'व्यवस्थापन गर्नुहोस्',
+  // Provider calendar, saved quotes and statements.
+  'You are booked then': 'त्यो बेला तपाईं बुक हुनुहुन्छ',
+  'You are booked at this time': 'यो समयमा तपाईं बुक हुनुहुन्छ',
+  'You already have a job {0}. Choose jobs at other times, or see your calendar.': 'तपाईंसँग {0} पहिल्यै एउटा काम छ। अरू समयका काम छान्नुहोस्, वा आफ्नो क्यालेन्डर हेर्नुहोस्।',
+  'Calendar': 'क्यालेन्डर',
+  "Couldn't load your calendar": 'तपाईंको क्यालेन्डर खुलेन',
+  'Jobs you are booked for. You cannot be booked twice for the same time, so bids for a taken time are blocked.': 'तपाईं बुक भएका कामहरू। एउटै समयमा दुई काम बुक हुन मिल्दैन, त्यसैले बुक भइसकेको समयका काममा बोली लगाउन मिल्दैन।',
+  '1 job': '१ काम',
+  'Day off': 'बिदा',
+  'Free': 'खाली',
+  'Jobs you are booked for, day by day': 'दिनअनुसार तपाईं बुक भएका काम',
+  'Saved quotes': 'सुरक्षित मूल्यहरू',
+  'Your saved quotes': 'तपाईंका सुरक्षित मूल्यहरू',
+  'Prices you reuse when bidding': 'बोली लगाउँदा फेरि प्रयोग गर्ने मूल्य',
+  'Save this price to reuse': 'फेरि प्रयोग गर्न यो मूल्य सुरक्षित गर्नुहोस्',
+  'Such as Tap washer change': 'जस्तै धाराको वासर फेर्ने',
+  'Any service': 'जुनसुकै सेवा',
+  'Add a quote': 'मूल्य थप्नुहोस्',
+  'No saved quotes yet': 'अहिलेसम्म कुनै मूल्य सुरक्षित छैन',
+  'Save prices you give often, such as a tap washer change, then fill a bid in one tap.': 'धेरैपटक दिने मूल्य, जस्तै धाराको वासर फेर्ने, सुरक्षित गर्नुहोस् र एकै ट्यापमा बोली भर्नुहोस्।',
+  'You have {0} saved quotes, the most you can keep. Delete one to add another.': 'तपाईंसँग {0} वटा सुरक्षित मूल्य छन्, जुन अधिकतम हो। अर्को थप्न एउटा मेटाउनुहोस्।',
+  'They show when you bid on a job of the same service. You can still change the price.':
+      'उही सेवाको काममा बोली लगाउँदा यी देखिन्छन्। मूल्य अझै बदल्न सक्नुहुन्छ।',
+  "Couldn't load your saved quotes": 'तपाईंका सुरक्षित मूल्यहरू खुलेनन्',
+  'Delete this quote?': 'यो मूल्य मेटाउने?',
+  'Bids you already sent with it do not change.':
+      'यसबाट पठाइसकेका बोलीहरू बदलिँदैनन्।',
+  'New saved quote': 'नयाँ सुरक्षित मूल्य',
+  'Saved quote': 'सुरक्षित मूल्य',
+  'Price': 'मूल्य',
+  'Show it for': 'कुन सेवामा देखाउने',
+  'Note for the customer (optional)': 'ग्राहकका लागि नोट (ऐच्छिक)',
+  'Monthly statement': 'मासिक विवरण',
+  'A PDF of the payments you received and the withdrawals sent to you, for your records or a loan.': 'तपाईंले पाएका भुक्तानी र तपाईंलाई पठाइएको रकमको PDF, आफ्नो रेकर्ड वा ऋणका लागि।',
+  'Download PDF': 'PDF डाउनलोड गर्नुहोस्',
+  'Could not open the statement. Try again.':
+      'विवरण खुलेन। फेरि प्रयास गर्नुहोस्।',
+  'you already have a job booked for that time. Check your calendar':
+      'त्यो समयमा तपाईंको काम पहिल्यै बुक छ। आफ्नो क्यालेन्डर हेर्नुहोस्',
+  'this provider is already booked for that time. Choose another bid, or change the time': 'यो सेवा प्रदायक त्यो समयमा पहिल्यै बुक हुनुहुन्छ। अर्को बोली छान्नुहोस्, वा समय बदल्नुहोस्',
+  'your provider is already booked for that time. Choose another time, or message them': 'तपाईंको सेवा प्रदायक त्यो समयमा पहिल्यै बुक हुनुहुन्छ। अर्को समय छान्नुहोस्, वा उहाँलाई सन्देश पठाउनुहोस्',
+  'give the saved quote a name of up to 40 characters':
+      'सुरक्षित मूल्यलाई ४० अक्षरसम्मको नाम दिनुहोस्',
+  'enter a price between Rs 1 and Rs 10,00,000':
+      'रु १ देखि रु १०,००,००० बीचको मूल्य लेख्नुहोस्',
+  'delete a saved quote before adding another':
+      'अर्को थप्नुअघि एउटा सुरक्षित मूल्य मेटाउनुहोस्',
+  'Now confirm your mobile number': 'अब आफ्नो मोबाइल नम्बर पुष्टि गर्नुहोस्',
+  'Google sign-in did not work': 'Google बाट लगइन भएन',
+  'Apple sign-in did not work': 'Apple बाट लगइन भएन',
+  'Continue with Google': 'Google बाट जारी राख्नुहोस्',
+  'Continue with Apple': 'Apple बाट जारी राख्नुहोस्',
+  'or': 'वा',
+  'One last step: confirm your mobile number to finish signing in with {0}. You only do this once.':
+      'अन्तिम चरण: {0} बाट लगइन पूरा गर्न आफ्नो मोबाइल नम्बर पुष्टि गर्नुहोस्। यो एक पटक मात्र गर्नुपर्छ।',
+  'Unlink this sign-in?': 'यो लगइन हटाउने?',
+  'You can still log in with a code sent to your phone.':
+      'तपाईंको फोनमा पठाइएको कोडबाट अझै लगइन गर्न सक्नुहुन्छ।',
+  'Unlink': 'हटाउनुहोस्',
+  'Signs in with Apple': 'Apple बाट लगइन हुन्छ',
+  'Signs in with Google': 'Google बाट लगइन हुन्छ',
 };

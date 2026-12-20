@@ -1,4 +1,5 @@
-// Package review lets seekers rate providers after a completed job.
+// Package review lets seekers rate providers after a completed job, and
+// providers privately rate customers.
 package review
 
 import (
@@ -20,6 +21,7 @@ import (
 	"subidha360/backend/internal/notify"
 	"subidha360/backend/internal/platform/httpx"
 	"subidha360/backend/internal/platform/mongodb"
+	"subidha360/backend/internal/safety"
 	"subidha360/backend/internal/user"
 )
 
@@ -46,13 +48,16 @@ type Review struct {
 type Service struct {
 	client  *mongo.Client
 	reviews *mongo.Collection
-	jobs    *job.Service
-	users   *user.Repo
-	notify  *notify.Service
+	// customers holds providers' private ratings of customers.
+	customers *mongo.Collection
+	jobs      *job.Service
+	users     *user.Repo
+	notify    *notify.Service
+	safety    *safety.Service
 }
 
-func NewService(client *mongo.Client, db *mongo.Database, jobs *job.Service, users *user.Repo, n *notify.Service) *Service {
-	return &Service{client: client, reviews: db.Collection(mongodb.Reviews), jobs: jobs, users: users, notify: n}
+func NewService(client *mongo.Client, db *mongo.Database, jobs *job.Service, users *user.Repo, n *notify.Service, safe *safety.Service) *Service {
+	return &Service{client: client, reviews: db.Collection(mongodb.Reviews), customers: db.Collection(mongodb.CustomerRatings), jobs: jobs, users: users, notify: n, safety: safe}
 }
 
 type Input struct {
@@ -141,6 +146,7 @@ func (s *Service) Profile(ctx context.Context, providerID string) (map[string]an
 func (s *Service) Routes(mux *http.ServeMux, a *auth.Service) {
 	mux.Handle("POST /v1/jobs/{id}/review", a.Require(s.handleCreate))
 	mux.Handle("GET /v1/providers/{id}", a.Require(s.handleProfile))
+	s.customerRoutes(mux, a)
 }
 
 func (s *Service) handleCreate(w http.ResponseWriter, r *http.Request) {

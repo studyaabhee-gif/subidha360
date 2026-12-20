@@ -50,6 +50,18 @@ class ProviderTools extends ConsumerWidget {
           path: '/provider/earnings',
         ),
         _Link(
+          icon: Icons.calendar_month_outlined,
+          title: tr('Calendar'),
+          subtitle: tr('Jobs you are booked for, day by day'),
+          path: '/provider/calendar',
+        ),
+        _Link(
+          icon: Icons.sell_outlined,
+          title: tr('Saved quotes'),
+          subtitle: tr('Prices you reuse when bidding'),
+          path: '/provider/quotes',
+        ),
+        _Link(
           icon: Icons.event_available_outlined,
           title: tr('Working hours'),
           subtitle: state == null

@@ -20,7 +20,7 @@ extension ContextHelpers on BuildContext {
     final (icon, accent) = switch (tone) {
       Tone.success => (Icons.check_circle_rounded, const Color(0xFF3DDC84)),
       Tone.danger => (Icons.error_rounded, const Color(0xFFFF6B7D)),
-      Tone.warning => (Icons.warning_amber_rounded, AppTheme.marigold),
+      Tone.warning => (Icons.warning_amber_rounded, const Color(0xFFFFC857)),
       _ => (Icons.info_rounded, const Color(0xFFAEC3FF)),
     };
     ScaffoldMessenger.of(this)

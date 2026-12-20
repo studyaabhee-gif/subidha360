@@ -568,7 +568,8 @@ as double,
 /// @nodoc
 mixin _$ChatCall {
 
- int get durationS; String get outcome;
+ int get durationS; String get outcome;/// A call that started as a video call.
+ bool get video;
 /// Create a copy of ChatCall
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -582,20 +583,20 @@ $ChatCallCopyWith<ChatCall> get copyWith => _$ChatCallCopyWithImpl<ChatCall>(thi
 @override
 bool operator ==(Object other) {
   final _this = this as ChatCall;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ChatCall&&(identical(other.durationS, _this.durationS) || other.durationS == _this.durationS)&&(identical(other.outcome, _this.outcome) || other.outcome == _this.outcome));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ChatCall&&(identical(other.durationS, _this.durationS) || other.durationS == _this.durationS)&&(identical(other.outcome, _this.outcome) || other.outcome == _this.outcome)&&(identical(other.video, _this.video) || other.video == _this.video));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as ChatCall;
-  return Object.hash(runtimeType,_this.durationS,_this.outcome);
+  return Object.hash(runtimeType,_this.durationS,_this.outcome,_this.video);
 }
 
 @override
 String toString() {
   final _this = this as ChatCall;
-  return 'ChatCall(durationS: ${_this.durationS}, outcome: ${_this.outcome})';
+  return 'ChatCall(durationS: ${_this.durationS}, outcome: ${_this.outcome}, video: ${_this.video})';
 }
 
 
@@ -606,7 +607,7 @@ abstract mixin class $ChatCallCopyWith<$Res>  {
   factory $ChatCallCopyWith(ChatCall value, $Res Function(ChatCall) _then) = _$ChatCallCopyWithImpl;
 @useResult
 $Res call({
- int durationS, String outcome
+ int durationS, String outcome, bool video
 });
 
 
@@ -623,11 +624,12 @@ class _$ChatCallCopyWithImpl<$Res>
 
 /// Create a copy of ChatCall
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? durationS = null,Object? outcome = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? durationS = null,Object? outcome = null,Object? video = null,}) {
   return _then(ChatCall(
 durationS: null == durationS ? _self.durationS : durationS // ignore: cast_nullable_to_non_nullable
 as int,outcome: null == outcome ? _self.outcome : outcome // ignore: cast_nullable_to_non_nullable
-as String,
+as String,video: null == video ? _self.video : video // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 
@@ -712,10 +714,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int durationS,  String outcome)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int durationS,  String outcome,  bool video)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ChatCall() when $default != null:
-return $default(_that.durationS,_that.outcome);case _:
+return $default(_that.durationS,_that.outcome,_that.video);case _:
   return orElse();
 
 }
@@ -733,10 +735,10 @@ return $default(_that.durationS,_that.outcome);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int durationS,  String outcome)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int durationS,  String outcome,  bool video)  $default,) {final _that = this;
 switch (_that) {
 case _ChatCall():
-return $default(_that.durationS,_that.outcome);case _:
+return $default(_that.durationS,_that.outcome,_that.video);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -753,10 +755,10 @@ return $default(_that.durationS,_that.outcome);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int durationS,  String outcome)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int durationS,  String outcome,  bool video)?  $default,) {final _that = this;
 switch (_that) {
 case _ChatCall() when $default != null:
-return $default(_that.durationS,_that.outcome);case _:
+return $default(_that.durationS,_that.outcome,_that.video);case _:
   return null;
 
 }
@@ -768,11 +770,13 @@ return $default(_that.durationS,_that.outcome);case _:
 @JsonSerializable()
 
 class _ChatCall extends ChatCall {
-  const _ChatCall({this.durationS = 0, this.outcome = 'answered'}): super._();
+  const _ChatCall({this.durationS = 0, this.outcome = 'answered', this.video = false}): super._();
   factory _ChatCall.fromJson(Map<String, dynamic> json) => _$ChatCallFromJson(json);
 
 @override@JsonKey() final  int durationS;
 @override@JsonKey() final  String outcome;
+/// A call that started as a video call.
+@override@JsonKey() final  bool video;
 
 /// Create a copy of ChatCall
 /// with the given fields replaced by the non-null parameter values.
@@ -787,18 +791,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ChatCall&&(identical(other.durationS, durationS) || other.durationS == durationS)&&(identical(other.outcome, outcome) || other.outcome == outcome));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ChatCall&&(identical(other.durationS, durationS) || other.durationS == durationS)&&(identical(other.outcome, outcome) || other.outcome == outcome)&&(identical(other.video, video) || other.video == video));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,durationS,outcome);
+    return Object.hash(runtimeType,durationS,outcome,video);
 }
 
 @override
 String toString() {
-    return 'ChatCall(durationS: $durationS, outcome: $outcome)';
+    return 'ChatCall(durationS: $durationS, outcome: $outcome, video: $video)';
 }
 
 
@@ -809,7 +813,7 @@ abstract mixin class _$ChatCallCopyWith<$Res> implements $ChatCallCopyWith<$Res>
   factory _$ChatCallCopyWith(_ChatCall value, $Res Function(_ChatCall) _then) = __$ChatCallCopyWithImpl;
 @override @useResult
 $Res call({
- int durationS, String outcome
+ int durationS, String outcome, bool video
 });
 
 
@@ -826,11 +830,294 @@ class __$ChatCallCopyWithImpl<$Res>
 
 /// Create a copy of ChatCall
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? durationS = null,Object? outcome = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? durationS = null,Object? outcome = null,Object? video = null,}) {
   return _then(_ChatCall(
 durationS: null == durationS ? _self.durationS : durationS // ignore: cast_nullable_to_non_nullable
 as int,outcome: null == outcome ? _self.outcome : outcome // ignore: cast_nullable_to_non_nullable
-as String,
+as String,video: null == video ? _self.video : video // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$ChatQuote {
+
+ String get id; String get senderId; String get kind; String get text; bool get deleted;
+/// Create a copy of ChatQuote
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$ChatQuoteCopyWith<ChatQuote> get copyWith => _$ChatQuoteCopyWithImpl<ChatQuote>(this as ChatQuote, _$identity);
+
+  /// Serializes this ChatQuote to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as ChatQuote;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ChatQuote&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.senderId, _this.senderId) || other.senderId == _this.senderId)&&(identical(other.kind, _this.kind) || other.kind == _this.kind)&&(identical(other.text, _this.text) || other.text == _this.text)&&(identical(other.deleted, _this.deleted) || other.deleted == _this.deleted));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as ChatQuote;
+  return Object.hash(runtimeType,_this.id,_this.senderId,_this.kind,_this.text,_this.deleted);
+}
+
+@override
+String toString() {
+  final _this = this as ChatQuote;
+  return 'ChatQuote(id: ${_this.id}, senderId: ${_this.senderId}, kind: ${_this.kind}, text: ${_this.text}, deleted: ${_this.deleted})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $ChatQuoteCopyWith<$Res>  {
+  factory $ChatQuoteCopyWith(ChatQuote value, $Res Function(ChatQuote) _then) = _$ChatQuoteCopyWithImpl;
+@useResult
+$Res call({
+ String id, String senderId, String kind, String text, bool deleted
+});
+
+
+
+
+}
+/// @nodoc
+class _$ChatQuoteCopyWithImpl<$Res>
+    implements $ChatQuoteCopyWith<$Res> {
+  _$ChatQuoteCopyWithImpl(this._self, this._then);
+
+  final ChatQuote _self;
+  final $Res Function(ChatQuote) _then;
+
+/// Create a copy of ChatQuote
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? senderId = null,Object? kind = null,Object? text = null,Object? deleted = null,}) {
+  return _then(ChatQuote(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,senderId: null == senderId ? _self.senderId : senderId // ignore: cast_nullable_to_non_nullable
+as String,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
+as String,text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
+as String,deleted: null == deleted ? _self.deleted : deleted // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [ChatQuote].
+extension ChatQuotePatterns on ChatQuote {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _ChatQuote value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _ChatQuote() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _ChatQuote value)  $default,){
+final _that = this;
+switch (_that) {
+case _ChatQuote():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _ChatQuote value)?  $default,){
+final _that = this;
+switch (_that) {
+case _ChatQuote() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String senderId,  String kind,  String text,  bool deleted)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _ChatQuote() when $default != null:
+return $default(_that.id,_that.senderId,_that.kind,_that.text,_that.deleted);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String senderId,  String kind,  String text,  bool deleted)  $default,) {final _that = this;
+switch (_that) {
+case _ChatQuote():
+return $default(_that.id,_that.senderId,_that.kind,_that.text,_that.deleted);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String senderId,  String kind,  String text,  bool deleted)?  $default,) {final _that = this;
+switch (_that) {
+case _ChatQuote() when $default != null:
+return $default(_that.id,_that.senderId,_that.kind,_that.text,_that.deleted);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _ChatQuote implements ChatQuote {
+  const _ChatQuote({required this.id, this.senderId = '', this.kind = MessageKind.text, this.text = '', this.deleted = false});
+  factory _ChatQuote.fromJson(Map<String, dynamic> json) => _$ChatQuoteFromJson(json);
+
+@override final  String id;
+@override@JsonKey() final  String senderId;
+@override@JsonKey() final  String kind;
+@override@JsonKey() final  String text;
+@override@JsonKey() final  bool deleted;
+
+/// Create a copy of ChatQuote
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$ChatQuoteCopyWith<_ChatQuote> get copyWith => __$ChatQuoteCopyWithImpl<_ChatQuote>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$ChatQuoteToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ChatQuote&&(identical(other.id, id) || other.id == id)&&(identical(other.senderId, senderId) || other.senderId == senderId)&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.text, text) || other.text == text)&&(identical(other.deleted, deleted) || other.deleted == deleted));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,id,senderId,kind,text,deleted);
+}
+
+@override
+String toString() {
+    return 'ChatQuote(id: $id, senderId: $senderId, kind: $kind, text: $text, deleted: $deleted)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$ChatQuoteCopyWith<$Res> implements $ChatQuoteCopyWith<$Res> {
+  factory _$ChatQuoteCopyWith(_ChatQuote value, $Res Function(_ChatQuote) _then) = __$ChatQuoteCopyWithImpl;
+@override @useResult
+$Res call({
+ String id, String senderId, String kind, String text, bool deleted
+});
+
+
+
+
+}
+/// @nodoc
+class __$ChatQuoteCopyWithImpl<$Res>
+    implements _$ChatQuoteCopyWith<$Res> {
+  __$ChatQuoteCopyWithImpl(this._self, this._then);
+
+  final _ChatQuote _self;
+  final $Res Function(_ChatQuote) _then;
+
+/// Create a copy of ChatQuote
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? senderId = null,Object? kind = null,Object? text = null,Object? deleted = null,}) {
+  return _then(_ChatQuote(
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,senderId: null == senderId ? _self.senderId : senderId // ignore: cast_nullable_to_non_nullable
+as String,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
+as String,text: null == text ? _self.text : text // ignore: cast_nullable_to_non_nullable
+as String,deleted: null == deleted ? _self.deleted : deleted // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 
@@ -841,7 +1128,9 @@ as String,
 /// @nodoc
 mixin _$ChatMessage {
 
- String get id; String get convId; String get jobId; String get senderId; String get kind; String get body; bool get masked; ChatAttachment? get attachment; ChatPoint? get location;@JsonKey(name: 'call') ChatCall? get callInfo; String? get clientId; DateTime? get editedAt; DateTime? get deletedAt; DateTime get createdAt;@JsonKey(includeFromJson: false, includeToJson: false) SendState get state;@JsonKey(includeFromJson: false, includeToJson: false) List<int>? get localBytes;
+ String get id; String get convId; String get jobId; String get senderId; String get kind; String get body; bool get masked; ChatAttachment? get attachment; ChatPoint? get location;@JsonKey(name: 'call') ChatCall? get callInfo;/// The message this one answers.
+ ChatQuote? get replyTo;/// Each person's reaction, by user ID.
+ Map<String, String> get reactions; String? get clientId; DateTime? get editedAt; DateTime? get deletedAt; DateTime get createdAt;@JsonKey(includeFromJson: false, includeToJson: false) SendState get state;@JsonKey(includeFromJson: false, includeToJson: false) List<int>? get localBytes;
 /// Create a copy of ChatMessage
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -855,20 +1144,20 @@ $ChatMessageCopyWith<ChatMessage> get copyWith => _$ChatMessageCopyWithImpl<Chat
 @override
 bool operator ==(Object other) {
   final _this = this as ChatMessage;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ChatMessage&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.convId, _this.convId) || other.convId == _this.convId)&&(identical(other.jobId, _this.jobId) || other.jobId == _this.jobId)&&(identical(other.senderId, _this.senderId) || other.senderId == _this.senderId)&&(identical(other.kind, _this.kind) || other.kind == _this.kind)&&(identical(other.body, _this.body) || other.body == _this.body)&&(identical(other.masked, _this.masked) || other.masked == _this.masked)&&(identical(other.attachment, _this.attachment) || other.attachment == _this.attachment)&&(identical(other.location, _this.location) || other.location == _this.location)&&(identical(other.callInfo, _this.callInfo) || other.callInfo == _this.callInfo)&&(identical(other.clientId, _this.clientId) || other.clientId == _this.clientId)&&(identical(other.editedAt, _this.editedAt) || other.editedAt == _this.editedAt)&&(identical(other.deletedAt, _this.deletedAt) || other.deletedAt == _this.deletedAt)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.state, _this.state) || other.state == _this.state)&&const DeepCollectionEquality().equals(other.localBytes, _this.localBytes));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ChatMessage&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.convId, _this.convId) || other.convId == _this.convId)&&(identical(other.jobId, _this.jobId) || other.jobId == _this.jobId)&&(identical(other.senderId, _this.senderId) || other.senderId == _this.senderId)&&(identical(other.kind, _this.kind) || other.kind == _this.kind)&&(identical(other.body, _this.body) || other.body == _this.body)&&(identical(other.masked, _this.masked) || other.masked == _this.masked)&&(identical(other.attachment, _this.attachment) || other.attachment == _this.attachment)&&(identical(other.location, _this.location) || other.location == _this.location)&&(identical(other.callInfo, _this.callInfo) || other.callInfo == _this.callInfo)&&(identical(other.replyTo, _this.replyTo) || other.replyTo == _this.replyTo)&&const DeepCollectionEquality().equals(other.reactions, _this.reactions)&&(identical(other.clientId, _this.clientId) || other.clientId == _this.clientId)&&(identical(other.editedAt, _this.editedAt) || other.editedAt == _this.editedAt)&&(identical(other.deletedAt, _this.deletedAt) || other.deletedAt == _this.deletedAt)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.state, _this.state) || other.state == _this.state)&&const DeepCollectionEquality().equals(other.localBytes, _this.localBytes));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as ChatMessage;
-  return Object.hash(runtimeType,_this.id,_this.convId,_this.jobId,_this.senderId,_this.kind,_this.body,_this.masked,_this.attachment,_this.location,_this.callInfo,_this.clientId,_this.editedAt,_this.deletedAt,_this.createdAt,_this.state,const DeepCollectionEquality().hash(_this.localBytes));
+  return Object.hash(runtimeType,_this.id,_this.convId,_this.jobId,_this.senderId,_this.kind,_this.body,_this.masked,_this.attachment,_this.location,_this.callInfo,_this.replyTo,const DeepCollectionEquality().hash(_this.reactions),_this.clientId,_this.editedAt,_this.deletedAt,_this.createdAt,_this.state,const DeepCollectionEquality().hash(_this.localBytes));
 }
 
 @override
 String toString() {
   final _this = this as ChatMessage;
-  return 'ChatMessage(id: ${_this.id}, convId: ${_this.convId}, jobId: ${_this.jobId}, senderId: ${_this.senderId}, kind: ${_this.kind}, body: ${_this.body}, masked: ${_this.masked}, attachment: ${_this.attachment}, location: ${_this.location}, callInfo: ${_this.callInfo}, clientId: ${_this.clientId}, editedAt: ${_this.editedAt}, deletedAt: ${_this.deletedAt}, createdAt: ${_this.createdAt}, state: ${_this.state}, localBytes: ${_this.localBytes})';
+  return 'ChatMessage(id: ${_this.id}, convId: ${_this.convId}, jobId: ${_this.jobId}, senderId: ${_this.senderId}, kind: ${_this.kind}, body: ${_this.body}, masked: ${_this.masked}, attachment: ${_this.attachment}, location: ${_this.location}, callInfo: ${_this.callInfo}, replyTo: ${_this.replyTo}, reactions: ${_this.reactions}, clientId: ${_this.clientId}, editedAt: ${_this.editedAt}, deletedAt: ${_this.deletedAt}, createdAt: ${_this.createdAt}, state: ${_this.state}, localBytes: ${_this.localBytes})';
 }
 
 
@@ -879,11 +1168,11 @@ abstract mixin class $ChatMessageCopyWith<$Res>  {
   factory $ChatMessageCopyWith(ChatMessage value, $Res Function(ChatMessage) _then) = _$ChatMessageCopyWithImpl;
 @useResult
 $Res call({
- String id, String convId, String jobId, String senderId, String kind, String body, bool masked, ChatAttachment? attachment, ChatPoint? location,@JsonKey(name: 'call') ChatCall? callInfo, String? clientId, DateTime? editedAt, DateTime? deletedAt, DateTime createdAt,@JsonKey(includeFromJson: false, includeToJson: false) SendState state,@JsonKey(includeFromJson: false, includeToJson: false) List<int>? localBytes
+ String id, String convId, String jobId, String senderId, String kind, String body, bool masked, ChatAttachment? attachment, ChatPoint? location,@JsonKey(name: 'call') ChatCall? callInfo, ChatQuote? replyTo, Map<String, String> reactions, String? clientId, DateTime? editedAt, DateTime? deletedAt, DateTime createdAt,@JsonKey(includeFromJson: false, includeToJson: false) SendState state,@JsonKey(includeFromJson: false, includeToJson: false) List<int>? localBytes
 });
 
 
-$ChatAttachmentCopyWith<$Res>? get attachment;$ChatPointCopyWith<$Res>? get location;$ChatCallCopyWith<$Res>? get callInfo;
+$ChatAttachmentCopyWith<$Res>? get attachment;$ChatPointCopyWith<$Res>? get location;$ChatCallCopyWith<$Res>? get callInfo;$ChatQuoteCopyWith<$Res>? get replyTo;
 
 }
 /// @nodoc
@@ -896,7 +1185,7 @@ class _$ChatMessageCopyWithImpl<$Res>
 
 /// Create a copy of ChatMessage
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? convId = null,Object? jobId = null,Object? senderId = null,Object? kind = null,Object? body = null,Object? masked = null,Object? attachment = freezed,Object? location = freezed,Object? callInfo = freezed,Object? clientId = freezed,Object? editedAt = freezed,Object? deletedAt = freezed,Object? createdAt = null,Object? state = null,Object? localBytes = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? convId = null,Object? jobId = null,Object? senderId = null,Object? kind = null,Object? body = null,Object? masked = null,Object? attachment = freezed,Object? location = freezed,Object? callInfo = freezed,Object? replyTo = freezed,Object? reactions = null,Object? clientId = freezed,Object? editedAt = freezed,Object? deletedAt = freezed,Object? createdAt = null,Object? state = null,Object? localBytes = freezed,}) {
   return _then(ChatMessage(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,convId: null == convId ? _self.convId : convId // ignore: cast_nullable_to_non_nullable
@@ -908,7 +1197,9 @@ as String,masked: null == masked ? _self.masked : masked // ignore: cast_nullabl
 as bool,attachment: freezed == attachment ? _self.attachment : attachment // ignore: cast_nullable_to_non_nullable
 as ChatAttachment?,location: freezed == location ? _self.location : location // ignore: cast_nullable_to_non_nullable
 as ChatPoint?,callInfo: freezed == callInfo ? _self.callInfo : callInfo // ignore: cast_nullable_to_non_nullable
-as ChatCall?,clientId: freezed == clientId ? _self.clientId : clientId // ignore: cast_nullable_to_non_nullable
+as ChatCall?,replyTo: freezed == replyTo ? _self.replyTo : replyTo // ignore: cast_nullable_to_non_nullable
+as ChatQuote?,reactions: null == reactions ? _self.reactions : reactions // ignore: cast_nullable_to_non_nullable
+as Map<String, String>,clientId: freezed == clientId ? _self.clientId : clientId // ignore: cast_nullable_to_non_nullable
 as String?,editedAt: freezed == editedAt ? _self.editedAt : editedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,deletedAt: freezed == deletedAt ? _self.deletedAt : deletedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
@@ -952,6 +1243,18 @@ $ChatCallCopyWith<$Res>? get callInfo {
 
   return $ChatCallCopyWith<$Res>(_self.callInfo!, (value) {
     return _then(_self.copyWith(callInfo: value));
+  });
+}/// Create a copy of ChatMessage
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$ChatQuoteCopyWith<$Res>? get replyTo {
+    if (_self.replyTo == null) {
+    return null;
+  }
+
+  return $ChatQuoteCopyWith<$Res>(_self.replyTo!, (value) {
+    return _then(_self.copyWith(replyTo: value));
   });
 }
 }
@@ -1035,10 +1338,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String convId,  String jobId,  String senderId,  String kind,  String body,  bool masked,  ChatAttachment? attachment,  ChatPoint? location, @JsonKey(name: 'call')  ChatCall? callInfo,  String? clientId,  DateTime? editedAt,  DateTime? deletedAt,  DateTime createdAt, @JsonKey(includeFromJson: false, includeToJson: false)  SendState state, @JsonKey(includeFromJson: false, includeToJson: false)  List<int>? localBytes)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String convId,  String jobId,  String senderId,  String kind,  String body,  bool masked,  ChatAttachment? attachment,  ChatPoint? location, @JsonKey(name: 'call')  ChatCall? callInfo,  ChatQuote? replyTo,  Map<String, String> reactions,  String? clientId,  DateTime? editedAt,  DateTime? deletedAt,  DateTime createdAt, @JsonKey(includeFromJson: false, includeToJson: false)  SendState state, @JsonKey(includeFromJson: false, includeToJson: false)  List<int>? localBytes)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ChatMessage() when $default != null:
-return $default(_that.id,_that.convId,_that.jobId,_that.senderId,_that.kind,_that.body,_that.masked,_that.attachment,_that.location,_that.callInfo,_that.clientId,_that.editedAt,_that.deletedAt,_that.createdAt,_that.state,_that.localBytes);case _:
+return $default(_that.id,_that.convId,_that.jobId,_that.senderId,_that.kind,_that.body,_that.masked,_that.attachment,_that.location,_that.callInfo,_that.replyTo,_that.reactions,_that.clientId,_that.editedAt,_that.deletedAt,_that.createdAt,_that.state,_that.localBytes);case _:
   return orElse();
 
 }
@@ -1056,10 +1359,10 @@ return $default(_that.id,_that.convId,_that.jobId,_that.senderId,_that.kind,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String convId,  String jobId,  String senderId,  String kind,  String body,  bool masked,  ChatAttachment? attachment,  ChatPoint? location, @JsonKey(name: 'call')  ChatCall? callInfo,  String? clientId,  DateTime? editedAt,  DateTime? deletedAt,  DateTime createdAt, @JsonKey(includeFromJson: false, includeToJson: false)  SendState state, @JsonKey(includeFromJson: false, includeToJson: false)  List<int>? localBytes)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String convId,  String jobId,  String senderId,  String kind,  String body,  bool masked,  ChatAttachment? attachment,  ChatPoint? location, @JsonKey(name: 'call')  ChatCall? callInfo,  ChatQuote? replyTo,  Map<String, String> reactions,  String? clientId,  DateTime? editedAt,  DateTime? deletedAt,  DateTime createdAt, @JsonKey(includeFromJson: false, includeToJson: false)  SendState state, @JsonKey(includeFromJson: false, includeToJson: false)  List<int>? localBytes)  $default,) {final _that = this;
 switch (_that) {
 case _ChatMessage():
-return $default(_that.id,_that.convId,_that.jobId,_that.senderId,_that.kind,_that.body,_that.masked,_that.attachment,_that.location,_that.callInfo,_that.clientId,_that.editedAt,_that.deletedAt,_that.createdAt,_that.state,_that.localBytes);case _:
+return $default(_that.id,_that.convId,_that.jobId,_that.senderId,_that.kind,_that.body,_that.masked,_that.attachment,_that.location,_that.callInfo,_that.replyTo,_that.reactions,_that.clientId,_that.editedAt,_that.deletedAt,_that.createdAt,_that.state,_that.localBytes);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1076,10 +1379,10 @@ return $default(_that.id,_that.convId,_that.jobId,_that.senderId,_that.kind,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String convId,  String jobId,  String senderId,  String kind,  String body,  bool masked,  ChatAttachment? attachment,  ChatPoint? location, @JsonKey(name: 'call')  ChatCall? callInfo,  String? clientId,  DateTime? editedAt,  DateTime? deletedAt,  DateTime createdAt, @JsonKey(includeFromJson: false, includeToJson: false)  SendState state, @JsonKey(includeFromJson: false, includeToJson: false)  List<int>? localBytes)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String convId,  String jobId,  String senderId,  String kind,  String body,  bool masked,  ChatAttachment? attachment,  ChatPoint? location, @JsonKey(name: 'call')  ChatCall? callInfo,  ChatQuote? replyTo,  Map<String, String> reactions,  String? clientId,  DateTime? editedAt,  DateTime? deletedAt,  DateTime createdAt, @JsonKey(includeFromJson: false, includeToJson: false)  SendState state, @JsonKey(includeFromJson: false, includeToJson: false)  List<int>? localBytes)?  $default,) {final _that = this;
 switch (_that) {
 case _ChatMessage() when $default != null:
-return $default(_that.id,_that.convId,_that.jobId,_that.senderId,_that.kind,_that.body,_that.masked,_that.attachment,_that.location,_that.callInfo,_that.clientId,_that.editedAt,_that.deletedAt,_that.createdAt,_that.state,_that.localBytes);case _:
+return $default(_that.id,_that.convId,_that.jobId,_that.senderId,_that.kind,_that.body,_that.masked,_that.attachment,_that.location,_that.callInfo,_that.replyTo,_that.reactions,_that.clientId,_that.editedAt,_that.deletedAt,_that.createdAt,_that.state,_that.localBytes);case _:
   return null;
 
 }
@@ -1091,7 +1394,7 @@ return $default(_that.id,_that.convId,_that.jobId,_that.senderId,_that.kind,_tha
 @JsonSerializable()
 
 class _ChatMessage extends ChatMessage {
-  const _ChatMessage({required this.id, this.convId = '', this.jobId = '', required this.senderId, this.kind = MessageKind.text, this.body = '', this.masked = false, this.attachment, this.location, @JsonKey(name: 'call') this.callInfo, this.clientId, this.editedAt, this.deletedAt, required this.createdAt, @JsonKey(includeFromJson: false, includeToJson: false) this.state = SendState.sent, @JsonKey(includeFromJson: false, includeToJson: false)  List<int>? localBytes}): _localBytes = localBytes,super._();
+  const _ChatMessage({required this.id, this.convId = '', this.jobId = '', required this.senderId, this.kind = MessageKind.text, this.body = '', this.masked = false, this.attachment, this.location, @JsonKey(name: 'call') this.callInfo, this.replyTo,  Map<String, String> reactions = const <String, String>{}, this.clientId, this.editedAt, this.deletedAt, required this.createdAt, @JsonKey(includeFromJson: false, includeToJson: false) this.state = SendState.sent, @JsonKey(includeFromJson: false, includeToJson: false)  List<int>? localBytes}): _reactions = reactions,_localBytes = localBytes,super._();
   factory _ChatMessage.fromJson(Map<String, dynamic> json) => _$ChatMessageFromJson(json);
 
 @override final  String id;
@@ -1104,6 +1407,17 @@ class _ChatMessage extends ChatMessage {
 @override final  ChatAttachment? attachment;
 @override final  ChatPoint? location;
 @override@JsonKey(name: 'call') final  ChatCall? callInfo;
+/// The message this one answers.
+@override final  ChatQuote? replyTo;
+/// Each person's reaction, by user ID.
+ final  Map<String, String> _reactions;
+/// Each person's reaction, by user ID.
+@override@JsonKey() Map<String, String> get reactions {
+  if (_reactions is EqualUnmodifiableMapView) return _reactions;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableMapView(_reactions);
+}
+
 @override final  String? clientId;
 @override final  DateTime? editedAt;
 @override final  DateTime? deletedAt;
@@ -1132,18 +1446,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ChatMessage&&(identical(other.id, id) || other.id == id)&&(identical(other.convId, convId) || other.convId == convId)&&(identical(other.jobId, jobId) || other.jobId == jobId)&&(identical(other.senderId, senderId) || other.senderId == senderId)&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.body, body) || other.body == body)&&(identical(other.masked, masked) || other.masked == masked)&&(identical(other.attachment, attachment) || other.attachment == attachment)&&(identical(other.location, location) || other.location == location)&&(identical(other.callInfo, callInfo) || other.callInfo == callInfo)&&(identical(other.clientId, clientId) || other.clientId == clientId)&&(identical(other.editedAt, editedAt) || other.editedAt == editedAt)&&(identical(other.deletedAt, deletedAt) || other.deletedAt == deletedAt)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.state, state) || other.state == state)&&const DeepCollectionEquality().equals(other.localBytes, _localBytes));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ChatMessage&&(identical(other.id, id) || other.id == id)&&(identical(other.convId, convId) || other.convId == convId)&&(identical(other.jobId, jobId) || other.jobId == jobId)&&(identical(other.senderId, senderId) || other.senderId == senderId)&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.body, body) || other.body == body)&&(identical(other.masked, masked) || other.masked == masked)&&(identical(other.attachment, attachment) || other.attachment == attachment)&&(identical(other.location, location) || other.location == location)&&(identical(other.callInfo, callInfo) || other.callInfo == callInfo)&&(identical(other.replyTo, replyTo) || other.replyTo == replyTo)&&const DeepCollectionEquality().equals(other.reactions, _reactions)&&(identical(other.clientId, clientId) || other.clientId == clientId)&&(identical(other.editedAt, editedAt) || other.editedAt == editedAt)&&(identical(other.deletedAt, deletedAt) || other.deletedAt == deletedAt)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.state, state) || other.state == state)&&const DeepCollectionEquality().equals(other.localBytes, _localBytes));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,convId,jobId,senderId,kind,body,masked,attachment,location,callInfo,clientId,editedAt,deletedAt,createdAt,state,const DeepCollectionEquality().hash(_localBytes));
+    return Object.hash(runtimeType,id,convId,jobId,senderId,kind,body,masked,attachment,location,callInfo,replyTo,const DeepCollectionEquality().hash(_reactions),clientId,editedAt,deletedAt,createdAt,state,const DeepCollectionEquality().hash(_localBytes));
 }
 
 @override
 String toString() {
-    return 'ChatMessage(id: $id, convId: $convId, jobId: $jobId, senderId: $senderId, kind: $kind, body: $body, masked: $masked, attachment: $attachment, location: $location, callInfo: $callInfo, clientId: $clientId, editedAt: $editedAt, deletedAt: $deletedAt, createdAt: $createdAt, state: $state, localBytes: $localBytes)';
+    return 'ChatMessage(id: $id, convId: $convId, jobId: $jobId, senderId: $senderId, kind: $kind, body: $body, masked: $masked, attachment: $attachment, location: $location, callInfo: $callInfo, replyTo: $replyTo, reactions: $reactions, clientId: $clientId, editedAt: $editedAt, deletedAt: $deletedAt, createdAt: $createdAt, state: $state, localBytes: $localBytes)';
 }
 
 
@@ -1154,11 +1468,11 @@ abstract mixin class _$ChatMessageCopyWith<$Res> implements $ChatMessageCopyWith
   factory _$ChatMessageCopyWith(_ChatMessage value, $Res Function(_ChatMessage) _then) = __$ChatMessageCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String convId, String jobId, String senderId, String kind, String body, bool masked, ChatAttachment? attachment, ChatPoint? location,@JsonKey(name: 'call') ChatCall? callInfo, String? clientId, DateTime? editedAt, DateTime? deletedAt, DateTime createdAt,@JsonKey(includeFromJson: false, includeToJson: false) SendState state,@JsonKey(includeFromJson: false, includeToJson: false) List<int>? localBytes
+ String id, String convId, String jobId, String senderId, String kind, String body, bool masked, ChatAttachment? attachment, ChatPoint? location,@JsonKey(name: 'call') ChatCall? callInfo, ChatQuote? replyTo, Map<String, String> reactions, String? clientId, DateTime? editedAt, DateTime? deletedAt, DateTime createdAt,@JsonKey(includeFromJson: false, includeToJson: false) SendState state,@JsonKey(includeFromJson: false, includeToJson: false) List<int>? localBytes
 });
 
 
-@override $ChatAttachmentCopyWith<$Res>? get attachment;@override $ChatPointCopyWith<$Res>? get location;@override $ChatCallCopyWith<$Res>? get callInfo;
+@override $ChatAttachmentCopyWith<$Res>? get attachment;@override $ChatPointCopyWith<$Res>? get location;@override $ChatCallCopyWith<$Res>? get callInfo;@override $ChatQuoteCopyWith<$Res>? get replyTo;
 
 }
 /// @nodoc
@@ -1171,7 +1485,7 @@ class __$ChatMessageCopyWithImpl<$Res>
 
 /// Create a copy of ChatMessage
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? convId = null,Object? jobId = null,Object? senderId = null,Object? kind = null,Object? body = null,Object? masked = null,Object? attachment = freezed,Object? location = freezed,Object? callInfo = freezed,Object? clientId = freezed,Object? editedAt = freezed,Object? deletedAt = freezed,Object? createdAt = null,Object? state = null,Object? localBytes = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? convId = null,Object? jobId = null,Object? senderId = null,Object? kind = null,Object? body = null,Object? masked = null,Object? attachment = freezed,Object? location = freezed,Object? callInfo = freezed,Object? replyTo = freezed,Object? reactions = null,Object? clientId = freezed,Object? editedAt = freezed,Object? deletedAt = freezed,Object? createdAt = null,Object? state = null,Object? localBytes = freezed,}) {
   return _then(_ChatMessage(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,convId: null == convId ? _self.convId : convId // ignore: cast_nullable_to_non_nullable
@@ -1183,7 +1497,9 @@ as String,masked: null == masked ? _self.masked : masked // ignore: cast_nullabl
 as bool,attachment: freezed == attachment ? _self.attachment : attachment // ignore: cast_nullable_to_non_nullable
 as ChatAttachment?,location: freezed == location ? _self.location : location // ignore: cast_nullable_to_non_nullable
 as ChatPoint?,callInfo: freezed == callInfo ? _self.callInfo : callInfo // ignore: cast_nullable_to_non_nullable
-as ChatCall?,clientId: freezed == clientId ? _self.clientId : clientId // ignore: cast_nullable_to_non_nullable
+as ChatCall?,replyTo: freezed == replyTo ? _self.replyTo : replyTo // ignore: cast_nullable_to_non_nullable
+as ChatQuote?,reactions: null == reactions ? _self._reactions : reactions // ignore: cast_nullable_to_non_nullable
+as Map<String, String>,clientId: freezed == clientId ? _self.clientId : clientId // ignore: cast_nullable_to_non_nullable
 as String?,editedAt: freezed == editedAt ? _self.editedAt : editedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,deletedAt: freezed == deletedAt ? _self.deletedAt : deletedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
@@ -1228,6 +1544,18 @@ $ChatCallCopyWith<$Res>? get callInfo {
 
   return $ChatCallCopyWith<$Res>(_self.callInfo!, (value) {
     return _then(_self.copyWith(callInfo: value));
+  });
+}/// Create a copy of ChatMessage
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$ChatQuoteCopyWith<$Res>? get replyTo {
+    if (_self.replyTo == null) {
+    return null;
+  }
+
+  return $ChatQuoteCopyWith<$Res>(_self.replyTo!, (value) {
+    return _then(_self.copyWith(replyTo: value));
   });
 }
 }
@@ -2732,7 +3060,7 @@ as String?,
 /// @nodoc
 mixin _$ChatSettings {
 
- bool get translation; List<IceServer> get iceServers;@JsonKey(name: 'edit_window_s') int get editWindowSeconds;@JsonKey(name: 'max_voice_s') int get maxVoiceSeconds;
+ bool get translation; List<IceServer> get iceServers;@JsonKey(name: 'edit_window_s') int get editWindowSeconds;@JsonKey(name: 'max_voice_s') int get maxVoiceSeconds; List<String> get reactions;
 /// Create a copy of ChatSettings
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -2746,20 +3074,20 @@ $ChatSettingsCopyWith<ChatSettings> get copyWith => _$ChatSettingsCopyWithImpl<C
 @override
 bool operator ==(Object other) {
   final _this = this as ChatSettings;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ChatSettings&&(identical(other.translation, _this.translation) || other.translation == _this.translation)&&const DeepCollectionEquality().equals(other.iceServers, _this.iceServers)&&(identical(other.editWindowSeconds, _this.editWindowSeconds) || other.editWindowSeconds == _this.editWindowSeconds)&&(identical(other.maxVoiceSeconds, _this.maxVoiceSeconds) || other.maxVoiceSeconds == _this.maxVoiceSeconds));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ChatSettings&&(identical(other.translation, _this.translation) || other.translation == _this.translation)&&const DeepCollectionEquality().equals(other.iceServers, _this.iceServers)&&(identical(other.editWindowSeconds, _this.editWindowSeconds) || other.editWindowSeconds == _this.editWindowSeconds)&&(identical(other.maxVoiceSeconds, _this.maxVoiceSeconds) || other.maxVoiceSeconds == _this.maxVoiceSeconds)&&const DeepCollectionEquality().equals(other.reactions, _this.reactions));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as ChatSettings;
-  return Object.hash(runtimeType,_this.translation,const DeepCollectionEquality().hash(_this.iceServers),_this.editWindowSeconds,_this.maxVoiceSeconds);
+  return Object.hash(runtimeType,_this.translation,const DeepCollectionEquality().hash(_this.iceServers),_this.editWindowSeconds,_this.maxVoiceSeconds,const DeepCollectionEquality().hash(_this.reactions));
 }
 
 @override
 String toString() {
   final _this = this as ChatSettings;
-  return 'ChatSettings(translation: ${_this.translation}, iceServers: ${_this.iceServers}, editWindowSeconds: ${_this.editWindowSeconds}, maxVoiceSeconds: ${_this.maxVoiceSeconds})';
+  return 'ChatSettings(translation: ${_this.translation}, iceServers: ${_this.iceServers}, editWindowSeconds: ${_this.editWindowSeconds}, maxVoiceSeconds: ${_this.maxVoiceSeconds}, reactions: ${_this.reactions})';
 }
 
 
@@ -2770,7 +3098,7 @@ abstract mixin class $ChatSettingsCopyWith<$Res>  {
   factory $ChatSettingsCopyWith(ChatSettings value, $Res Function(ChatSettings) _then) = _$ChatSettingsCopyWithImpl;
 @useResult
 $Res call({
- bool translation, List<IceServer> iceServers,@JsonKey(name: 'edit_window_s') int editWindowSeconds,@JsonKey(name: 'max_voice_s') int maxVoiceSeconds
+ bool translation, List<IceServer> iceServers,@JsonKey(name: 'edit_window_s') int editWindowSeconds,@JsonKey(name: 'max_voice_s') int maxVoiceSeconds, List<String> reactions
 });
 
 
@@ -2787,13 +3115,14 @@ class _$ChatSettingsCopyWithImpl<$Res>
 
 /// Create a copy of ChatSettings
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? translation = null,Object? iceServers = null,Object? editWindowSeconds = null,Object? maxVoiceSeconds = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? translation = null,Object? iceServers = null,Object? editWindowSeconds = null,Object? maxVoiceSeconds = null,Object? reactions = null,}) {
   return _then(ChatSettings(
 translation: null == translation ? _self.translation : translation // ignore: cast_nullable_to_non_nullable
 as bool,iceServers: null == iceServers ? _self.iceServers : iceServers // ignore: cast_nullable_to_non_nullable
 as List<IceServer>,editWindowSeconds: null == editWindowSeconds ? _self.editWindowSeconds : editWindowSeconds // ignore: cast_nullable_to_non_nullable
 as int,maxVoiceSeconds: null == maxVoiceSeconds ? _self.maxVoiceSeconds : maxVoiceSeconds // ignore: cast_nullable_to_non_nullable
-as int,
+as int,reactions: null == reactions ? _self.reactions : reactions // ignore: cast_nullable_to_non_nullable
+as List<String>,
   ));
 }
 
@@ -2878,10 +3207,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool translation,  List<IceServer> iceServers, @JsonKey(name: 'edit_window_s')  int editWindowSeconds, @JsonKey(name: 'max_voice_s')  int maxVoiceSeconds)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool translation,  List<IceServer> iceServers, @JsonKey(name: 'edit_window_s')  int editWindowSeconds, @JsonKey(name: 'max_voice_s')  int maxVoiceSeconds,  List<String> reactions)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ChatSettings() when $default != null:
-return $default(_that.translation,_that.iceServers,_that.editWindowSeconds,_that.maxVoiceSeconds);case _:
+return $default(_that.translation,_that.iceServers,_that.editWindowSeconds,_that.maxVoiceSeconds,_that.reactions);case _:
   return orElse();
 
 }
@@ -2899,10 +3228,10 @@ return $default(_that.translation,_that.iceServers,_that.editWindowSeconds,_that
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool translation,  List<IceServer> iceServers, @JsonKey(name: 'edit_window_s')  int editWindowSeconds, @JsonKey(name: 'max_voice_s')  int maxVoiceSeconds)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool translation,  List<IceServer> iceServers, @JsonKey(name: 'edit_window_s')  int editWindowSeconds, @JsonKey(name: 'max_voice_s')  int maxVoiceSeconds,  List<String> reactions)  $default,) {final _that = this;
 switch (_that) {
 case _ChatSettings():
-return $default(_that.translation,_that.iceServers,_that.editWindowSeconds,_that.maxVoiceSeconds);case _:
+return $default(_that.translation,_that.iceServers,_that.editWindowSeconds,_that.maxVoiceSeconds,_that.reactions);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -2919,10 +3248,10 @@ return $default(_that.translation,_that.iceServers,_that.editWindowSeconds,_that
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool translation,  List<IceServer> iceServers, @JsonKey(name: 'edit_window_s')  int editWindowSeconds, @JsonKey(name: 'max_voice_s')  int maxVoiceSeconds)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool translation,  List<IceServer> iceServers, @JsonKey(name: 'edit_window_s')  int editWindowSeconds, @JsonKey(name: 'max_voice_s')  int maxVoiceSeconds,  List<String> reactions)?  $default,) {final _that = this;
 switch (_that) {
 case _ChatSettings() when $default != null:
-return $default(_that.translation,_that.iceServers,_that.editWindowSeconds,_that.maxVoiceSeconds);case _:
+return $default(_that.translation,_that.iceServers,_that.editWindowSeconds,_that.maxVoiceSeconds,_that.reactions);case _:
   return null;
 
 }
@@ -2934,7 +3263,7 @@ return $default(_that.translation,_that.iceServers,_that.editWindowSeconds,_that
 @JsonSerializable()
 
 class _ChatSettings implements ChatSettings {
-  const _ChatSettings({this.translation = false,  List<IceServer> iceServers = const <IceServer>[], @JsonKey(name: 'edit_window_s') this.editWindowSeconds = 300, @JsonKey(name: 'max_voice_s') this.maxVoiceSeconds = 120}): _iceServers = iceServers;
+  const _ChatSettings({this.translation = false,  List<IceServer> iceServers = const <IceServer>[], @JsonKey(name: 'edit_window_s') this.editWindowSeconds = 300, @JsonKey(name: 'max_voice_s') this.maxVoiceSeconds = 120,  List<String> reactions = defaultReactions}): _iceServers = iceServers,_reactions = reactions;
   factory _ChatSettings.fromJson(Map<String, dynamic> json) => _$ChatSettingsFromJson(json);
 
 @override@JsonKey() final  bool translation;
@@ -2947,6 +3276,13 @@ class _ChatSettings implements ChatSettings {
 
 @override@JsonKey(name: 'edit_window_s') final  int editWindowSeconds;
 @override@JsonKey(name: 'max_voice_s') final  int maxVoiceSeconds;
+ final  List<String> _reactions;
+@override@JsonKey() List<String> get reactions {
+  if (_reactions is EqualUnmodifiableListView) return _reactions;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_reactions);
+}
+
 
 /// Create a copy of ChatSettings
 /// with the given fields replaced by the non-null parameter values.
@@ -2961,18 +3297,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ChatSettings&&(identical(other.translation, translation) || other.translation == translation)&&const DeepCollectionEquality().equals(other.iceServers, _iceServers)&&(identical(other.editWindowSeconds, editWindowSeconds) || other.editWindowSeconds == editWindowSeconds)&&(identical(other.maxVoiceSeconds, maxVoiceSeconds) || other.maxVoiceSeconds == maxVoiceSeconds));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ChatSettings&&(identical(other.translation, translation) || other.translation == translation)&&const DeepCollectionEquality().equals(other.iceServers, _iceServers)&&(identical(other.editWindowSeconds, editWindowSeconds) || other.editWindowSeconds == editWindowSeconds)&&(identical(other.maxVoiceSeconds, maxVoiceSeconds) || other.maxVoiceSeconds == maxVoiceSeconds)&&const DeepCollectionEquality().equals(other.reactions, _reactions));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,translation,const DeepCollectionEquality().hash(_iceServers),editWindowSeconds,maxVoiceSeconds);
+    return Object.hash(runtimeType,translation,const DeepCollectionEquality().hash(_iceServers),editWindowSeconds,maxVoiceSeconds,const DeepCollectionEquality().hash(_reactions));
 }
 
 @override
 String toString() {
-    return 'ChatSettings(translation: $translation, iceServers: $iceServers, editWindowSeconds: $editWindowSeconds, maxVoiceSeconds: $maxVoiceSeconds)';
+    return 'ChatSettings(translation: $translation, iceServers: $iceServers, editWindowSeconds: $editWindowSeconds, maxVoiceSeconds: $maxVoiceSeconds, reactions: $reactions)';
 }
 
 
@@ -2983,7 +3319,7 @@ abstract mixin class _$ChatSettingsCopyWith<$Res> implements $ChatSettingsCopyWi
   factory _$ChatSettingsCopyWith(_ChatSettings value, $Res Function(_ChatSettings) _then) = __$ChatSettingsCopyWithImpl;
 @override @useResult
 $Res call({
- bool translation, List<IceServer> iceServers,@JsonKey(name: 'edit_window_s') int editWindowSeconds,@JsonKey(name: 'max_voice_s') int maxVoiceSeconds
+ bool translation, List<IceServer> iceServers,@JsonKey(name: 'edit_window_s') int editWindowSeconds,@JsonKey(name: 'max_voice_s') int maxVoiceSeconds, List<String> reactions
 });
 
 
@@ -3000,13 +3336,14 @@ class __$ChatSettingsCopyWithImpl<$Res>
 
 /// Create a copy of ChatSettings
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? translation = null,Object? iceServers = null,Object? editWindowSeconds = null,Object? maxVoiceSeconds = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? translation = null,Object? iceServers = null,Object? editWindowSeconds = null,Object? maxVoiceSeconds = null,Object? reactions = null,}) {
   return _then(_ChatSettings(
 translation: null == translation ? _self.translation : translation // ignore: cast_nullable_to_non_nullable
 as bool,iceServers: null == iceServers ? _self._iceServers : iceServers // ignore: cast_nullable_to_non_nullable
 as List<IceServer>,editWindowSeconds: null == editWindowSeconds ? _self.editWindowSeconds : editWindowSeconds // ignore: cast_nullable_to_non_nullable
 as int,maxVoiceSeconds: null == maxVoiceSeconds ? _self.maxVoiceSeconds : maxVoiceSeconds // ignore: cast_nullable_to_non_nullable
-as int,
+as int,reactions: null == reactions ? _self._reactions : reactions // ignore: cast_nullable_to_non_nullable
+as List<String>,
   ));
 }
 

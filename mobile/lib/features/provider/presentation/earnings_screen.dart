@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/widgets/glass_sheet.dart';
 import '../../../core/extensions/context_extensions.dart';
@@ -175,6 +176,8 @@ class EarningsScreen extends ConsumerWidget {
                   ]),
                   style: muted,
                 ),
+                const SizedBox(height: AppTheme.gapMd),
+                const StatementCard(),
                 if (e.withdrawals.isNotEmpty) ...[
                   const SizedBox(height: AppTheme.gapXl),
                   SectionTitle(tr('Withdrawals')),
@@ -649,6 +652,117 @@ class _WithdrawSheetState extends ConsumerState<WithdrawSheet> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The months a statement can be downloaded for, newest first: this month
+/// and the eleven before it, as "2026-11".
+List<String> statementMonths(DateTime now) => [
+  for (var i = 0; i < 12; i++)
+    () {
+      final m = DateTime(now.year, now.month - i);
+      return '${m.year}-${m.month.toString().padLeft(2, '0')}';
+    }(),
+];
+
+/// "Nov 2026".
+String statementMonthLabel(String yearMonth) =>
+    '${_monthLabel(yearMonth)} ${yearMonth.split('-').first}';
+
+/// Downloads a month's earnings as a PDF, for the provider's records or a
+/// loan application.
+class StatementCard extends ConsumerStatefulWidget {
+  const StatementCard({super.key});
+
+  @override
+  ConsumerState<StatementCard> createState() => _StatementCardState();
+}
+
+class _StatementCardState extends ConsumerState<StatementCard> {
+  final _months = statementMonths(DateTime.now());
+  late var _month = _months.first;
+  var _busy = false;
+
+  Future<void> _download() async {
+    setState(() => _busy = true);
+    try {
+      final link = await ref.read(providerApiProvider).statementLink(_month);
+      final opened = await launchUrl(
+        link,
+        mode: LaunchMode.externalApplication,
+        webOnlyWindowName: '_blank',
+      );
+      if (!opened && mounted) {
+        context.showMessage(tr('Could not open the statement. Try again.'));
+      }
+    } on Object catch (e) {
+      if (mounted) context.showError(e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const IconTile(icon: Icons.picture_as_pdf_outlined),
+              const SizedBox(width: AppTheme.gapMd),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tr('Monthly statement'),
+                      style: context.text.titleSmall,
+                    ),
+                    Text(
+                      tr(
+                        'A PDF of the payments you received and the '
+                        'withdrawals sent to you, for your records or a loan.',
+                      ),
+                      style: context.text.bodySmall!.copyWith(
+                        color: context.palette.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppTheme.gapMd),
+          Wrap(
+            spacing: AppTheme.gapSm,
+            runSpacing: AppTheme.gapSm,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              DropdownButton<String>(
+                value: _month,
+                onChanged: _busy
+                    ? null
+                    : (m) => setState(() => _month = m ?? _month),
+                items: [
+                  for (final m in _months)
+                    DropdownMenuItem(
+                      value: m,
+                      child: Text(statementMonthLabel(m)),
+                    ),
+                ],
+              ),
+              FilledButton.tonalIcon(
+                onPressed: _busy ? null : _download,
+                icon: const Icon(Icons.download_rounded),
+                label: BusyLabel(tr('Download PDF'), busy: _busy),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

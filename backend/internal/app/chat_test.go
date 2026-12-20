@@ -758,3 +758,41 @@ func TestReofferReachesTheOtherPhoneWithoutRinging(t *testing.T) {
 		t.Errorf("a re-sent offer rang the phone %d times", n)
 	}
 }
+
+func TestVideoCalls(t *testing.T) {
+	h := newHarness(t)
+	seeker, provider, jobID := h.startedJob()
+	conv := h.chatID(seeker, jobID, "")
+	h.device(provider, "provider-phone")
+	seekerLive, providerLive := h.connect(seeker), h.connect(provider)
+
+	// A video call says so to the app and on a closed phone's call screen.
+	seekerLive.send(map[string]any{"type": "call", "conv": conv, "data": map[string]any{
+		"action": "offer", "call_id": "v1", "video": true, "sdp": map[string]string{"type": "offer", "sdp": "v=0"},
+	}})
+	if call := providerLive.await("call")["data"].(map[string]any); call["action"] != "offer" || call["video"] != true {
+		t.Fatalf("offer = %v", call)
+	}
+	ring := h.waitPush("provider-phone", "call.ring")
+	if ring.Data["video"] != "1" {
+		t.Errorf("video ring = %+v", ring)
+	}
+
+	// Turning a camera on or off mid-call reaches the other side.
+	for _, on := range []bool{false, true} {
+		providerLive.send(map[string]any{"type": "call", "conv": conv, "data": map[string]any{
+			"action": "camera", "call_id": "v1", "camera": on,
+		}})
+		if call := seekerLive.await("call")["data"].(map[string]any); call["action"] != "camera" || call["camera"] != on {
+			t.Fatalf("camera %v = %v", on, call)
+		}
+	}
+
+	// The call is logged as a video call.
+	m := h.must(201, "POST", "/v1/chats/"+conv+"/messages", seeker.access, map[string]any{
+		"kind": "call", "call": map[string]any{"duration_s": 42, "outcome": "answered", "video": true},
+	})
+	if m["call"].(map[string]any)["video"] != true {
+		t.Fatalf("logged call = %v", m)
+	}
+}

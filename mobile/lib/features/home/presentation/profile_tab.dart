@@ -11,6 +11,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/theme_mode.dart';
 import '../../../core/widgets/ui.dart';
 import '../../auth/data/auth_repository.dart';
+import '../../auth/domain/user.dart';
 import '../../auth/providers/auth_controller.dart';
 import '../../jobs/presentation/safety_widgets.dart';
 import '../../provider/presentation/provider_tools.dart';
@@ -20,6 +21,24 @@ import 'role_switch.dart';
 
 class ProfileTab extends ConsumerWidget {
   const ProfileTab({super.key});
+
+  Future<void> _unlink(
+    BuildContext context,
+    WidgetRef ref,
+    String provider,
+  ) async {
+    final yes = await context.confirm(
+      title: tr('Unlink this sign-in?'),
+      message: tr('You can still log in with a code sent to your phone.'),
+      action: tr('Unlink'),
+    );
+    if (!yes) return;
+    try {
+      await ref.read(authControllerProvider.notifier).unlinkSocial(provider);
+    } catch (error) {
+      if (context.mounted) context.showError(error);
+    }
+  }
 
   Future<void> _logout(BuildContext context, WidgetRef ref) async {
     final yes = await context.confirm(
@@ -183,6 +202,11 @@ class ProfileTab extends ConsumerWidget {
               title: tr('Saved providers'),
               onTap: () => context.push('/favorites'),
             ),
+            _Row(
+              icon: Icons.event_repeat_rounded,
+              title: tr('Regular bookings'),
+              onTap: () => context.push('/repeats'),
+            ),
             if (canProvide)
               _Row(
                 icon: Icons.payments_outlined,
@@ -230,6 +254,18 @@ class ProfileTab extends ConsumerWidget {
         _Group(
           title: tr('Account'),
           rows: [
+            for (final login in user?.socialLogins ?? const <SocialLogin>[])
+              _Row(
+                icon: Icons.link_rounded,
+                title: login.provider == 'apple'
+                    ? tr('Signs in with Apple')
+                    : tr('Signs in with Google'),
+                subtitle: login.email.isEmpty ? null : login.email,
+                trailing: TextButton(
+                  onPressed: () => _unlink(context, ref, login.provider),
+                  child: Text(tr('Unlink')),
+                ),
+              ),
             _Row(
               icon: Icons.logout_rounded,
               title: tr('Log out'),

@@ -62,6 +62,9 @@ dependencies:
   firebase_messaging: ^17.2.0
   flutter_callkit_incoming: ^3.1.6
   uuid: ^4.7.0
+  google_sign_in: ^7.2.0
+  google_sign_in_web: ^1.1.3
+  sign_in_with_apple: ^8.2.0
 
 dev_dependencies:
   flutter_test:
@@ -97,24 +100,30 @@ flutter:
     - assets/sounds/
 
   fonts:
-    # Titles. Variable fonts: one file holds every weight, and FontWeight
-    # picks the weight directly. Licences are in assets/fonts/OFL.txt.
-    - family: MirandaSans
-      fonts:
-        - asset: assets/fonts/MirandaSans-Variable.ttf
-        - asset: assets/fonts/MirandaSans-Italic-Variable.ttf
-          style: italic
-    # The name in the wordmark, as the logo kit sets it.
+    # Two typefaces. Licences are in assets/fonts/OFL.txt.
+    # Headings and the name in the logo: Poppins, as the logo kit sets it.
     - family: Poppins
       fonts:
         - asset: assets/fonts/Poppins-Medium.ttf
           weight: 500
-    # Body text, labels and buttons.
+        - asset: assets/fonts/Poppins-SemiBold.ttf
+          weight: 600
+    # Body text, labels and buttons. A variable font: one file holds every
+    # weight, and FontWeight picks the weight directly.
     - family: IBMPlexSans
       fonts:
         - asset: assets/fonts/IBMPlexSans-Variable.ttf
         - asset: assets/fonts/IBMPlexSans-Italic-Variable.ttf
           style: italic
+    # Neither has Devanagari, so Nepali is set in Noto Sans Devanagari.
+    - family: NotoSansDevanagari
+      fonts:
+        - asset: assets/fonts/NotoSansDevanagari-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/NotoSansDevanagari-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/NotoSansDevanagari-Bold.ttf
+          weight: 700
 
   # To add assets to your application, add an assets section, like this:
   # assets:

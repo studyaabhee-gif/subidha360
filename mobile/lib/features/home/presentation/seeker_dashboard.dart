@@ -73,26 +73,22 @@ class SeekerDashboard extends ConsumerWidget {
         StatRow(
           children: [
             StatBox(
-              icon: Icons.assignment_outlined,
               label: tr('Active jobs'),
               value: loaded ? '${active.length}' : '…',
               onTap: () => onOpenTab(1),
             ),
             // One colour for all four: they are figures, not warnings.
             StatBox(
-              icon: Icons.sell_outlined,
               label: tr('Bids to compare'),
               value: loaded ? '$bidsWaiting' : '…',
               onTap: () => onOpenTab(1),
             ),
             StatBox(
-              icon: Icons.lock_outline_rounded,
               label: tr('Held for jobs'),
               value: loaded ? onHold.asRupeesShort : '…',
               onTap: () => onOpenTab(2),
             ),
             StatBox(
-              icon: Icons.task_alt_rounded,
               label: tr('Jobs done'),
               value: loaded ? '${completed.length}' : '…',
               onTap: () => onOpenTab(1),
@@ -103,20 +99,17 @@ class SeekerDashboard extends ConsumerWidget {
         // Shown only when there is something to do.
         if (todo.isNotEmpty || toReview.isNotEmpty)
           DashSection(
-            title: tr('Needs your attention'),
+            title: tr('To do'),
             child: Column(
               children: [
                 for (final j in todo) ActionRow(job: j, seeker: true),
                 for (final j in toReview)
                   ListTile(
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: AppTheme.gapLg,
-                    ),
+                    contentPadding: EdgeInsets.zero,
                     onTap: () => context.push('/jobs/${j.id}'),
-                    leading: const IconTile(
-                      icon: Icons.star_outline_rounded,
-                      tone: Tone.warning,
-                      size: 42,
+                    leading: Icon(
+                      Icons.star_outline_rounded,
+                      color: context.palette.tone(Tone.warning).foreground,
                     ),
                     title: Text(
                       tr('Rate your provider'),
@@ -250,11 +243,6 @@ class _Header extends StatelessWidget {
         Text(
           first.isEmpty ? greeting() : '${greeting()}, $first',
           style: context.text.headlineMedium,
-        ),
-        const SizedBox(height: AppTheme.gapXs),
-        Text(
-          tr('What can we help you with today?'),
-          style: context.text.bodyLarge!.copyWith(color: context.palette.muted),
         ),
         const SizedBox(height: AppTheme.gapLg),
         Wrap(

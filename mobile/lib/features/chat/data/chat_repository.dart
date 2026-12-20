@@ -71,6 +71,7 @@ class ChatRepository {
     String? attachmentId,
     ChatPoint? location,
     ChatCall? call,
+    String? replyTo,
     required String clientId,
   }) => apiCall(() async {
     final response = await _dio.post<Map<String, dynamic>>(
@@ -82,6 +83,7 @@ class ChatRepository {
         'location': ?location?.toJson(),
         'call': ?call?.toJson(),
         'client_id': clientId,
+        'reply_to': ?replyTo,
       },
     );
     return ChatMessage.fromJson(response.data!);
@@ -131,6 +133,20 @@ class ChatRepository {
     );
     return ChatMessage.fromJson(response.data!);
   });
+
+  /// Sets this person's reaction to a message, or takes it away when
+  /// [emoji] is null.
+  Future<ChatMessage> react(String id, String messageId, String? emoji) =>
+      apiCall(() async {
+        final path = '/v1/chats/$id/messages/$messageId/reaction';
+        final response = emoji == null
+            ? await _dio.delete<Map<String, dynamic>>(path)
+            : await _dio.put<Map<String, dynamic>>(
+                path,
+                data: {'emoji': emoji},
+              );
+        return ChatMessage.fromJson(response.data!);
+      });
 
   Future<void> report(
     String id,

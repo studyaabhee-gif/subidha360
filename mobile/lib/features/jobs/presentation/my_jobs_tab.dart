@@ -8,6 +8,7 @@ import '../../../core/widgets/async_list.dart';
 import '../../../core/widgets/ui.dart';
 import '../../home/presentation/dashboard_widgets.dart';
 import '../../provider/data/provider_api.dart';
+import '../../provider/presentation/selfie_card.dart';
 import '../domain/job.dart';
 import '../domain/job_guidance.dart';
 import '../providers/job_providers.dart';
@@ -140,8 +141,9 @@ class _JobFeedTabState extends ConsumerState<JobFeedTab> {
       selected: {_view},
       onSelectionChanged: (value) => setState(() => _view = value.first),
     );
-    final unverified =
-        ref.watch(myProviderStateProvider).value?.verified == false;
+    final me = ref.watch(myProviderStateProvider).value;
+    final paused = me?.selfie.paused ?? false;
+    final unverified = me?.verified == false && !paused;
     final header = [
       if (widget.only == null) ...[
         tabs,
@@ -149,6 +151,10 @@ class _JobFeedTabState extends ConsumerState<JobFeedTab> {
       ],
       // Customers let providers into their homes, so jobs only reach
       // providers whose identity has been checked.
+      if (paused && _view == ProviderView.open) ...[
+        SelfieCard(state: me!),
+        const SizedBox(height: AppTheme.gapLg),
+      ],
       if (unverified && _view == ProviderView.open) ...[
         InfoBanner(
           tone: Tone.warning,

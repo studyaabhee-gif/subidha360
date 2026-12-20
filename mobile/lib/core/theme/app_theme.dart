@@ -71,9 +71,8 @@ abstract final class AppTheme {
   /// in long passages.
   static const fontFamily = 'IBMPlexSans';
 
-  /// Titles and headings: Miranda Sans, calm and clearly set apart from the
-  /// body text.
-  static const titleFontFamily = 'MirandaSans';
+  /// Headings, and the name in the logo: Poppins, as the logo kit sets it.
+  static const titleFontFamily = 'Poppins';
 
   /// Neither font has Devanagari, so Nepali falls through to this.
   static const fontFallback = ['NotoSansDevanagari'];
@@ -90,83 +89,78 @@ abstract final class AppTheme {
   static const radiusMd = 12.0;
   static const radiusLg = 16.0;
 
-  /// The main call-to-action colour, taken from marigold garlands.
-  static const marigold = Color(0xFFFFB81C);
-  static const onMarigold = Color(0xFF3A2400);
-
-  // One gradient, folded at its indigo seam. Light mode ("Glacier") is the
-  // right half, indigo to teal: an aqua-mist page, petrol-blue actions and a
-  // glacier-teal accent. Dark mode ("Dusk") is the left half, plum to
-  // indigo: a plum-ink night, lavender actions and an orchid accent. Marigold
-  // is the one warm note both share. Status colours keep their meaning.
+  // One colour set, taken from the logo kit: the navy of "Subidha", and the
+  // teal and blue the mark runs between. Light mode sits on a cool grey page
+  // with navy text and blue actions; dark mode on the kit's ink navy, with
+  // the same hues lightened. Status colours keep their meaning.
   static const _lightPalette = AppPalette(
-    page: Color(0xFFE8F2F4),
-    line: Color(0xFFD3E3E7),
-    muted: Color(0xFF435861),
-    heroStart: Color(0xFF173773),
-    heroMid: Color(0xFF0D647F),
-    heroEnd: Color(0xFF026F6B),
-    skeleton: Color(0xFFDCE9EC),
-    bubbleStart: Color(0xFF173773),
-    bubbleEnd: Color(0xFF0F5A7C),
-    snackbar: Color(0xFF10212B),
-    photoTint: Color(0xD9173773),
+    page: Color(0xFFF3F5F8),
+    line: Color(0xFFDCE2EA),
+    muted: Color(0xFF4A5667),
+    heroStart: Color(0xFF12315D),
+    heroMid: Color(0xFF184C84),
+    heroEnd: Color(0xFF0C6668),
+    skeleton: Color(0xFFE3E8EF),
+    bubbleStart: Color(0xFF12315D),
+    bubbleEnd: Color(0xFF1C61A6),
+    snackbar: Color(0xFF0F1B2D),
+    photoTint: Color(0xD912315D),
     tones: {
-      Tone.neutral: ToneColors(Color(0xFFE1EBED), Color(0xFF34454E)),
-      Tone.brand: ToneColors(Color(0xFFD6ECF1), Color(0xFF0A4867)),
+      Tone.neutral: ToneColors(Color(0xFFE6EAF0), Color(0xFF364252)),
+      // Teal, the colour of "360".
+      Tone.brand: ToneColors(Color(0xFFDCF0EE), Color(0xFF0B5E5B)),
       Tone.success: ToneColors(Color(0xFFDDF3E5), Color(0xFF0B6B3A)),
       Tone.warning: ToneColors(Color(0xFFFFF0CF), Color(0xFF7A4800)),
       Tone.danger: ToneColors(Color(0xFFFCE6E9), Color(0xFFA8122E)),
-      // Indigo, so information never reads as the brand teal.
-      Tone.info: ToneColors(Color(0xFFE2E7F6), Color(0xFF22408C)),
+      // Indigo, so information never reads as an action.
+      Tone.info: ToneColors(Color(0xFFE4E6F7), Color(0xFF2E3A87)),
     },
   );
 
   static const _lightScheme = ColorScheme(
     brightness: Brightness.light,
-    primary: Color(0xFF0E5A79),
+    primary: Color(0xFF1A5A9C),
     onPrimary: Colors.white,
-    primaryContainer: Color(0xFFBCDDE6),
-    onPrimaryContainer: Color(0xFF083A55),
-    secondary: Color(0xFF03706C),
+    primaryContainer: Color(0xFFD9E6F5),
+    onPrimaryContainer: Color(0xFF0E2F55),
+    secondary: Color(0xFF0D7672),
     onSecondary: Colors.white,
     // Material uses this for selected chips, tabs and segments: keep them
     // in the primary family rather than a second accent.
-    secondaryContainer: Color(0xFFBCDDE6),
-    onSecondaryContainer: Color(0xFF083A55),
-    tertiary: Color(0xFF22408C),
+    secondaryContainer: Color(0xFFD9E6F5),
+    onSecondaryContainer: Color(0xFF0E2F55),
+    tertiary: Color(0xFF12315D),
     onTertiary: Colors.white,
-    tertiaryContainer: Color(0xFFE2E7F6),
-    onTertiaryContainer: Color(0xFF172E66),
+    tertiaryContainer: Color(0xFFE1E7F0),
+    onTertiaryContainer: Color(0xFF12315D),
     error: Color(0xFFB3261E),
     onError: Colors.white,
     surface: Colors.white,
-    onSurface: Color(0xFF0D1A24),
-    onSurfaceVariant: Color(0xFF435861),
-    outline: Color(0xFF768A93),
-    outlineVariant: Color(0xFFD3E3E7),
+    onSurface: Color(0xFF0F1B2D),
+    onSurfaceVariant: Color(0xFF4A5667),
+    outline: Color(0xFF7B8798),
+    outlineVariant: Color(0xFFDCE2EA),
   );
 
   static ThemeData light() => _build(_lightScheme, _lightPalette);
 
   static const _darkPalette = AppPalette(
-    page: Color(0xFF120E1D),
-    line: Color(0xFF2F2944),
-    muted: Color(0xFFADA8C8),
-    heroStart: Color(0xFF7C285B),
-    heroMid: Color(0xFF4B2F66),
-    heroEnd: Color(0xFF173773),
-    skeleton: Color(0xFF272137),
-    bubbleStart: Color(0xFFC9BEF7),
-    bubbleEnd: Color(0xFFEDB8DE),
-    snackbar: Color(0xFF2C2540),
-    photoTint: Color(0xD93A1F4E),
+    page: Color(0xFF0F172A),
+    line: Color(0xFF263247),
+    muted: Color(0xFFA3AEC0),
+    heroStart: Color(0xFF0B1324),
+    heroMid: Color(0xFF12315D),
+    heroEnd: Color(0xFF0B4B57),
+    skeleton: Color(0xFF1E293B),
+    bubbleStart: Color(0xFF8FB9EE),
+    bubbleEnd: Color(0xFF74D3CA),
+    snackbar: Color(0xFF233046),
+    photoTint: Color(0xD90F172A),
     tones: {
-      Tone.neutral: ToneColors(Color(0xFF25202F), Color(0xFFD7D2E3)),
-      Tone.brand: ToneColors(Color(0xFF3B2C5E), Color(0xFFDCD0FF)),
+      Tone.neutral: ToneColors(Color(0xFF1E293B), Color(0xFFD3DAE5)),
+      Tone.brand: ToneColors(Color(0xFF103B3E), Color(0xFF82DDD3)),
       Tone.success: ToneColors(Color(0xFF11321F), Color(0xFF8EDCAF)),
       Tone.warning: ToneColors(Color(0xFF3A2A09), Color(0xFFFFD27A)),
-      // Coral rather than pink, so errors never read as the orchid accent.
       Tone.danger: ToneColors(Color(0xFF4D1813), Color(0xFFFFAD9E)),
       Tone.info: ToneColors(Color(0xFF1B2A4E), Color(0xFFAEC3FF)),
     },
@@ -174,25 +168,25 @@ abstract final class AppTheme {
 
   static const _darkScheme = ColorScheme(
     brightness: Brightness.dark,
-    primary: Color(0xFFC2B7F5),
-    onPrimary: Color(0xFF251A4C),
-    primaryContainer: Color(0xFF4E3C7E),
-    onPrimaryContainer: Color(0xFFEEE8FF),
-    secondary: Color(0xFFEBA6D6),
-    onSecondary: Color(0xFF4A1239),
-    secondaryContainer: Color(0xFF4E3C7E),
-    onSecondaryContainer: Color(0xFFEEE8FF),
-    tertiary: Color(0xFFA3B6F4),
-    onTertiary: Color(0xFF10224F),
-    tertiaryContainer: Color(0xFF1F2C59),
-    onTertiaryContainer: Color(0xFFDCE4FF),
+    primary: Color(0xFF8FB9EE),
+    onPrimary: Color(0xFF0B2545),
+    primaryContainer: Color(0xFF1D3B63),
+    onPrimaryContainer: Color(0xFFDCE9FA),
+    secondary: Color(0xFF6FD0C6),
+    onSecondary: Color(0xFF00332F),
+    secondaryContainer: Color(0xFF1D3B63),
+    onSecondaryContainer: Color(0xFFDCE9FA),
+    tertiary: Color(0xFFB8C8E6),
+    onTertiary: Color(0xFF12315D),
+    tertiaryContainer: Color(0xFF1E2C47),
+    onTertiaryContainer: Color(0xFFDCE4F5),
     error: Color(0xFFFF9E8F),
     onError: Color(0xFF4D0B04),
-    surface: Color(0xFF1D1829),
-    onSurface: Color(0xFFEFEBF5),
-    onSurfaceVariant: Color(0xFFADA8C8),
-    outline: Color(0xFF7A7392),
-    outlineVariant: Color(0xFF2F2944),
+    surface: Color(0xFF162033),
+    onSurface: Color(0xFFE8EDF5),
+    onSurfaceVariant: Color(0xFFA3AEC0),
+    outline: Color(0xFF6E7B90),
+    outlineVariant: Color(0xFF263247),
   );
 
   static ThemeData dark() => _build(_darkScheme, _darkPalette);
@@ -216,13 +210,14 @@ abstract final class AppTheme {
           : 0,
     );
     return TextTheme(
-      displaySmall: style(32, FontWeight.w700, 1.15, title: true),
-      headlineLarge: style(28, FontWeight.w700, 1.2, title: true),
-      headlineMedium: style(24, FontWeight.w700, 1.22, title: true),
-      headlineSmall: style(20, FontWeight.w700, 1.25, title: true),
-      titleLarge: style(18, FontWeight.w700, 1.3, title: true),
-      titleMedium: style(15.5, FontWeight.w600, 1.35, title: true),
-      titleSmall: style(14, FontWeight.w600, 1.35, title: true),
+      displaySmall: style(32, FontWeight.w600, 1.15, title: true),
+      headlineLarge: style(28, FontWeight.w600, 1.2, title: true),
+      headlineMedium: style(24, FontWeight.w600, 1.25, title: true),
+      headlineSmall: style(20, FontWeight.w600, 1.3, title: true),
+      titleLarge: style(18, FontWeight.w600, 1.3, title: true),
+      // Small titles sit among body text, so they stay in IBM Plex Sans.
+      titleMedium: style(15.5, FontWeight.w600, 1.35),
+      titleSmall: style(14, FontWeight.w600, 1.35),
       bodyLarge: style(15, FontWeight.w400, 1.5),
       bodyMedium: style(14, FontWeight.w400, 1.45),
       bodySmall: style(12.5, FontWeight.w400, 1.4),

@@ -70,12 +70,9 @@ class ServiceCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    category.name.toUpperCase(),
-                    style: context.text.labelSmall!.copyWith(
-                      color: context.colors.primary,
-                      letterSpacing: appLanguage == AppLanguage.english
-                          ? 0.6
-                          : 0,
+                    category.name,
+                    style: context.text.labelMedium!.copyWith(
+                      color: context.palette.muted,
                     ),
                   ),
                   const SizedBox(height: 2),

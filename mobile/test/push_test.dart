@@ -112,7 +112,7 @@ void main() {
     });
 
     test('anything else opens the inbox', () {
-      expect(pushRoute({'type': 'provider.verification'}), '/inbox');
+      expect(pushRoute({'type': 'withdrawal.paid'}), '/inbox');
       expect(pushRoute({'group_key': 'chat:'}), '/inbox');
     });
   });

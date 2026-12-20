@@ -23,12 +23,14 @@ import (
 	"subidha360/backend/internal/apperr"
 	"subidha360/backend/internal/auth"
 	"subidha360/backend/internal/catalog"
+	"subidha360/backend/internal/fraud"
 	"subidha360/backend/internal/job"
 	"subidha360/backend/internal/notify"
 	"subidha360/backend/internal/payout"
 	"subidha360/backend/internal/platform/mongodb"
 	"subidha360/backend/internal/provider"
 	"subidha360/backend/internal/safety"
+	"subidha360/backend/internal/storage"
 	"subidha360/backend/internal/support"
 	"subidha360/backend/internal/user"
 )
@@ -68,59 +70,75 @@ type Action struct {
 }
 
 type Service struct {
-	client      *mongo.Client
-	users       *mongo.Collection
-	jobs        *mongo.Collection
-	bids        *mongo.Collection
-	messages    *mongo.Collection
-	convs       *mongo.Collection
-	reviews     *mongo.Collection
-	entries     *mongo.Collection
-	accounts    *mongo.Collection
-	actions     *mongo.Collection
-	withdrawals *mongo.Collection
-	threads     *mongo.Collection
-	flags       *mongo.Collection
-	userRepo    *user.Repo
-	jobSvc      *job.Service
-	auth        *auth.Service
-	provider    *provider.Service
-	payouts     *payout.Service
-	notify      *notify.Service
-	catalog     *catalog.Store
-	support     *support.Service
-	safety      *safety.Service
-	analytics   *analytics.Service
-	now         func() time.Time
+	client          *mongo.Client
+	users           *mongo.Collection
+	jobs            *mongo.Collection
+	bids            *mongo.Collection
+	messages        *mongo.Collection
+	convs           *mongo.Collection
+	reviews         *mongo.Collection
+	customerRatings *mongo.Collection
+	entries         *mongo.Collection
+	accounts        *mongo.Collection
+	actions         *mongo.Collection
+	withdrawals     *mongo.Collection
+	threads         *mongo.Collection
+	flags           *mongo.Collection
+	userRepo        *user.Repo
+	jobSvc          *job.Service
+	auth            *auth.Service
+	provider        *provider.Service
+	payouts         *payout.Service
+	notify          *notify.Service
+	catalog         *catalog.Store
+	support         *support.Service
+	safety          *safety.Service
+	analytics       *analytics.Service
+	// linked lists accounts that signed in on the same phones.
+	linked func(ctx context.Context, id string) ([]fraud.Linked, error)
+	// usage measures the database, for the storage panel.
+	usage func(ctx context.Context) (*storage.Usage, error)
+	now   func() time.Time
 }
 
 func NewService(client *mongo.Client, db *mongo.Database, users *user.Repo, jobs *job.Service, a *auth.Service, p *provider.Service, payouts *payout.Service, n *notify.Service, cat *catalog.Store, sup *support.Service, safe *safety.Service, views *analytics.Service) *Service {
 	return &Service{
-		client:      client,
-		users:       db.Collection(mongodb.Users),
-		jobs:        db.Collection(mongodb.Jobs),
-		bids:        db.Collection(mongodb.Bids),
-		messages:    db.Collection(mongodb.Messages),
-		convs:       db.Collection(mongodb.Conversations),
-		reviews:     db.Collection(mongodb.Reviews),
-		entries:     db.Collection(mongodb.WalletLedger),
-		accounts:    db.Collection(mongodb.WalletAccounts),
-		actions:     db.Collection(mongodb.AdminActions),
-		withdrawals: db.Collection(mongodb.Withdrawals),
-		threads:     db.Collection(mongodb.SupportThreads),
-		flags:       db.Collection(mongodb.Flags),
-		userRepo:    users,
-		jobSvc:      jobs,
-		auth:        a,
-		provider:    p,
-		payouts:     payouts,
-		notify:      n,
-		catalog:     cat,
-		support:     sup,
-		safety:      safe,
-		analytics:   views,
-		now:         func() time.Time { return time.Now().UTC() },
+		client:          client,
+		users:           db.Collection(mongodb.Users),
+		jobs:            db.Collection(mongodb.Jobs),
+		bids:            db.Collection(mongodb.Bids),
+		messages:        db.Collection(mongodb.Messages),
+		convs:           db.Collection(mongodb.Conversations),
+		reviews:         db.Collection(mongodb.Reviews),
+		customerRatings: db.Collection(mongodb.CustomerRatings),
+		entries:         db.Collection(mongodb.WalletLedger),
+		accounts:        db.Collection(mongodb.WalletAccounts),
+		actions:         db.Collection(mongodb.AdminActions),
+		withdrawals:     db.Collection(mongodb.Withdrawals),
+		threads:         db.Collection(mongodb.SupportThreads),
+		flags:           db.Collection(mongodb.Flags),
+		userRepo:        users,
+		jobSvc:          jobs,
+		auth:            a,
+		provider:        p,
+		payouts:         payouts,
+		notify:          n,
+		catalog:         cat,
+		support:         sup,
+		safety:          safe,
+		analytics:       views,
+		now:             func() time.Time { return time.Now().UTC() },
 	}
+}
+
+// SetStorageUsage sets how the database is measured.
+func (s *Service) SetStorageUsage(f func(ctx context.Context) (*storage.Usage, error)) {
+	s.usage = f
+}
+
+// SetLinkedAccounts sets how a person's same-phone accounts are found.
+func (s *Service) SetLinkedAccounts(f func(ctx context.Context, id string) ([]fraud.Linked, error)) {
+	s.linked = f
 }
 
 // record writes an audit row. Inside a transaction it commits or rolls back

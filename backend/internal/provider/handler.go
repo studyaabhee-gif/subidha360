@@ -19,12 +19,14 @@ func (s *Service) Routes(mux *http.ServeMux, a *auth.Service) {
 	mux.Handle("GET /v1/me/documents/{id}", a.Require(s.handleOwnDocument))
 	mux.Handle("DELETE /v1/me/documents/{id}", a.Require(s.handleDeleteDocument))
 	mux.Handle("POST /v1/me/verification", a.Require(s.handleSubmit))
+	mux.Handle("POST /v1/me/selfie-check", a.Require(s.handleSelfie))
 	mux.Handle("POST /v1/me/gallery", a.Require(s.handleAddPhoto))
 	mux.Handle("DELETE /v1/me/gallery/{id}", a.Require(s.handleDeletePhoto))
 	mux.Handle("PUT /v1/me/availability", a.Require(s.handleAvailability))
 	mux.Handle("DELETE /v1/me/availability", a.Require(s.handleClearAvailability))
 	mux.Handle("GET /v1/providers/{id}/gallery", a.Require(s.handleGallery))
 	mux.Handle("GET /v1/providers/{id}/gallery/{photoID}", a.Require(s.handlePhoto))
+	s.templateRoutes(mux, a)
 }
 
 // readFile reads a raw upload body, refusing anything over the size limit
@@ -106,6 +108,25 @@ func (s *Service) handleSubmit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.SubmitCheck(r.Context(), id, in); err != nil {
+		httpx.Error(w, err)
+		return
+	}
+	u, err := s.users.Get(r.Context(), id)
+	if err != nil {
+		httpx.Error(w, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, u)
+}
+
+func (s *Service) handleSelfie(w http.ResponseWriter, r *http.Request) {
+	data, err := readFile(w, r)
+	if err != nil {
+		httpx.Error(w, err)
+		return
+	}
+	id := auth.UserID(r.Context())
+	if err := s.SubmitSelfie(r.Context(), id, data); err != nil {
 		httpx.Error(w, err)
 		return
 	}

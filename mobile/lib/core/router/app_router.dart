@@ -7,6 +7,7 @@ import '../config/app_config.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../features/admin/presentation/jobs_pages.dart';
+import '../../features/admin/presentation/demand_page.dart';
 import '../../features/admin/presentation/money_pages.dart';
 import '../../features/admin/presentation/operations_pages.dart';
 import '../../features/admin/presentation/overview_page.dart';
@@ -27,6 +28,7 @@ import '../../features/chat/presentation/chat_screen.dart';
 import '../../features/chat/presentation/chats_screen.dart';
 import '../../features/jobs/presentation/create_job_screen.dart';
 import '../../features/jobs/presentation/favorites_screen.dart';
+import '../../features/jobs/presentation/repeat_screens.dart';
 import '../../features/jobs/presentation/job_detail_screen.dart';
 import '../../features/jobs/presentation/problem_videos.dart';
 import '../../features/jobs/presentation/receipt_screen.dart';
@@ -34,8 +36,10 @@ import '../../features/jobs/presentation/show_problem_screen.dart';
 import '../../features/legal/legal_pages.dart';
 import '../../features/notifications/presentation/inbox_tab.dart';
 import '../../features/provider/presentation/availability_screen.dart';
+import '../../features/provider/presentation/calendar_screen.dart';
 import '../../features/provider/presentation/earnings_screen.dart';
 import '../../features/provider/presentation/gallery_screen.dart';
+import '../../features/provider/presentation/quotes_screen.dart';
 import '../../features/provider/presentation/verification_screen.dart';
 import '../../features/info/presentation/not_found_page.dart';
 import '../../features/support/presentation/support_screens.dart';
@@ -155,7 +159,17 @@ GoRouter router(Ref ref) {
         path: '/become-provider',
         builder: (_, _) => const BecomeProviderPage(),
       ),
-      GoRoute(path: '/home', builder: (_, _) => const HomeScreen()),
+      GoRoute(
+        path: '/home',
+        // eSewa and Khalti send website payers back to
+        // /home?tab=wallet&top_up=<id>.
+        builder: (_, state) => HomeScreen(
+          initialTab: state.uri.queryParameters['tab'] == 'wallet'
+              ? HomeScreen.walletTab
+              : 0,
+          topUpId: state.uri.queryParameters['top_up'],
+        ),
+      ),
       GoRoute(
         path: '/provider-setup',
         builder: (_, _) => const ProviderSetupScreen(),
@@ -184,6 +198,7 @@ GoRouter router(Ref ref) {
         builder: (_, _) => const ShowProblemScreen(),
       ),
       GoRoute(path: '/favorites', builder: (_, _) => const FavoritesScreen()),
+      GoRoute(path: '/repeats', builder: (_, _) => const RepeatsScreen()),
       GoRoute(
         path: '/jobs/:id',
         builder: (_, state) =>
@@ -225,6 +240,14 @@ GoRouter router(Ref ref) {
       GoRoute(
         path: '/provider/earnings',
         builder: (_, _) => const EarningsScreen(),
+      ),
+      GoRoute(
+        path: '/provider/calendar',
+        builder: (_, _) => const CalendarScreen(),
+      ),
+      GoRoute(
+        path: '/provider/quotes',
+        builder: (_, _) => const QuotesScreen(),
       ),
       GoRoute(
         path: '/provider/availability',
@@ -336,6 +359,13 @@ final _adminRoutes = [
     path: '/admin/reports',
     builder: (_, state) =>
         AdminReportsPage(from: _query(state, 'from'), to: _query(state, 'to')),
+  ),
+  GoRoute(
+    path: '/admin/demand',
+    builder: (_, state) => AdminDemandPage(
+      days: int.tryParse(_query(state, 'days')) ?? 30,
+      categoryId: int.tryParse(_query(state, 'category')) ?? 0,
+    ),
   ),
   GoRoute(
     path: '/admin/audit',

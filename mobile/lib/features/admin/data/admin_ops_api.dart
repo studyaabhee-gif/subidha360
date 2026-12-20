@@ -121,6 +121,10 @@ class FlagRow {
     'unsafe' => 'Made them feel unsafe',
     'contact_shared' => 'Shared a phone number in chat',
     'off_platform' => 'Talked about paying outside the app',
+    'customer_ratings' => 'Providers reported problems with this customer',
+    'repeat_cancellations' => 'Keeps cancelling after booking',
+    'many_disputes' => 'In many disputes',
+    'shared_device' => 'Same phone as other accounts',
     _ => 'Other',
   };
 }

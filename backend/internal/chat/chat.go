@@ -30,6 +30,7 @@ import (
 	"subidha360/backend/internal/apperr"
 	"subidha360/backend/internal/job"
 	"subidha360/backend/internal/notify"
+	"subidha360/backend/internal/platform/filestore"
 	"subidha360/backend/internal/platform/mongodb"
 	"subidha360/backend/internal/realtime"
 	"subidha360/backend/internal/safety"
@@ -99,10 +100,12 @@ type Point struct {
 	Lng float64 `bson:"lng" json:"lng"`
 }
 
-// Call records a voice call made in the app.
+// Call records a voice or video call made in the app.
 type Call struct {
 	DurationS int    `bson:"duration_s" json:"duration_s"`
 	Outcome   string `bson:"outcome" json:"outcome"`
+	// Video is true for a call that started as a video call.
+	Video bool `bson:"video,omitempty" json:"video,omitempty"`
 }
 
 // Revision is an earlier state of an edited or deleted message.
@@ -113,6 +116,20 @@ type Revision struct {
 	Location   *Point      `bson:"location,omitempty" json:"location,omitempty"`
 	At         time.Time   `bson:"at" json:"at"`
 }
+
+// Quote is the message a reply answers, as it read when the reply was sent.
+// Edits and deletions of the original update it.
+type Quote struct {
+	ID       string `bson:"id" json:"id"`
+	SenderID string `bson:"sender_id" json:"sender_id"`
+	Kind     string `bson:"kind" json:"kind"`
+	// Text is the original's text, shortened, with contact details hidden.
+	Text    string `bson:"text" json:"text"`
+	Deleted bool   `bson:"deleted,omitempty" json:"deleted,omitempty"`
+}
+
+// Reactions people can put on a message.
+var Reactions = []string{"👍", "❤️", "😂", "😮", "😢", "🙏"}
 
 type Message struct {
 	ID       string `bson:"_id" json:"id"`
@@ -128,6 +145,10 @@ type Message struct {
 	Attachment *Attachment `bson:"attachment,omitempty" json:"attachment,omitempty"`
 	Location   *Point      `bson:"location,omitempty" json:"location,omitempty"`
 	Call       *Call       `bson:"call,omitempty" json:"call,omitempty"`
+	// ReplyTo is the message this one answers.
+	ReplyTo *Quote `bson:"reply_to,omitempty" json:"reply_to,omitempty"`
+	// Reactions holds each person's reaction, by user ID.
+	Reactions map[string]string `bson:"reactions,omitempty" json:"reactions,omitempty"`
 	// ClientID lets an app retry a send without it arriving twice.
 	ClientID     string            `bson:"client_id,omitempty" json:"client_id,omitempty"`
 	History      []Revision        `bson:"history,omitempty" json:"-"`
@@ -214,11 +235,13 @@ type View struct {
 }
 
 type attachmentDoc struct {
-	ID         string    `bson:"_id"`
-	ConvID     string    `bson:"conv_id"`
-	UploaderID string    `bson:"uploader_id"`
-	Type       string    `bson:"type"`
-	Data       []byte    `bson:"data"`
+	ID         string `bson:"_id"`
+	ConvID     string `bson:"conv_id"`
+	UploaderID string `bson:"uploader_id"`
+	Type       string `bson:"type"`
+	// Data is empty once the file is in the file store.
+	Data       []byte    `bson:"data,omitempty"`
+	Size       int       `bson:"size,omitempty"`
 	DurationMs int       `bson:"duration_ms,omitempty"`
 	Used       bool      `bson:"used"`
 	CreatedAt  time.Time `bson:"created_at"`
@@ -229,6 +252,8 @@ type Publisher interface {
 	Publish(ctx context.Context, ev realtime.Event, to ...string)
 	IsViewing(ctx context.Context, userID, conv string) bool
 	Online(ctx context.Context, userID string) bool
+	// Watch sends watcher "presence" events about target for a while.
+	Watch(ctx context.Context, watcher, target string)
 }
 
 // IceServer helps two phones connect for a call.
@@ -251,6 +276,7 @@ type Service struct {
 	translator  translate.Translator
 	ice         []IceServer
 	cache       *permCache
+	files       filestore.Files
 	now         func() time.Time
 }
 
@@ -263,9 +289,14 @@ func NewService(client *mongo.Client, db *mongo.Database, jobs *job.Service, use
 		attachments: db.Collection(mongodb.ChatAttachments),
 		jobs:        jobs, users: users, notify: n, safety: safe, live: live, translator: tr, ice: ice,
 		cache: newPermCache(),
+		files: filestore.Files{Prefix: filestore.PrefixChat},
 		now:   func() time.Time { return time.Now().UTC() },
 	}
 }
+
+// SetFileStore keeps new photos and voice notes in store instead of the
+// database.
+func (s *Service) SetFileStore(store filestore.Store) { s.files.Store = store }
 
 var errNotFound = apperr.NotFound("conversation_not_found", "conversation not found")
 
@@ -601,6 +632,8 @@ type SendInput struct {
 	Location     *Point `json:"location"`
 	Call         *Call  `json:"call"`
 	ClientID     string `json:"client_id"`
+	// ReplyTo is the ID of an earlier message in the chat this one answers.
+	ReplyTo string `json:"reply_to"`
 }
 
 func (in *SendInput) validate() error {
@@ -613,6 +646,9 @@ func (in *SendInput) validate() error {
 	}
 	if len(in.ClientID) > maxClientID {
 		return apperr.BadRequest("invalid_client_id", "client_id is too long")
+	}
+	if len(in.ReplyTo) > 64 {
+		return apperr.BadRequest("invalid_reply", "that message is not in this chat")
 	}
 	switch in.Kind {
 	case KindText:
@@ -711,6 +747,11 @@ func (s *Service) Send(ctx context.Context, senderID, convID string, in SendInpu
 	if m.Masked {
 		m.Original = in.Body
 	}
+	if in.ReplyTo != "" {
+		if m.ReplyTo, err = s.quote(ctx, convID, in.ReplyTo); err != nil {
+			return nil, err
+		}
+	}
 	recipient := c.other(senderID)
 	notifyRecipient := !slices.Contains(c.Muted, recipient) && !s.live.IsViewing(ctx, recipient, convID)
 
@@ -773,6 +814,22 @@ func (s *Service) Send(ctx context.Context, senderID, convID string, in SendInpu
 	return m, nil
 }
 
+// quote snapshots the message a reply answers.
+func (s *Service) quote(ctx context.Context, convID, id string) (*Quote, error) {
+	var m Message
+	err := s.messages.FindOne(ctx, bson.M{"_id": id, "conv_id": convID}).Decode(&m)
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		return nil, apperr.BadRequest("invalid_reply", "that message is not in this chat")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("load replied message: %w", err)
+	}
+	if m.DeletedAt != nil {
+		return nil, apperr.Conflict("message_deleted", "that message was deleted")
+	}
+	return &Quote{ID: m.ID, SenderID: m.SenderID, Kind: m.Kind, Text: previewText(m.Kind, m.Body)}, nil
+}
+
 func (s *Service) claimAttachment(ctx context.Context, senderID, convID, id, kind string) (*Attachment, error) {
 	var a attachmentDoc
 	err := s.attachments.FindOneAndUpdate(ctx,
@@ -789,7 +846,7 @@ func (s *Service) claimAttachment(ctx context.Context, senderID, convID, id, kin
 	if (kind == KindPhoto) != isPhoto {
 		return nil, apperr.BadRequest("invalid_attachment", "that file does not match the kind of message")
 	}
-	return &Attachment{ID: a.ID, Type: a.Type, Bytes: len(a.Data), DurationMs: a.DurationMs}, nil
+	return &Attachment{ID: a.ID, Type: a.Type, Bytes: max(a.Size, len(a.Data)), DurationMs: a.DurationMs}, nil
 }
 
 // Upload stores a photo or voice note for a message the user is about to
@@ -840,10 +897,14 @@ func (s *Service) Upload(ctx context.Context, userID, convID, kind string, data 
 		return nil, apperr.TooManyRequests("too_many_uploads", "too many unsent files. Try again later")
 	}
 	a := attachmentDoc{
-		ID: uuid.NewString(), ConvID: convID, UploaderID: userID, Type: typ, Data: data,
+		ID: uuid.NewString(), ConvID: convID, UploaderID: userID, Type: typ, Size: len(data),
 		DurationMs: durationMs, CreatedAt: s.now(),
 	}
+	if a.Data, err = s.files.Keep(ctx, a.ID, typ, data); err != nil {
+		return nil, err
+	}
 	if _, err := s.attachments.InsertOne(ctx, a); err != nil {
+		s.files.Drop(ctx, a.ID)
 		return nil, fmt.Errorf("insert attachment: %w", err)
 	}
 	return &Attachment{ID: a.ID, Type: a.Type, Bytes: len(data), DurationMs: durationMs}, nil
@@ -867,7 +928,7 @@ func (s *Service) FileForAdmin(ctx context.Context, jobID, id string) (string, [
 	if err := s.convs.FindOne(ctx, bson.M{"_id": a.ConvID, "job_id": jobID}).Decode(&c); err != nil {
 		return "", nil, apperr.NotFound("file_not_found", "file not found")
 	}
-	return a.Type, a.Data, nil
+	return s.contents(ctx, &a)
 }
 
 func (s *Service) file(ctx context.Context, filter bson.M) (string, []byte, error) {
@@ -879,7 +940,18 @@ func (s *Service) file(ctx context.Context, filter bson.M) (string, []byte, erro
 	if err != nil {
 		return "", nil, fmt.Errorf("load attachment: %w", err)
 	}
-	return a.Type, a.Data, nil
+	return s.contents(ctx, &a)
+}
+
+func (s *Service) contents(ctx context.Context, a *attachmentDoc) (string, []byte, error) {
+	data, err := s.files.Load(ctx, a.ID, a.Data)
+	if errors.Is(err, filestore.ErrNotFound) {
+		return "", nil, apperr.NotFound("file_not_found", "file not found")
+	}
+	if err != nil {
+		return "", nil, fmt.Errorf("load attachment: %w", err)
+	}
+	return a.Type, data, nil
 }
 
 // Page is a run of messages, oldest first.
@@ -1022,6 +1094,9 @@ func (s *Service) Edit(ctx context.Context, userID, convID, id, body string) (*M
 	if err := s.safety.CheckMessage(ctx, userID, c.job(), body); err != nil {
 		slog.Error("check message", "job", c.JobID, "err", err)
 	}
+	if err := s.requote(ctx, convID, id, bson.M{"reply_to.text": previewText(m.Kind, masked)}); err != nil {
+		return nil, err
+	}
 	return s.changed(ctx, c, id, previewText(m.Kind, masked), false)
 }
 
@@ -1035,7 +1110,7 @@ func (s *Service) Delete(ctx context.Context, userID, convID, id string) (*Messa
 	now := s.now()
 	_, err = s.messages.UpdateOne(ctx, bson.M{"_id": id}, bson.M{
 		"$set":   bson.M{"body": "", "masked": false, "deleted_at": now},
-		"$unset": bson.M{"original": "", "attachment": "", "location": "", "translations": ""},
+		"$unset": bson.M{"original": "", "attachment": "", "location": "", "translations": "", "reactions": ""},
 		"$push": bson.M{"history": Revision{
 			Action: "deleted", Body: m.visibleBody(), Attachment: m.Attachment, Location: m.Location, At: now,
 		}},
@@ -1043,7 +1118,63 @@ func (s *Service) Delete(ctx context.Context, userID, convID, id string) (*Messa
 	if err != nil {
 		return nil, fmt.Errorf("delete message: %w", err)
 	}
+	if err := s.requote(ctx, convID, id, bson.M{"reply_to.text": "", "reply_to.deleted": true}); err != nil {
+		return nil, err
+	}
 	return s.changed(ctx, c, id, "", true)
+}
+
+// requote brings replies to a changed message up to date. The apps do the
+// same for the messages they already hold when they hear of the change.
+func (s *Service) requote(ctx context.Context, convID, id string, set bson.M) error {
+	_, err := s.messages.UpdateMany(ctx, bson.M{"conv_id": convID, "reply_to.id": id}, bson.M{"$set": set})
+	if err != nil {
+		return fmt.Errorf("update replies: %w", err)
+	}
+	return nil
+}
+
+// React sets the user's reaction to a message, replacing any earlier one. An
+// empty emoji takes it away. Reactions follow the same rules as sending, so
+// a closed or blocked chat takes none. They never notify: a reaction is not
+// worth buzzing a phone for.
+func (s *Service) React(ctx context.Context, userID, convID, id, emoji string) (*Message, error) {
+	if emoji != "" && !slices.Contains(Reactions, emoji) {
+		return nil, apperr.BadRequest("invalid_reaction", "pick one of the offered reactions")
+	}
+	c, err := s.load(ctx, userID, convID)
+	if err != nil {
+		return nil, err
+	}
+	viewer, err := s.users.Get(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	j, err := s.jobFor(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	if ok, reason := s.state(ctx, c, j, viewer); !ok {
+		return nil, closedError(reason)
+	}
+	update := bson.M{"$unset": bson.M{"reactions." + userID: ""}}
+	if emoji != "" {
+		update = bson.M{"$set": bson.M{"reactions." + userID: emoji}}
+	}
+	var m Message
+	err = s.messages.FindOneAndUpdate(ctx,
+		bson.M{"_id": id, "conv_id": convID, "deleted_at": nil}, update,
+		options.FindOneAndUpdate().SetReturnDocument(options.After)).Decode(&m)
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		return nil, apperr.NotFound("message_not_found", "message not found")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("react: %w", err)
+	}
+	s.live.Publish(ctx, realtime.Event{Type: "chat.updated", Data: map[string]any{
+		"conv_id": c.ID, "job_id": c.job(), "message": m,
+	}}, c.SeekerID, c.ProviderID)
+	return &m, nil
 }
 
 // changed refreshes the chat list preview if the changed message was the
@@ -1180,12 +1311,14 @@ type Settings struct {
 	IceServers     []IceServer `json:"ice_servers"`
 	EditWindowSecs int         `json:"edit_window_s"`
 	MaxVoiceSecs   int         `json:"max_voice_s"`
+	Reactions      []string    `json:"reactions"`
 }
 
 func (s *Service) Settings() Settings {
 	return Settings{
 		Translation: s.translator.Enabled(), IceServers: s.ice,
 		EditWindowSecs: int(EditWindow / time.Second), MaxVoiceSecs: maxVoiceMs / 1000,
+		Reactions: Reactions,
 	}
 }
 

@@ -15,6 +15,7 @@ import (
 // database on each request, so removing an admin takes effect at once.
 func (s *Service) Routes(mux *http.ServeMux, a *auth.Service) {
 	s.operationRoutes(mux, a)
+	s.checkRoutes(mux, a)
 	mux.Handle("GET /v1/admin/overview", a.RequireAdmin(s.handleOverview))
 	mux.Handle("GET /v1/admin/users", a.RequireAdmin(s.handleUsers))
 	mux.Handle("GET /v1/admin/users/{id}", a.RequireAdmin(s.handleUser))

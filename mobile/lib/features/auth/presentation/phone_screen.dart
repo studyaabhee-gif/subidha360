@@ -10,6 +10,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/ui.dart';
 import '../data/auth_repository.dart';
 import 'auth_frame.dart';
+import 'social_buttons.dart';
 
 class PhoneScreen extends ConsumerStatefulWidget {
   const PhoneScreen({this.from, super.key});
@@ -80,6 +81,7 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
                       ],
                     ),
                     const SizedBox(height: AppTheme.gapXxl),
+                    const PendingLinkBanner(),
                     Text(
                       tr('Log in or sign up'),
                       style: context.text.headlineLarge,
@@ -134,6 +136,8 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
                         busy: _busy,
                       ),
                     ),
+                    const SizedBox(height: AppTheme.gapLg),
+                    const SocialButtons(),
                     const SizedBox(height: AppTheme.gapMd),
                     const _Agreement(),
                   ],

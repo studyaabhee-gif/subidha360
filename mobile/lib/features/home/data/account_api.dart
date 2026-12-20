@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../../core/providers/core_providers.dart';
+import '../../../core/realtime/realtime.dart';
 
 final accountApiProvider = Provider<AccountApi>(
   (ref) => AccountApi(ref.watch(dioProvider)),
@@ -50,8 +51,10 @@ class AccountApi {
   });
 }
 
-/// Unread notifications, checked every minute while the app is open.
+/// Unread notifications. Updated live, and checked every minute in case the
+/// live connection is down.
 final unreadCountProvider = FutureProvider.autoDispose<int>((ref) async {
+  reloadOnLive(ref, isNotice);
   final timer = Timer(const Duration(minutes: 1), ref.invalidateSelf);
   ref.onDispose(timer.cancel);
   try {

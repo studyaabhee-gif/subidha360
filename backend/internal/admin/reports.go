@@ -448,6 +448,8 @@ type Overview struct {
 		Unmatched           int64 `json:"unmatched_jobs"`
 		UnverifiedProviders int64 `json:"unverified_providers"`
 		IdentityChecks      int64 `json:"identity_checks"`
+		PoliceChecks        int64 `json:"police_checks"`
+		SelfieChecks        int64 `json:"selfie_checks"`
 		// OldestCheckSince is when the longest-waiting identity check was
 		// sent. The aim is to decide every check within one working day.
 		OldestCheckSince *time.Time `json:"oldest_check_since,omitempty"`
@@ -480,6 +482,8 @@ func (s *Service) Overview(ctx context.Context) (*Overview, error) {
 		{s.jobs, bson.M{"warranty_claim.status": job.ClaimOpen}, &o.Attention.GuaranteeClaims},
 		{s.jobs, bson.M{"status": job.StatusManualFallback}, &o.Attention.Unmatched},
 		{s.users, bson.M{"verification.status": user.CheckPending}, &o.Attention.IdentityChecks},
+		{s.users, bson.M{"police_check.status": user.CheckPending}, &o.Attention.PoliceChecks},
+		{s.users, bson.M{"selfie_check.status": user.CheckPending}, &o.Attention.SelfieChecks},
 		{s.withdrawals, bson.M{"status": payout.StatusPending}, &o.Attention.Withdrawals},
 		{s.threads, bson.M{"status": "OPEN", "unread_by_staff": true}, &o.Attention.Support},
 		{s.flags, bson.M{"status": "OPEN"}, &o.Attention.Flags},

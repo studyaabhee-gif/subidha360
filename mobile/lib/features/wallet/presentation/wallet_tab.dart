@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/widgets/brand_refresh.dart';
 import '../../../core/l10n/tr.dart';
@@ -12,19 +15,23 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/motion/celebrate.dart';
 import '../../../core/motion/effects.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/ui.dart';
 import '../../home/presentation/dashboard_widgets.dart';
 import '../../../core/widgets/glass_sheet.dart';
 import '../../provider/presentation/earnings_screen.dart';
 import '../data/wallet_repository.dart';
 import '../domain/wallet.dart';
+import 'add_money_sheet.dart';
 
 /// Which wallet movements to list.
 enum _Show { all, moneyIn, moneyOut }
 
 class WalletTab extends ConsumerStatefulWidget {
-  const WalletTab({super.key});
+  const WalletTab({this.topUpId, super.key});
+
+  /// A top-up the payer has just come back from, on the website: the
+  /// gateway sends them back to the wallet with its ID.
+  final String? topUpId;
 
   @override
   ConsumerState<WalletTab> createState() => _WalletTabState();
@@ -32,6 +39,105 @@ class WalletTab extends ConsumerStatefulWidget {
 
 class _WalletTabState extends ConsumerState<WalletTab> {
   var _show = _Show.all;
+
+  /// The top-up being waited on, and how many more times to ask about it.
+  String? _watching;
+  var _checksLeft = 0;
+  Timer? _next;
+  late final _lifecycle = AppLifecycleListener(onResume: _resumed);
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle;
+    final id = widget.topUpId;
+    if (id != null) _watch(id);
+  }
+
+  @override
+  void dispose() {
+    _next?.cancel();
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  Future<void> _addMoney(BuildContext context) async {
+    final started = await showGlassSheet<(TopUp, Uri)>(
+      context: context,
+      isScrollControlled: true,
+      constraints: const BoxConstraints(maxWidth: 560),
+      builder: (_) => const AddMoneySheet(),
+    );
+    if (started == null) return;
+    final (topUp, payPage) = started;
+    // The website leaves for the payment page and comes back with the
+    // top-up in its address. The app opens it in a browser and checks again
+    // when the payer returns.
+    if (!kIsWeb) _watch(topUp.id);
+    final opened = await launchUrl(
+      payPage,
+      mode: kIsWeb ? LaunchMode.platformDefault : LaunchMode.inAppBrowserView,
+      webOnlyWindowName: '_self',
+    );
+    if (!opened && context.mounted) {
+      context.showMessage(
+        tr('Could not open {0}. Try again.', [gatewayName(topUp.method)]),
+        tone: Tone.warning,
+      );
+    }
+  }
+
+  /// Asks about a top-up every few seconds for a few minutes, until the
+  /// gateway has said yes or no.
+  void _watch(String id) {
+    _watching = id;
+    _checksLeft = 60;
+    _checkNow();
+  }
+
+  /// Coming back from the payment page: ask again straight away.
+  void _resumed() {
+    if (_watching == null) return;
+    _checksLeft = 20;
+    _checkNow();
+  }
+
+  Future<void> _checkNow() async {
+    final id = _watching;
+    if (id == null) return;
+    _next?.cancel();
+    TopUp? topUp;
+    try {
+      topUp = await ref.read(walletRepositoryProvider).topUp(id);
+    } catch (_) {
+      // Try again on the next round.
+    }
+    if (!mounted || _watching != id) return;
+    if (topUp != null && (topUp.isPaid || topUp.isFailed)) {
+      _watching = null;
+      ref.invalidate(walletProvider);
+      if (topUp.isPaid) {
+        showSuccess(
+          context,
+          message: tr('{0} added to your wallet', [
+            topUp.amountPaisa.asRupeesShort,
+          ]),
+          kind: SuccessKind.lock,
+        );
+      } else {
+        context.showMessage(
+          tr('The payment did not go through. No money was taken.'),
+          tone: Tone.warning,
+        );
+      }
+      return;
+    }
+    // When the rounds run out the top-up is kept, to ask about again when
+    // the app next comes to the front.
+    if (--_checksLeft > 0) {
+      _next = Timer(const Duration(seconds: 3), _checkNow);
+    }
+  }
 
   Future<void> _testTopUp(BuildContext context, WidgetRef ref) async {
     try {
@@ -208,6 +314,7 @@ class _WalletTabState extends ConsumerState<WalletTab> {
             [
               _BalanceCard(
                 balance: value.balancePaisa,
+                onAddMoney: () => _addMoney(context),
                 onTestTopUp: kDebugMode ? () => _testTopUp(context, ref) : null,
                 onWithdraw: value.balancePaisa > 0
                     ? () => _withdraw(context, value.balancePaisa)
@@ -217,13 +324,11 @@ class _WalletTabState extends ConsumerState<WalletTab> {
               StatRow(
                 children: [
                   StatBox(
-                    icon: Icons.south_west_rounded,
                     tone: Tone.success,
                     label: tr('Money in'),
                     value: (moneyIn ?? 0).asRupeesShort,
                   ),
                   StatBox(
-                    icon: Icons.north_east_rounded,
                     tone: Tone.neutral,
                     label: tr('Money out'),
                     value: (moneyOut ?? 0).asRupeesShort,
@@ -325,8 +430,11 @@ class _BalanceCard extends StatelessWidget {
   const _BalanceCard({
     required this.balance,
     required this.onWithdraw,
+    required this.onAddMoney,
     this.onTestTopUp,
   });
+
+  final VoidCallback onAddMoney;
 
   /// Null while there is too little to take out.
   final VoidCallback? onWithdraw;
@@ -339,17 +447,9 @@ class _BalanceCard extends StatelessWidget {
     const onHero = Colors.white;
     return Container(
       padding: const EdgeInsets.all(AppTheme.gapXl),
+      // Plain brand navy: the balance is the only thing to look at.
       decoration: BoxDecoration(
-        color: context.palette.heroEnd,
-        image: DecorationImage(
-          image: const AssetImage(Photos.himalaya),
-          fit: BoxFit.cover,
-          alignment: const Alignment(0.4, 0.4),
-          colorFilter: ColorFilter.mode(
-            context.palette.photoTint,
-            BlendMode.srcATop,
-          ),
-        ),
+        color: Brand.navy,
         borderRadius: BorderRadius.circular(AppTheme.radiusLg),
       ),
       child: Column(
@@ -373,36 +473,45 @@ class _BalanceCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppTheme.gapLg),
-          // Refunds and unused money can go back to eSewa, Khalti or a bank.
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: onHero,
-              // The card's own ink: primary is a pale lavender in dark mode.
-              foregroundColor: context.palette.heroMid,
-              minimumSize: const Size(0, 44),
-            ),
-            onPressed: onWithdraw,
-            icon: const Icon(Icons.north_east_rounded, size: 18),
-            label: Text(tr('Withdraw')),
+          Wrap(
+            spacing: AppTheme.gapSm,
+            runSpacing: AppTheme.gapSm,
+            children: [
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: onHero,
+                  // The card's own ink: primary is pale in dark mode.
+                  foregroundColor: Brand.navy,
+                  minimumSize: const Size(0, 44),
+                ),
+                onPressed: onAddMoney,
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: Text(tr('Add money')),
+              ),
+              // Refunds and unused money can go back to eSewa, Khalti or a
+              // bank.
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: onHero,
+                  disabledForegroundColor: onHero.withValues(alpha: 0.45),
+                  side: BorderSide(color: onHero.withValues(alpha: 0.5)),
+                  minimumSize: const Size(0, 44),
+                ),
+                onPressed: onWithdraw,
+                icon: const Icon(Icons.north_east_rounded, size: 18),
+                label: Text(tr('Withdraw')),
+              ),
+            ],
           ),
-          const SizedBox(height: AppTheme.gapSm),
+          // Development builds can still add pretend money without paying.
           if (onTestTopUp != null)
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: onHero,
-                side: BorderSide(color: onHero.withValues(alpha: 0.5)),
-                minimumSize: const Size(0, 44),
+            TextButton(
+              style: TextButton.styleFrom(
+                foregroundColor: onHero.withValues(alpha: 0.85),
+                padding: EdgeInsets.zero,
               ),
               onPressed: onTestTopUp,
-              icon: const Icon(Icons.add_rounded, size: 18),
-              label: Text(tr('Add Rs 1,000 test money')),
-            )
-          else
-            Text(
-              tr('Top-ups with eSewa and Khalti are coming soon.'),
-              style: context.text.bodySmall!.copyWith(
-                color: onHero.withValues(alpha: 0.85),
-              ),
+              child: Text(tr('Add Rs 1,000 test money')),
             ),
         ],
       ),

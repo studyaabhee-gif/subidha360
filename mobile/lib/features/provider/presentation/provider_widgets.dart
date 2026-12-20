@@ -33,6 +33,26 @@ Future<Uint8List?> pickOnePhoto(BuildContext context) async {
   return bytes;
 }
 
+/// Takes a new photo with the front camera, for a selfie check. A stored
+/// photo will not do: the point is to show who holds the phone now.
+Future<Uint8List?> takeSelfie(BuildContext context) async {
+  final file = await ImagePicker().pickImage(
+    source: ImageSource.camera,
+    preferredCameraDevice: CameraDevice.front,
+    maxWidth: 1600,
+    imageQuality: 85,
+  );
+  if (file == null) return null;
+  final bytes = await file.readAsBytes();
+  if (bytes.length > maxUploadBytes) {
+    if (context.mounted) {
+      context.showMessage(tr('Photos can be up to 5 MB. Try a smaller one.'));
+    }
+    return null;
+  }
+  return bytes;
+}
+
 /// A centred, width-limited page with an app bar, for the provider tools.
 class ToolPage extends StatelessWidget {
   const ToolPage({

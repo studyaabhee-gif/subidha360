@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/app_config.dart';
 import '../network/auth_interceptor.dart';
+import '../storage/install_id.dart';
 import '../storage/token_storage.dart';
 
 part 'core_providers.g.dart';
@@ -37,12 +38,24 @@ BaseOptions apiOptions() => BaseOptions(
 @Riverpod(keepAlive: true)
 Dio dio(Ref ref) {
   final signal = ref.watch(sessionExpiredSignalProvider);
-  return Dio(apiOptions())
+  final device = _installHeader(ref);
+  BaseOptions options() => apiOptions()..headers.addAll(device);
+  return Dio(options())
     ..interceptors.add(
       AuthInterceptor(
         storage: ref.watch(tokenStorageProvider),
-        plainDio: Dio(apiOptions()),
+        plainDio: Dio(options()),
         onSessionExpired: () => signal.value++,
       ),
     );
+}
+
+/// The X-Device-ID header, or none where preferences are not set up, as in
+/// some tests.
+Map<String, String> _installHeader(Ref ref) {
+  try {
+    return {'X-Device-ID': installId(ref.watch(sharedPreferencesProvider))};
+  } catch (_) {
+    return const {};
+  }
 }

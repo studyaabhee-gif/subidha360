@@ -203,6 +203,9 @@ List<(IconData, String)> achievementsFor(
   if (profile.verified) {
     out.add((Icons.verified_user_rounded, tr('Identity checked')));
   }
+  if (profile.policeChecked) {
+    out.add((Icons.local_police_rounded, tr('Police checked')));
+  }
   final done = profile.jobsCompleted;
   final milestone = [100, 50, 25, 10].where((m) => done >= m).firstOrNull;
   if (milestone != null) {

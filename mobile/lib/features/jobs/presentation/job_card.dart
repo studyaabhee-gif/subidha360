@@ -11,9 +11,11 @@ import '../../../core/widgets/schedule_picker.dart';
 import '../../../core/widgets/service_icons.dart';
 import '../../../core/widgets/ui.dart';
 import '../../chat/providers/chat_providers.dart';
+import '../domain/calendar.dart';
 import '../domain/categories.dart';
 import '../domain/job.dart';
 import '../domain/job_guidance.dart';
+import '../providers/job_providers.dart';
 
 class JobCard extends ConsumerWidget {
   const JobCard({required this.job, this.showAddress = false, super.key});
@@ -27,6 +29,12 @@ class JobCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final category = categoryOf(job.categoryId);
     final unread = ref.watch(chatUnreadProvider).value?.forJob(job.id) ?? 0;
+    // In the provider's feed, mark jobs at a time they are already booked.
+    final booked =
+        showAddress &&
+        job.status.isOpen &&
+        bookedAt(ref.watch(assignedJobsProvider).value ?? const [], job) !=
+            null;
     final muted = context.text.bodySmall!.copyWith(
       color: context.palette.muted,
     );
@@ -87,11 +95,23 @@ class JobCard extends ConsumerWidget {
                     runSpacing: AppTheme.gapXs,
                     children: [
                       Pill(label: job.statusLabel, tone: job.status.tone),
+                      if (booked)
+                        Pill(
+                          label: tr('You are booked then'),
+                          tone: Tone.warning,
+                          icon: Icons.event_busy_outlined,
+                        ),
                       if (job.isFixedPrice && job.status.isOpen)
                         Pill(
                           label: tr('Book now'),
                           tone: Tone.brand,
                           icon: Icons.bolt_rounded,
+                        ),
+                      if (job.repeatId != null)
+                        Pill(
+                          label: tr('Regular booking'),
+                          tone: Tone.neutral,
+                          icon: Icons.event_repeat_rounded,
                         ),
                       if (unread > 0)
                         Pill(

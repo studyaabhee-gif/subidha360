@@ -48,6 +48,9 @@ class SchedulePicker extends StatelessWidget {
     required this.date,
     required this.slot,
     required this.onChanged,
+    this.allowSoon = true,
+    this.fromDay = 0,
+    this.dayCount = 8,
     super.key,
   });
 
@@ -55,10 +58,20 @@ class SchedulePicker extends StatelessWidget {
   final String? slot;
   final void Function(String? date, String? slot) onChanged;
 
+  /// Offers "As soon as possible" before the dates.
+  final bool allowSoon;
+
+  /// How many days from today the first date is, and how many are shown.
+  final int fromDay;
+  final int dayCount;
+
   @override
   Widget build(BuildContext context) {
     final today = DateTime.now();
-    final days = [for (var i = 0; i < 8; i++) today.add(Duration(days: i))];
+    final days = [
+      for (var i = fromDay; i < fromDay + dayCount; i++)
+        today.add(Duration(days: i)),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -67,12 +80,13 @@ class SchedulePicker extends StatelessWidget {
           child: ListView(
             scrollDirection: Axis.horizontal,
             children: [
-              _DayTile(
-                top: tr('As soon'),
-                bottom: tr('as possible'),
-                selected: date == null,
-                onTap: () => onChanged(null, null),
-              ),
+              if (allowSoon)
+                _DayTile(
+                  top: tr('As soon'),
+                  bottom: tr('as possible'),
+                  selected: date == null,
+                  onTap: () => onChanged(null, null),
+                ),
               for (final day in days)
                 _DayTile(
                   top: tr(_weekdays[day.weekday - 1]),

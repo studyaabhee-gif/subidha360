@@ -18,19 +18,25 @@ import (
 	"subidha360/backend/internal/catalog"
 	"subidha360/backend/internal/chat"
 	"subidha360/backend/internal/config"
+	"subidha360/backend/internal/fraud"
 	"subidha360/backend/internal/job"
 	"subidha360/backend/internal/notify"
 	"subidha360/backend/internal/payout"
+	"subidha360/backend/internal/platform/filestore"
 	"subidha360/backend/internal/platform/httpx"
 	"subidha360/backend/internal/platform/mongodb"
 	"subidha360/backend/internal/provider"
 	"subidha360/backend/internal/realtime"
+	"subidha360/backend/internal/repeat"
 	"subidha360/backend/internal/review"
 	"subidha360/backend/internal/safety"
+	"subidha360/backend/internal/storage"
 	"subidha360/backend/internal/support"
+	"subidha360/backend/internal/topup"
 	"subidha360/backend/internal/translate"
 	"subidha360/backend/internal/user"
 	"subidha360/backend/internal/wallet"
+	"subidha360/backend/internal/watch"
 )
 
 type Deps struct {
@@ -41,6 +47,13 @@ type Deps struct {
 	Push   notify.Pusher
 	// Translator translates chat messages. Nil means switched off.
 	Translator translate.Translator
+	// Gateways replaces the payment gateways built from the config, for tests.
+	Gateways []topup.Gateway
+	// Files replaces the file store built from the config, for tests.
+	Files filestore.Store
+	// Social replaces the Google and Apple token checks built from the
+	// config, for tests.
+	Social map[string]auth.IdentityVerifier
 }
 
 type App struct {
@@ -49,6 +62,15 @@ type App struct {
 	Ledger  *wallet.Ledger
 	Notify  *notify.Service
 	Catalog *catalog.Store
+	// Providers runs the police report and selfie checks; run RunChecks
+	// alongside the server.
+	Providers *provider.Service
+	// Repeats posts regular bookings; run Run alongside the server.
+	Repeats *repeat.Service
+	// Fraud raises flags for patterns of abuse; run Run alongside the server.
+	Fraud *fraud.Service
+	// Storage moves files out of the database; run Run alongside the server.
+	Storage *storage.Service
 	// Realtime passes live events between server instances; run it alongside
 	// the server.
 	Realtime *realtime.Hub
@@ -72,6 +94,14 @@ func New(ctx context.Context, d Deps) (*App, error) {
 		return nil, err
 	}
 
+	files := d.Files
+	if files == nil {
+		var err error
+		if files, err = fileStore(ctx, cfg); err != nil {
+			return nil, err
+		}
+	}
+
 	users := user.NewRepo(db)
 	authSvc := auth.NewService(d.Redis, d.SMS, users, ledger, auth.Options{
 		Secret:     cfg.JWTSecret,
@@ -81,6 +111,15 @@ func New(ctx context.Context, d Deps) (*App, error) {
 		TrustProxy: cfg.TrustProxy,
 		OTPLimits:  auth.OTPLimits{PerIPHour: cfg.OTPPerIPHour, PerPhoneDay: cfg.OTPPerPhoneDay, PerDay: cfg.OTPPerDay},
 	})
+	if len(cfg.GoogleClientIDs) > 0 {
+		authSvc.SetSocial(user.SocialGoogle, auth.NewGoogleVerifier(cfg.GoogleClientIDs), cfg.GoogleClientIDs[0])
+	}
+	if len(cfg.AppleClientIDs) > 0 {
+		authSvc.SetSocial(user.SocialApple, auth.NewAppleVerifier(cfg.AppleClientIDs), "")
+	}
+	for provider, v := range d.Social {
+		authSvc.SetSocial(provider, v, "test-client")
+	}
 	notifications := notify.NewService(db, users, d.Push, d.SMS)
 	jobs := job.NewService(d.Mongo, db, users, ledger, notifications, job.Options{
 		BidWindow:          cfg.BidWindow,
@@ -94,9 +133,25 @@ func New(ctx context.Context, d Deps) (*App, error) {
 	})
 	bids := bid.NewService(d.Mongo, db, jobs, ledger, users)
 	jobs.SetBidCloser(bids)
-	reviews := review.NewService(d.Mongo, db, jobs, users, notifications)
 	safe := safety.NewService(db, jobs)
+	frauds := fraud.NewService(db, safe)
+	reviews := review.NewService(d.Mongo, db, jobs, users, notifications, safe)
 	hub := realtime.New(d.Redis, users, socketOrigins(cfg))
+	// Open apps refresh the job, bids or wallet a notification is about as
+	// soon as it is saved, instead of on the next pull to refresh.
+	notifications.SetAnnouncer(func(ctx context.Context, m notify.Message) {
+		hub.Publish(ctx, realtime.Event{Type: "notify", Data: map[string]any{
+			"type": m.Type, "job_id": m.JobID,
+		}}, m.UserID)
+	})
+	jobs.SetClosedAnnouncer(func(ctx context.Context, jobID string, providerIDs []string) {
+		hub.Publish(ctx, realtime.Event{Type: "job.closed", Data: map[string]any{"job_id": jobID}}, providerIDs...)
+	})
+	watches := watch.NewService(db, users, notifications)
+	jobs.SetProviderFreed(watches.Check)
+	authSvc.OnCameOnline(watches.Check)
+	authSvc.OnSignedIn(frauds.SignedIn)
+	repeats := repeat.NewService(d.Mongo, db, jobs, users, notifications)
 	safe.EnableSOS(users, d.SMS, hub)
 	translator := d.Translator
 	if translator == nil {
@@ -109,9 +164,23 @@ func New(ctx context.Context, d Deps) (*App, error) {
 	}
 	supportSvc := support.NewService(d.Mongo, db, jobs, notifications, hub)
 	views := analytics.NewService(db, d.Redis, cfg.TrustProxy)
-	providers := provider.NewService(d.Mongo, db, users)
+	providers := provider.NewService(d.Mongo, db, users, notifications)
+	stores := storage.NewService(db, files, cfg.DBLimitBytes)
+	if files != nil {
+		jobs.SetFileStore(files)
+		chats.SetFileStore(files)
+		providers.SetFileStore(files)
+	}
 	payouts := payout.NewService(d.Mongo, db, ledger, users, notifications)
+	payouts.SetLinkSecret(cfg.JWTSecret)
+	gateways := d.Gateways
+	if gateways == nil {
+		gateways = paymentGateways(cfg)
+	}
+	topUps := topup.NewService(d.Mongo, db, ledger, users, cfg.APIURL, cfg.AppURL, gateways...)
 	admins := admin.NewService(d.Mongo, db, users, jobs, authSvc, providers, payouts, notifications, catalogStore, supportSvc, safe, views)
+	admins.SetLinkedAccounts(frauds.LinkedAccounts)
+	admins.SetStorageUsage(stores.Usage)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
@@ -136,10 +205,17 @@ func New(ctx context.Context, d Deps) (*App, error) {
 	admins.Routes(mux, authSvc)
 	providers.Routes(mux, authSvc)
 	payouts.Routes(mux, authSvc)
+	topUps.Routes(mux, authSvc)
 	supportSvc.Routes(mux, authSvc)
 	safe.Routes(mux, authSvc)
+	watches.Routes(mux, authSvc)
+	repeats.Routes(mux, authSvc)
 	views.RoutesOn(mux)
-	account.NewService(d.Mongo, db, users, ledger, authSvc).Routes(mux, authSvc)
+	accounts := account.NewService(d.Mongo, db, users, ledger, authSvc)
+	accounts.AlsoForget(watches.ForgetUser)
+	accounts.AlsoForget(repeats.ForgetUser)
+	accounts.AlsoForget(frauds.Forget)
+	accounts.Routes(mux, authSvc)
 	catalog.Routes(mux)
 	catalog.SEORoutes(mux, cfg.SiteURL)
 
@@ -148,7 +224,28 @@ func New(ctx context.Context, d Deps) (*App, error) {
 		handler = httpx.DevCORS(mux)
 	}
 	handler = httpx.Observe(handler)
-	return &App{Handler: handler, Jobs: jobs, Ledger: ledger, Notify: notifications, Catalog: catalogStore, Realtime: hub}, nil
+	return &App{Handler: handler, Jobs: jobs, Ledger: ledger, Notify: notifications, Catalog: catalogStore, Realtime: hub, Providers: providers, Repeats: repeats, Fraud: frauds, Storage: stores}, nil
+}
+
+// paymentGateways builds the payment services switched on in the config.
+func paymentGateways(cfg config.Config) []topup.Gateway {
+	esewaAt := topup.EsewaTest
+	if cfg.EsewaLive {
+		esewaAt = topup.EsewaLive
+	}
+	gateways := []topup.Gateway{topup.NewEsewa(cfg.EsewaProductCode, cfg.EsewaSecretKey, esewaAt)}
+	if cfg.KhaltiSecretKey != "" {
+		khaltiAt := topup.KhaltiTest
+		if cfg.KhaltiLive {
+			khaltiAt = topup.KhaltiLive
+		}
+		site := cfg.SiteURL
+		if site == "" {
+			site = cfg.AppURL
+		}
+		gateways = append(gateways, topup.NewKhalti(cfg.KhaltiSecretKey, khaltiAt, site))
+	}
+	return gateways
 }
 
 // socketOrigins are the web pages allowed to open a live connection. Phone
@@ -173,4 +270,22 @@ func iceServers(cfg config.Config) []chat.IceServer {
 		servers = append(servers, chat.IceServer{URLs: cfg.TurnURLs, Username: cfg.TurnUsername, Credential: cfg.TurnPassword})
 	}
 	return servers
+}
+
+// fileStore builds the file store the config asks for, or none.
+func fileStore(ctx context.Context, cfg config.Config) (filestore.Store, error) {
+	switch {
+	case cfg.FilesS3Endpoint != "":
+		s3, err := filestore.NewS3(cfg.FilesS3Endpoint, cfg.FilesS3Bucket, cfg.FilesS3AccessKey, cfg.FilesS3SecretKey, cfg.FilesS3Region)
+		if err != nil {
+			return nil, err
+		}
+		if err := s3.Check(ctx); err != nil {
+			return nil, err
+		}
+		return s3, nil
+	case cfg.FilesDir != "":
+		return filestore.NewDir(cfg.FilesDir)
+	}
+	return nil, nil
 }

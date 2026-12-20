@@ -13,6 +13,7 @@ import (
 	"subidha360/backend/internal/apperr"
 	"subidha360/backend/internal/catalog"
 	"subidha360/backend/internal/chat"
+	"subidha360/backend/internal/fraud"
 	"subidha360/backend/internal/job"
 	"subidha360/backend/internal/payout"
 	"subidha360/backend/internal/provider"
@@ -34,11 +35,15 @@ type UserRow struct {
 	// CheckSubmittedAt is when a waiting identity check was sent, so admins
 	// can see how long someone has waited.
 	CheckSubmittedAt *time.Time `json:"check_submitted_at,omitempty"`
-	Online           bool       `json:"online"`
-	Rating           float64    `json:"rating"`
-	ReviewCount      int        `json:"review_count"`
-	JobsCompleted    int        `json:"jobs_completed"`
-	CreatedAt        time.Time  `json:"created_at"`
+	// Police and Selfie are the statuses of the police report and the latest
+	// selfie check, empty when there is none.
+	Police        string    `json:"police"`
+	Selfie        string    `json:"selfie"`
+	Online        bool      `json:"online"`
+	Rating        float64   `json:"rating"`
+	ReviewCount   int       `json:"review_count"`
+	JobsCompleted int       `json:"jobs_completed"`
+	CreatedAt     time.Time `json:"created_at"`
 }
 
 func userRow(u *user.User) UserRow {
@@ -64,6 +69,12 @@ func userRow(u *user.User) UserRow {
 			r.CheckSubmittedAt = &at
 		}
 	}
+	if u.PoliceCheck != nil {
+		r.Police = u.PoliceCheck.Status
+	}
+	if u.SelfieCheck != nil {
+		r.Selfie = u.SelfieCheck.Status
+	}
 	if u.ProviderProfile != nil {
 		r.Online = u.ProviderProfile.IsOnline
 	}
@@ -80,6 +91,10 @@ const (
 	FilterAdmins     = "admins"
 	// FilterChecks are providers waiting for an identity check.
 	FilterChecks = "checks"
+	// FilterPolice are police reports waiting for an admin.
+	FilterPolice = "police"
+	// FilterSelfies are fresh selfies waiting for an admin.
+	FilterSelfies = "selfies"
 )
 
 // search builds a case-insensitive match on any of the fields. User text is
@@ -110,6 +125,10 @@ func (s *Service) Users(ctx context.Context, q, filter string, page int) ([]User
 		conds = append(conds, bson.M{"is_admin": true})
 	case FilterChecks:
 		conds = append(conds, bson.M{"verification.status": user.CheckPending})
+	case FilterPolice:
+		conds = append(conds, bson.M{"police_check.status": user.CheckPending})
+	case FilterSelfies:
+		conds = append(conds, bson.M{"selfie_check.status": user.CheckPending})
 	default:
 		return nil, false, apperr.BadRequest("invalid_filter", "unknown filter")
 	}
@@ -126,6 +145,10 @@ func (s *Service) Users(ctx context.Context, q, filter string, page int) ([]User
 	order := bson.D{{Key: "created_at", Value: -1}}
 	if filter == FilterChecks {
 		order = bson.D{{Key: "verification.submitted_at", Value: 1}}
+	} else if filter == FilterPolice {
+		order = bson.D{{Key: "police_check.submitted_at", Value: 1}}
+	} else if filter == FilterSelfies {
+		order = bson.D{{Key: "selfie_check.submitted_at", Value: 1}}
 	}
 	var users []user.User
 	more, err := findPage(ctx, s.users, where, order, page, &users)
@@ -148,10 +171,17 @@ type UserDetail struct {
 	Jobs            []JobRow              `json:"jobs"`
 	Transactions    []EntryRow            `json:"transactions"`
 	ReviewsReceived []ReviewRow           `json:"reviews_received"`
-	Verification    *user.Verification    `json:"verification,omitempty"`
-	Documents       []provider.Document   `json:"documents"`
+	// CustomerRatings are what providers privately said about this person
+	// as a customer.
+	CustomerRatings []CustomerRatingRow `json:"customer_ratings"`
+	Verification    *user.Verification  `json:"verification,omitempty"`
+	PoliceCheck     *user.PoliceCheck   `json:"police_check,omitempty"`
+	SelfieCheck     *user.SelfieCheck   `json:"selfie_check,omitempty"`
+	Documents       []provider.Document `json:"documents"`
 	// IdentityMatches are other accounts that gave the same card number.
 	IdentityMatches []user.IdentityMatch `json:"identity_matches"`
+	// LinkedAccounts are other accounts that signed in on the same phone.
+	LinkedAccounts []fraud.Linked `json:"linked_accounts"`
 	// CheckItems must all be confirmed to approve an identity check.
 	CheckItems   []string            `json:"check_items"`
 	Withdrawals  []payout.Withdrawal `json:"withdrawals"`
@@ -171,6 +201,17 @@ type ReviewRow struct {
 	CreatedAt time.Time `bson:"created_at" json:"created_at"`
 }
 
+// CustomerRatingRow is one provider's private rating of a customer.
+type CustomerRatingRow struct {
+	JobID      string    `bson:"_id" json:"job_id"`
+	ProviderID string    `bson:"provider_id" json:"-"`
+	Provider   Person    `bson:"-" json:"provider"`
+	Rating     int       `bson:"rating" json:"rating"`
+	Tags       []string  `bson:"tags" json:"tags"`
+	Note       string    `bson:"note,omitempty" json:"note,omitempty"`
+	CreatedAt  time.Time `bson:"created_at" json:"created_at"`
+}
+
 var activeStatuses = []job.Status{job.StatusAccepted, job.StatusInProgress, job.StatusDisputed}
 
 // detailRows is how many recent records the detail pages show.
@@ -181,7 +222,7 @@ func (s *Service) User(ctx context.Context, id string) (*UserDetail, error) {
 	if err != nil {
 		return nil, err
 	}
-	d := &UserDetail{User: userRow(u), Profile: u.ProviderProfile, Verification: u.Verification, Availability: u.Availability, CheckItems: CheckItems, IdentityMatches: []user.IdentityMatch{}}
+	d := &UserDetail{User: userRow(u), Profile: u.ProviderProfile, Verification: u.Verification, PoliceCheck: u.PoliceCheck, SelfieCheck: u.SelfieCheck, Availability: u.Availability, CheckItems: CheckItems, IdentityMatches: []user.IdentityMatch{}}
 	if v := u.Verification; v != nil && v.Identity != nil {
 		if d.IdentityMatches, err = s.userRepo.IdentityMatches(ctx, v.Identity.NumberKey, id); err != nil {
 			return nil, err
@@ -195,6 +236,12 @@ func (s *Service) User(ctx context.Context, id string) (*UserDetail, error) {
 	}
 	if d.Risk, err = s.risk(ctx, id); err != nil {
 		return nil, err
+	}
+	d.LinkedAccounts = []fraud.Linked{}
+	if s.linked != nil {
+		if d.LinkedAccounts, err = s.linked(ctx, id); err != nil {
+			return nil, err
+		}
 	}
 	flags, err := s.safety.List(ctx, "", id, 0, detailRows)
 	if err != nil {
@@ -231,6 +278,10 @@ func (s *Service) User(ctx context.Context, id string) (*UserDetail, error) {
 	d.ReviewsReceived = []ReviewRow{}
 	if err := cur.All(ctx, &d.ReviewsReceived); err != nil {
 		return nil, fmt.Errorf("read reviews: %w", err)
+	}
+
+	if d.CustomerRatings, err = s.customerRatingRows(ctx, id); err != nil {
+		return nil, err
 	}
 
 	if d.Actions, _, err = s.Actions(ctx, id, 1); err != nil {
@@ -550,4 +601,32 @@ func (s *Service) entryRows(ctx context.Context, where bson.M, page, limit int) 
 		rows[i].UserName = people[rows[i].UserID].Name
 	}
 	return rows, more, nil
+}
+
+// customerRatingRows lists providers' private ratings of a customer, newest
+// first, with who gave each.
+func (s *Service) customerRatingRows(ctx context.Context, seekerID string) ([]CustomerRatingRow, error) {
+	cur, err := s.customerRatings.Find(ctx, bson.M{"seeker_id": seekerID},
+		options.Find().SetSort(bson.D{{Key: "created_at", Value: -1}}).SetLimit(detailRows))
+	if err != nil {
+		return nil, fmt.Errorf("find customer ratings: %w", err)
+	}
+	rows := []CustomerRatingRow{}
+	if err := cur.All(ctx, &rows); err != nil {
+		return nil, fmt.Errorf("read customer ratings: %w", err)
+	}
+	ids := make([]string, len(rows))
+	for i := range rows {
+		ids[i] = rows[i].ProviderID
+	}
+	people, err := s.names(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for i := range rows {
+		p := people[rows[i].ProviderID]
+		p.ID = rows[i].ProviderID
+		rows[i].Provider = p
+	}
+	return rows, nil
 }

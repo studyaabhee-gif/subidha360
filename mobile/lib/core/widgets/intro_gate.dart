@@ -250,7 +250,7 @@ class _IntroScreenState extends State<IntroScreen>
                             backgroundColor: Colors.white.withValues(
                               alpha: 0.25,
                             ),
-                            color: const Color(0xFFFFB81C),
+                            color: Brand.tealOnDark,
                           ),
                         ),
                       ),

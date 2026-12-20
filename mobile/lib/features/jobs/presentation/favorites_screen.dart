@@ -17,6 +17,7 @@ import '../data/job_repository.dart';
 import '../domain/categories.dart';
 import '../domain/past_work.dart';
 import '../domain/provider_profile.dart';
+import '../domain/repeat_plan.dart';
 import '../providers/job_providers.dart';
 import 'provider_summary.dart';
 
@@ -144,7 +145,8 @@ class FavoritesScreen extends ConsumerWidget {
               onRefresh: () async {
                 ref
                   ..invalidate(favoritesProvider)
-                  ..invalidate(pastWorkProvider);
+                  ..invalidate(pastWorkProvider)
+                  ..invalidate(savedStatusesProvider);
                 await ref.read(favoritesProvider.future);
               },
               child: ListView.separated(
@@ -207,10 +209,7 @@ class SavedProviderCard extends ConsumerWidget {
                             style: context.text.titleSmall,
                           ),
                         ),
-                        if (profile.verified) ...const [
-                          SizedBox(width: AppTheme.gapXs),
-                          VerifiedBadge(),
-                        ],
+                        ...trustBadges(profile),
                       ],
                     ),
                     RatingLabel(profile: profile),
@@ -241,6 +240,8 @@ class SavedProviderCard extends ConsumerWidget {
               ],
             ),
           ],
+          const SizedBox(height: AppTheme.gapXs),
+          SavedStateLine(providerId: profile.id),
           const SizedBox(height: AppTheme.gapMd),
           SavedProviderActions(providerId: profile.id, past: past),
         ],
@@ -282,6 +283,88 @@ class SavedProviderActions extends ConsumerWidget {
           onPressed: () => callSavedProvider(context, ref, providerId),
           icon: const Icon(Icons.call_outlined),
         ),
+      ],
+    );
+  }
+}
+
+/// Whether a saved provider is free right now and, if not, a bell to be told
+/// once when they are.
+class SavedStateLine extends ConsumerStatefulWidget {
+  const SavedStateLine({required this.providerId, super.key});
+
+  final String providerId;
+
+  @override
+  ConsumerState<SavedStateLine> createState() => _SavedStateLineState();
+}
+
+class _SavedStateLineState extends ConsumerState<SavedStateLine> {
+  var _busy = false;
+
+  Future<void> _toggle(bool watching) async {
+    setState(() => _busy = true);
+    final jobs = ref.read(jobRepositoryProvider);
+    try {
+      if (watching) {
+        await jobs.unwatchProvider(widget.providerId);
+      } else {
+        await jobs.watchProvider(widget.providerId);
+      }
+      ref.invalidate(savedStatusesProvider);
+      if (mounted && !watching) {
+        context.showMessage(
+          tr("We'll send you a notification when they're free."),
+        );
+      }
+    } catch (error) {
+      ref.invalidate(savedStatusesProvider);
+      if (mounted) context.showError(error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final status = ref.watch(savedStatusesProvider).value?[widget.providerId];
+    if (status == null) return const SizedBox.shrink();
+    final (label, color) = switch (status.state) {
+      SavedState.free => (
+        tr('Free now'),
+        context.palette.tone(Tone.success).foreground,
+      ),
+      SavedState.busy => (
+        tr('On a job right now'),
+        context.palette.tone(Tone.warning).foreground,
+      ),
+      SavedState.away => (
+        tr('Not taking jobs right now'),
+        context.palette.muted,
+      ),
+    };
+    return Row(
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: AppTheme.gapSm),
+        Expanded(child: Text(label, style: context.text.bodySmall)),
+        if (status.state != SavedState.free)
+          TextButton.icon(
+            onPressed: _busy ? null : () => _toggle(status.watching),
+            icon: Icon(
+              status.watching
+                  ? Icons.notifications_active_rounded
+                  : Icons.notifications_none_rounded,
+              size: 18,
+            ),
+            label: Text(
+              status.watching ? tr("We'll tell you") : tr('Tell me when free'),
+            ),
+          ),
       ],
     );
   }

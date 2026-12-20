@@ -90,13 +90,29 @@ func (s *Service) allowed(ctx context.Context, userID, convID string, fresh bool
 	return c, nil
 }
 
+// Viewing keeps the "Online" label in an open chat up to date. While someone
+// has a chat on screen they hear at once when the other person opens or
+// closes the app, and the current state with every heartbeat, which also
+// covers a phone that dropped off without saying goodbye. A closed or
+// blocked chat shows nothing.
+func (s *Service) Viewing(ctx context.Context, userID, convID string) {
+	c, err := s.allowed(ctx, userID, convID, false)
+	if err != nil {
+		return
+	}
+	other := c.other(userID)
+	s.live.Watch(ctx, userID, other)
+	s.live.Publish(ctx, realtime.PresenceEvent(other, s.live.Online(ctx, other)), userID)
+}
+
 // Call signals. The two apps set up the call between themselves; the server
 // only passes these on, so it never hears the call. "ready" asks the caller to
 // send the offer again, for a phone that was closed when the call started, and
 // "reoffer" is that offer, which reaches the other phone as an ordinary offer
 // without ringing it again.
 // "cancel" is the caller giving up before anyone answered.
-var callActions = []string{"offer", "answer", "ice", "ringing", "end", "decline", "busy", "ready", "reoffer", "cancel"}
+// "camera" says one side turned its camera on or off during a call.
+var callActions = []string{"offer", "answer", "ice", "ringing", "end", "decline", "busy", "ready", "reoffer", "cancel", "camera"}
 
 // RingFor is how long a call rings. The apps give up after the same time.
 const RingFor = 45 * time.Second
@@ -106,6 +122,10 @@ type callSignal struct {
 	CallID string          `json:"call_id"`
 	SDP    json.RawMessage `json:"sdp,omitempty"`
 	ICE    json.RawMessage `json:"candidate,omitempty"`
+	// Video marks an offer for a video call.
+	Video bool `json:"video,omitempty"`
+	// Camera is whether the sender's camera is on, for "camera".
+	Camera bool `json:"camera,omitempty"`
 }
 
 // HandleClient deals with typing and call messages from apps.
@@ -153,6 +173,7 @@ func (s *Service) relayCall(ctx context.Context, userID, convID string, sig call
 	s.live.Publish(ctx, realtime.Event{Type: "call", Data: map[string]any{
 		"conv_id": c.ID, "job_id": c.job(), "from": userID, "action": action,
 		"call_id": sig.CallID, "sdp": sig.SDP, "candidate": sig.ICE,
+		"video": sig.Video, "camera": sig.Camera,
 	}}, other)
 
 	switch sig.Action {
@@ -163,10 +184,13 @@ func (s *Service) relayCall(ctx context.Context, userID, convID string, sig call
 		}
 		// Always, not only when the app is closed: an app in the background
 		// is still connected but cannot ring on its own.
-		s.ring(ctx, other, notify.Ring{
-			Title: "Incoming call", Body: who + " is calling you.",
-			Data: s.ringData("call.ring", sig.CallID, c, who), TTL: RingFor,
-		})
+		title, body := "Incoming call", who+" is calling you."
+		data := s.ringData("call.ring", sig.CallID, c, who)
+		if sig.Video {
+			title, body = "Incoming video call", who+" is video calling you."
+			data["video"] = "1"
+		}
+		s.ring(ctx, other, notify.Ring{Title: title, Body: body, Data: data, TTL: RingFor})
 		if !s.live.Online(ctx, other) {
 			return s.callNote(ctx, other, who, c)
 		}

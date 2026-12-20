@@ -18,6 +18,9 @@ func (s *Service) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /v1/auth/otp/request", s.handleRequestOTP)
 	mux.HandleFunc("POST /v1/auth/otp/verify", s.handleVerifyOTP)
 	mux.HandleFunc("POST /v1/auth/refresh", s.handleRefresh)
+	mux.HandleFunc("GET /v1/auth/social", s.handleSocialConfig)
+	mux.HandleFunc("POST /v1/auth/social", s.handleSocialSignIn)
+	mux.Handle("DELETE /v1/me/social/{provider}", s.Require(s.handleUnlinkSocial))
 	mux.Handle("POST /v1/auth/logout", s.Require(s.handleLogout))
 	mux.Handle("GET /v1/me", s.Require(s.handleMe))
 	mux.Handle("PUT /v1/me", s.Require(s.handleUpdateMe))
@@ -50,6 +53,9 @@ func (s *Service) handleVerifyOTP(w http.ResponseWriter, r *http.Request) {
 		// TermsVersion is the version of the terms shown on the login screen,
 		// which the person agrees to by continuing.
 		TermsVersion string `json:"terms_version"`
+		// LinkToken, from a first Google or Apple sign-in, links that account
+		// to this phone number.
+		LinkToken string `json:"link_token"`
 	}
 	if err := httpx.Decode(w, r, &req); err != nil {
 		httpx.Error(w, err)
@@ -59,11 +65,24 @@ func (s *Service) handleVerifyOTP(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, apperr.BadRequest("invalid_terms_version", "unknown terms version"))
 		return
 	}
+	// Checked before the code, so an expired link does not use the code up.
+	linking, err := s.loadLink(r.Context(), req.LinkToken)
+	if err != nil {
+		httpx.Error(w, err)
+		return
+	}
 	u, pair, err := s.VerifyOTP(r.Context(), req.Phone, req.Code)
 	if err != nil {
 		httpx.Error(w, err)
 		return
 	}
+	if linking != nil {
+		if err := s.link(r.Context(), u, linking, req.LinkToken); err != nil {
+			httpx.Error(w, err)
+			return
+		}
+	}
+	s.noteSignIn(r, u.ID)
 	if req.TermsVersion != "" {
 		// MongoDB keeps milliseconds, so round now and the reply matches later reads.
 		now := time.Now().UTC().Truncate(time.Millisecond)
@@ -86,11 +105,12 @@ func (s *Service) handleRefresh(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, err)
 		return
 	}
-	pair, err := s.Refresh(r.Context(), req.RefreshToken)
+	userID, pair, err := s.refresh(r.Context(), req.RefreshToken)
 	if err != nil {
 		httpx.Error(w, err)
 		return
 	}
+	s.noteSignIn(r, userID)
 	httpx.JSON(w, http.StatusOK, pair)
 }
 
@@ -267,6 +287,9 @@ func (s *Service) handleOnline(w http.ResponseWriter, r *http.Request) {
 	if err := s.users.SetOnline(r.Context(), UserID(r.Context()), req.Online); err != nil {
 		httpx.Error(w, err)
 		return
+	}
+	if req.Online && s.cameOnline != nil {
+		s.cameOnline(r.Context(), UserID(r.Context()))
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

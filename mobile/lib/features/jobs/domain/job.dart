@@ -102,6 +102,9 @@ abstract class Job with _$Job {
     String? serviceId,
     String? preferredDate,
     String? preferredSlot,
+
+    /// The regular booking that posted this job, if any.
+    String? repeatId,
     DateTime? seekerConfirmedAt,
     DateTime? providerConfirmedAt,
     DateTime? autoReleaseAt,

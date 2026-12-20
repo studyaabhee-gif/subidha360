@@ -26,9 +26,14 @@ final rootNavigatorKey = GlobalKey<NavigatorState>();
 
 enum CallPhase { calling, ringing, incoming, connecting, active, ended }
 
-/// One voice call between the two people in a chat. The phones talk to each
-/// other directly over WebRTC; the server only passes on the set-up messages,
-/// so it never hears the call and neither side sees the other's number.
+/// One call between the two people in a chat, by voice or with video. The
+/// phones talk to each other directly over WebRTC; the server only passes on
+/// the set-up messages, so it never hears or sees the call and neither side
+/// sees the other's number.
+///
+/// Every call carries a video channel, with each camera off until its owner
+/// turns it on, so either side can show something mid-call without setting
+/// the call up again.
 class CallSession extends ChangeNotifier {
   CallSession({
     required this.live,
@@ -39,7 +44,9 @@ class CallSession extends ChangeNotifier {
     required this.iceServers,
     required this.onFinished,
     this.remoteOffer,
-  }) : phase = outgoing ? CallPhase.calling : CallPhase.incoming;
+    this.video = false,
+  }) : phase = outgoing ? CallPhase.calling : CallPhase.incoming,
+       peerCamera = !outgoing && video;
 
   /// How long a call rings before it counts as missed.
   static const ringFor = ringDuration;
@@ -52,17 +59,39 @@ class CallSession extends ChangeNotifier {
   final List<IceServer> iceServers;
   final Map<String, dynamic>? remoteOffer;
 
+  /// Started as a video call: the caller's camera is on from the start.
+  final bool video;
+
   /// Called once when the call ends, with how it went, for the call log.
   final void Function(CallSession session, ChatCall outcome) onFinished;
 
   CallPhase phase;
   var muted = false;
   var speaker = false;
+
+  /// Whether this phone's camera is on, and the other person's.
+  var camera = false;
+  var peerCamera = false;
+
+  /// False when the other app is too old for video.
+  var canVideo = true;
+
+  /// Which camera is in use on a phone: the front one to start with.
+  var frontCamera = true;
   DateTime? startedAt;
   String? endNote;
   RTCPeerConnection? _pc;
   MediaStream? _local;
+
+  /// Plays the other person's voice in browsers.
   final renderer = RTCVideoRenderer();
+
+  /// The other person's camera, and this phone's own picture.
+  final peerVideo = RTCVideoRenderer();
+  final selfVideo = RTCVideoRenderer();
+  MediaStream? _camera;
+  MediaStream? _peerVideoStream;
+  RTCRtpTransceiver? _videoChannel;
   final _pendingIce = <RTCIceCandidate>[];
 
   /// Candidates already sent, to send again with the offer for a phone that
@@ -91,6 +120,8 @@ class CallSession extends ChangeNotifier {
 
   Future<void> _prepare() async {
     await renderer.initialize();
+    await peerVideo.initialize();
+    await selfVideo.initialize();
     _rendererReady = true;
     _local = await navigator.mediaDevices.getUserMedia({
       'audio': {'echoCancellation': true, 'noiseSuppression': true},
@@ -121,7 +152,17 @@ class CallSession extends ChangeNotifier {
       _sentIce.add(candidate);
       _signal('ice', {'candidate': candidate});
     };
-    pc.onTrack = (event) {
+    pc.onTrack = (event) async {
+      if (event.track.kind == 'video') {
+        // A stream of its own, so browsers do not play the voice twice.
+        final stream = _peerVideoStream ??= await createLocalMediaStream(
+          'peer-video',
+        );
+        await stream.addTrack(event.track);
+        peerVideo.srcObject = stream;
+        notifyListeners();
+        return;
+      }
       if (event.streams.isNotEmpty) renderer.srcObject = event.streams.first;
     };
     pc.onConnectionState = (state) {
@@ -142,10 +183,16 @@ class CallSession extends ChangeNotifier {
   Future<void> start() async {
     try {
       await _prepare();
-      final offer = await _pc!.createOffer({'offerToReceiveAudio': true});
+      _videoChannel = await _pc!.addTransceiver(
+        kind: RTCRtpMediaType.RTCRtpMediaTypeVideo,
+        init: RTCRtpTransceiverInit(direction: TransceiverDirection.SendRecv),
+      );
+      if (video) await _cameraOn(announce: false);
+      final offer = await _pc!.createOffer();
       await _pc!.setLocalDescription(offer);
       _signal('offer', {
         'sdp': {'type': offer.type, 'sdp': offer.sdp},
+        'video': video && camera,
       });
       _ringUntil(ringFor);
     } catch (_) {
@@ -153,8 +200,8 @@ class CallSession extends ChangeNotifier {
     }
   }
 
-  /// Answers an incoming call.
-  Future<void> accept() async {
+  /// Answers an incoming call, with this phone's camera on if [withVideo].
+  Future<void> accept({bool withVideo = false}) async {
     final offer = remoteOffer;
     if (offer == null) return;
     _ringTimer?.cancel();
@@ -168,11 +215,22 @@ class CallSession extends ChangeNotifier {
         ),
       );
       await _flushIce();
+      // The offer's video channel, opened both ways so this camera can join
+      // later. An app too old for video sends none.
+      for (final t in await _pc!.getTransceivers()) {
+        if (t.receiver.track?.kind == 'video') {
+          await t.setDirection(TransceiverDirection.SendRecv);
+          _videoChannel = t;
+          break;
+        }
+      }
+      canVideo = _videoChannel != null;
       final answer = await _pc!.createAnswer();
       await _pc!.setLocalDescription(answer);
       _signal('answer', {
         'sdp': {'type': answer.type, 'sdp': answer.sdp},
       });
+      if (withVideo && canVideo) await _cameraOn();
     } catch (_) {
       _signal('end');
       _finish(note: tr('Allow the microphone to take calls.'));
@@ -214,6 +272,7 @@ class CallSession extends ChangeNotifier {
         if (offer == null) return;
         _signal('reoffer', {
           'sdp': {'type': offer.type, 'sdp': offer.sdp},
+          'video': video && camera,
         });
         for (final candidate in _sentIce) {
           _signal('ice', {'candidate': candidate});
@@ -245,6 +304,9 @@ class CallSession extends ChangeNotifier {
         } else {
           _pendingIce.add(candidate);
         }
+      case 'camera':
+        peerCamera = data['camera'] == true;
+        notifyListeners();
       case 'decline':
         _finish(note: tr('{0} declined the call', [peerName]), declined: true);
       case 'busy':
@@ -276,6 +338,70 @@ class CallSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Turns this phone's camera on or off for the other person.
+  Future<void> toggleCamera() => camera ? _cameraOff() : _cameraOn();
+
+  Future<void> _cameraOn({bool announce = true}) async {
+    final channel = _videoChannel;
+    if (channel == null || camera) return;
+    try {
+      final stream = await navigator.mediaDevices.getUserMedia({
+        'audio': false,
+        'video': {
+          'facingMode': frontCamera ? 'user' : 'environment',
+          'width': {'ideal': 640},
+          'height': {'ideal': 480},
+        },
+      });
+      _camera = stream;
+      selfVideo.srcObject = stream;
+      await channel.sender.replaceTrack(stream.getVideoTracks().first);
+    } catch (_) {
+      cameraNote = tr('Allow the camera to show video.');
+      notifyListeners();
+      return;
+    }
+    camera = true;
+    cameraNote = null;
+    // A phone held out in front is too far from the ear for the earpiece.
+    if (!speaker && !kIsWeb) await toggleSpeaker();
+    if (announce) _signal('camera', {'camera': true});
+    notifyListeners();
+  }
+
+  Future<void> _cameraOff() async {
+    if (!camera) return;
+    camera = false;
+    await _videoChannel?.sender.replaceTrack(null);
+    await _stopCamera();
+    _signal('camera', {'camera': false});
+    notifyListeners();
+  }
+
+  Future<void> _stopCamera() async {
+    for (final t in _camera?.getTracks() ?? <MediaStreamTrack>[]) {
+      await t.stop();
+    }
+    await _camera?.dispose();
+    _camera = null;
+    if (_rendererReady) selfVideo.srcObject = null;
+  }
+
+  /// Swaps between the front and back camera, to show the problem itself.
+  Future<void> switchCamera() async {
+    final track = _camera?.getVideoTracks().firstOrNull;
+    if (track == null || kIsWeb) return;
+    await Helper.switchCamera(track);
+    frontCamera = !frontCamera;
+    notifyListeners();
+  }
+
+  /// Why the camera could not start, if it could not.
+  String? cameraNote;
+
+  /// Whether the pictures can be drawn yet.
+  bool get videoReady => _rendererReady;
+
   void _finish({String? note, bool declined = false}) {
     if (_finished) return;
     _finished = true;
@@ -283,6 +409,7 @@ class CallSession extends ChangeNotifier {
     final answered = startedAt != null;
     endNote = note;
     final call = ChatCall(
+      video: video,
       durationS: answered ? elapsed.inSeconds : 0,
       outcome: answered
           ? 'answered'
@@ -301,12 +428,17 @@ class CallSession extends ChangeNotifier {
       await t.stop();
     }
     await _local?.dispose();
+    await _stopCamera();
     await _pc?.close();
     // A call declined or cancelled before it started never set this up.
     if (_rendererReady) {
       renderer.srcObject = null;
+      peerVideo.srcObject = null;
       await renderer.dispose();
+      await peerVideo.dispose();
+      await selfVideo.dispose();
     }
+    await _peerVideoStream?.dispose();
   }
 
   /// Gives up on an incoming call nobody answers.
@@ -396,6 +528,7 @@ class CallManager extends _$CallManager {
       outgoing: false,
       iceServers: settings.iceServers,
       remoteOffer: data['sdp'] as Map<String, dynamic>?,
+      video: data['video'] == true,
       onFinished: _ended,
     );
     state = session;
@@ -481,7 +614,7 @@ class CallManager extends _$CallManager {
   }
 
   /// Starts a call to the other person in a chat.
-  Future<CallSession?> call(Conversation c) async {
+  Future<CallSession?> call(Conversation c, {bool video = false}) async {
     if (state != null && state!.phase != CallPhase.ended) return null;
     final settings = await ref.read(chatSettingsProvider.future);
     final session = CallSession(
@@ -492,6 +625,7 @@ class CallManager extends _$CallManager {
       outgoing: true,
       iceServers: settings.iceServers,
       onFinished: _ended,
+      video: video,
     );
     state = session;
     unawaited(session.start());
@@ -522,19 +656,23 @@ Route<void> _callRoute(CallSession session) => MaterialPageRoute<void>(
   builder: (_) => CallScreen(session: session),
 );
 
-/// Calls the other person in a chat, if the live connection is up.
+/// Calls the other person in a chat, if the live connection is up. A video
+/// call starts with this phone's camera on.
 Future<void> startCall(
   BuildContext context,
   WidgetRef ref,
-  Conversation c,
-) async {
+  Conversation c, {
+  bool video = false,
+}) async {
   if (!ref.read(realtimeProvider).connected.value) {
     context.showMessage(
       tr('Calls need an internet connection. Try again in a moment.'),
     );
     return;
   }
-  final session = await ref.read(callManagerProvider.notifier).call(c);
+  final session = await ref
+      .read(callManagerProvider.notifier)
+      .call(c, video: video);
   if (session == null) {
     if (context.mounted) context.showMessage(tr('You are already on a call.'));
     return;
@@ -587,7 +725,8 @@ class _CallScreenState extends State<CallScreen> {
     return switch (s.phase) {
       CallPhase.calling => tr('Calling…'),
       CallPhase.ringing => tr('Ringing…'),
-      CallPhase.incoming => tr('Incoming call'),
+      CallPhase.incoming =>
+        s.peerCamera ? tr('Incoming video call') : tr('Incoming call'),
       CallPhase.connecting => tr('Connecting…'),
       CallPhase.active => durationLabel(s.elapsed.inMilliseconds),
       CallPhase.ended => s.endNote ?? tr('Call ended'),
@@ -598,145 +737,288 @@ class _CallScreenState extends State<CallScreen> {
   Widget build(BuildContext context) {
     final s = widget.session;
     const light = Colors.white;
+    final live =
+        s.videoReady &&
+        (s.phase == CallPhase.connecting || s.phase == CallPhase.active);
+    // The other person's picture fills the screen while their camera is on.
+    final showPeer = live && s.peerCamera;
+    final showSelf = live && s.camera;
+    final shadow = [const Shadow(blurRadius: 8, color: Colors.black54)];
+
+    final status = Text(
+      _status(),
+      style: context.text.titleMedium!.copyWith(
+        color: light.withValues(alpha: 0.85),
+        shadows: shadow,
+      ),
+    );
+
     return PopScope(
       canPop: s.phase == CallPhase.ended,
       child: Scaffold(
         backgroundColor: const Color(0xFF120E1D),
-        // A plum glow behind the photo, bleeding into indigo, then into night.
-        body: DecoratedBox(
-          decoration: const BoxDecoration(
-            gradient: RadialGradient(
-              center: Alignment(0, -0.35),
-              radius: 1.1,
-              colors: [Color(0xFF7C285B), Color(0xFF3A326A), Color(0xFF0D0B12)],
-              stops: [0, 0.45, 1],
-            ),
-          ),
-          child: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(AppTheme.gapXl),
-              child: Column(
-                children: [
-                  const Spacer(),
-                  // Rings spread from the photo while the call is reaching
-                  // someone, and stop once it connects.
-                  Builder(
-                    builder: (context) {
-                      final avatar = CircleAvatar(
-                        radius: 48,
-                        backgroundColor: context.colors.primary,
-                        foregroundColor: context.colors.onPrimary,
-                        child: Text(
-                          initials(s.peerName),
-                          style: context.text.headlineMedium!.copyWith(
-                            color: light,
-                          ),
-                        ),
-                      );
-                      final reaching = switch (s.phase) {
-                        CallPhase.calling ||
-                        CallPhase.ringing ||
-                        CallPhase.incoming ||
-                        CallPhase.connecting => true,
-                        _ => false,
-                      };
-                      return SizedBox.square(
-                        dimension: 200,
-                        child: Center(
-                          child: reaching
-                              ? PulseRing(
-                                  color: const Color(0xFFC2B7F5),
-                                  size: 96,
-                                  rings: 3,
-                                  child: avatar,
-                                )
-                              : avatar,
-                        ),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: AppTheme.gapLg),
-                  Text(
-                    s.peerName,
-                    style: context.text.headlineSmall!.copyWith(color: light),
-                  ),
-                  const SizedBox(height: AppTheme.gapSm),
-                  Text(
-                    _status(),
-                    style: context.text.titleMedium!.copyWith(
-                      color: light.withValues(alpha: 0.75),
-                    ),
-                  ),
-                  const SizedBox(height: AppTheme.gapSm),
-                  Text(
-                    tr(
-                      'Calls go through Subidha360. Neither of you sees the other’s number.',
-                    ),
-                    textAlign: TextAlign.center,
-                    style: context.text.bodySmall!.copyWith(
-                      color: light.withValues(alpha: 0.6),
-                    ),
-                  ),
-                  // Plays the other person's voice in browsers.
-                  if (kIsWeb)
-                    SizedBox(
-                      width: 1,
-                      height: 1,
-                      child: RTCVideoView(s.renderer),
-                    ),
-                  const Spacer(),
-                  if (s.phase == CallPhase.incoming)
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        _RoundButton(
-                          icon: Icons.call_end_rounded,
-                          label: tr('Decline'),
-                          color: const Color(0xFFD93025),
-                          onPressed: s.decline,
-                        ),
-                        _RoundButton(
-                          icon: Icons.call_rounded,
-                          label: tr('Answer'),
-                          color: const Color(0xFF1E8E3E),
-                          onPressed: s.accept,
-                        ),
-                      ],
+        body: Stack(
+          children: [
+            Positioned.fill(
+              child: showPeer
+                  ? RTCVideoView(
+                      s.peerVideo,
+                      objectFit:
+                          RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
                     )
-                  else if (s.phase != CallPhase.ended)
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        _RoundButton(
-                          icon: s.muted
-                              ? Icons.mic_off_rounded
-                              : Icons.mic_rounded,
-                          label: s.muted ? tr('Unmute') : tr('Mute'),
-                          color: Colors.white24,
-                          onPressed: s.toggleMute,
+                  // A plum glow behind the photo, bleeding into indigo, then
+                  // into night.
+                  : const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: RadialGradient(
+                          center: Alignment(0, -0.35),
+                          radius: 1.1,
+                          colors: [
+                            Color(0xFF7C285B),
+                            Color(0xFF3A326A),
+                            Color(0xFF0D0B12),
+                          ],
+                          stops: [0, 0.45, 1],
                         ),
-                        _RoundButton(
-                          icon: Icons.call_end_rounded,
-                          label: tr('End'),
-                          color: const Color(0xFFD93025),
-                          onPressed: s.hangUp,
-                        ),
-                        if (!kIsWeb)
-                          _RoundButton(
-                            icon: s.speaker
-                                ? Icons.volume_up_rounded
-                                : Icons.hearing_rounded,
-                            label: tr('Speaker'),
-                            color: s.speaker ? Colors.white54 : Colors.white24,
-                            onPressed: s.toggleSpeaker,
-                          ),
-                      ],
+                      ),
                     ),
-                  const SizedBox(height: AppTheme.gapXl),
-                ],
+            ),
+            SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(AppTheme.gapXl),
+                child: Column(
+                  children: [
+                    if (showPeer) ...[
+                      // Name and time stay small at the top, out of the way.
+                      Align(
+                        alignment: Alignment.topLeft,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              s.peerName,
+                              style: context.text.titleLarge!.copyWith(
+                                color: light,
+                                shadows: shadow,
+                              ),
+                            ),
+                            status,
+                          ],
+                        ),
+                      ),
+                      const Spacer(),
+                    ] else ...[
+                      const Spacer(),
+                      _Avatar(session: s),
+                      const SizedBox(height: AppTheme.gapLg),
+                      Text(
+                        s.peerName,
+                        style: context.text.headlineSmall!.copyWith(
+                          color: light,
+                        ),
+                      ),
+                      const SizedBox(height: AppTheme.gapSm),
+                      status,
+                      const SizedBox(height: AppTheme.gapSm),
+                      Text(
+                        tr(
+                          'Calls go through Subidha360. Neither of you sees the other’s number.',
+                        ),
+                        textAlign: TextAlign.center,
+                        style: context.text.bodySmall!.copyWith(
+                          color: light.withValues(alpha: 0.6),
+                        ),
+                      ),
+                      const Spacer(),
+                    ],
+                    if (s.cameraNote != null) ...[
+                      Text(
+                        s.cameraNote!,
+                        textAlign: TextAlign.center,
+                        style: context.text.bodyMedium!.copyWith(
+                          color: light,
+                          shadows: shadow,
+                        ),
+                      ),
+                      const SizedBox(height: AppTheme.gapMd),
+                    ],
+                    // Plays the other person's voice in browsers.
+                    if (kIsWeb && s.videoReady)
+                      SizedBox(
+                        width: 1,
+                        height: 1,
+                        child: RTCVideoView(s.renderer),
+                      ),
+                    if (s.phase == CallPhase.incoming)
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: [
+                          _RoundButton(
+                            icon: Icons.call_end_rounded,
+                            label: tr('Decline'),
+                            color: const Color(0xFFD93025),
+                            onPressed: s.decline,
+                          ),
+                          _RoundButton(
+                            icon: Icons.call_rounded,
+                            label: s.peerCamera ? tr('Voice') : tr('Answer'),
+                            color: const Color(0xFF1E8E3E),
+                            onPressed: s.accept,
+                          ),
+                          // Answering a video call by voice keeps this
+                          // camera off; the other person still shows theirs.
+                          if (s.peerCamera)
+                            _RoundButton(
+                              icon: Icons.videocam_rounded,
+                              label: tr('Video'),
+                              color: const Color(0xFF1E8E3E),
+                              onPressed: () => s.accept(withVideo: true),
+                            ),
+                        ],
+                      )
+                    else if (s.phase != CallPhase.ended)
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: [
+                          _RoundButton(
+                            icon: s.muted
+                                ? Icons.mic_off_rounded
+                                : Icons.mic_rounded,
+                            label: s.muted ? tr('Unmute') : tr('Mute'),
+                            color: Colors.white24,
+                            onPressed: s.toggleMute,
+                          ),
+                          if (s.canVideo)
+                            _RoundButton(
+                              icon: s.camera
+                                  ? Icons.videocam_rounded
+                                  : Icons.videocam_off_rounded,
+                              label: tr('Camera'),
+                              color: s.camera ? Colors.white54 : Colors.white24,
+                              onPressed: s.toggleCamera,
+                            ),
+                          _RoundButton(
+                            icon: Icons.call_end_rounded,
+                            label: tr('End'),
+                            color: const Color(0xFFD93025),
+                            onPressed: s.hangUp,
+                          ),
+                          if (!kIsWeb)
+                            _RoundButton(
+                              icon: s.speaker
+                                  ? Icons.volume_up_rounded
+                                  : Icons.hearing_rounded,
+                              label: tr('Speaker'),
+                              color: s.speaker
+                                  ? Colors.white54
+                                  : Colors.white24,
+                              onPressed: s.toggleSpeaker,
+                            ),
+                        ],
+                      ),
+                    const SizedBox(height: AppTheme.gapXl),
+                  ],
+                ),
               ),
             ),
-          ),
+            if (showSelf)
+              Positioned(
+                top: MediaQuery.paddingOf(context).top + AppTheme.gapLg,
+                right: AppTheme.gapLg,
+                child: _SelfView(session: s),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The other person's initials, with rings spreading while the call is
+/// reaching someone.
+class _Avatar extends StatelessWidget {
+  const _Avatar({required this.session});
+
+  final CallSession session;
+
+  @override
+  Widget build(BuildContext context) {
+    final avatar = CircleAvatar(
+      radius: 48,
+      backgroundColor: context.colors.primary,
+      foregroundColor: context.colors.onPrimary,
+      child: Text(
+        initials(session.peerName),
+        style: context.text.headlineMedium!.copyWith(color: Colors.white),
+      ),
+    );
+    final reaching = switch (session.phase) {
+      CallPhase.calling ||
+      CallPhase.ringing ||
+      CallPhase.incoming ||
+      CallPhase.connecting => true,
+      _ => false,
+    };
+    return SizedBox.square(
+      dimension: 200,
+      child: Center(
+        child: reaching
+            ? PulseRing(
+                color: const Color(0xFFC2B7F5),
+                size: 96,
+                rings: 3,
+                child: avatar,
+              )
+            : avatar,
+      ),
+    );
+  }
+}
+
+/// This phone's own picture in a corner, with a button to switch to the
+/// back camera and show the problem.
+class _SelfView extends StatelessWidget {
+  const _SelfView({required this.session});
+
+  final CallSession session;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+      child: SizedBox(
+        width: 108,
+        height: 152,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: ColoredBox(
+                color: Colors.black,
+                child: RTCVideoView(
+                  session.selfVideo,
+                  mirror: session.frontCamera,
+                  objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
+                ),
+              ),
+            ),
+            if (!kIsWeb)
+              Positioned(
+                right: 4,
+                bottom: 4,
+                child: IconButton(
+                  tooltip: tr('Switch camera'),
+                  onPressed: session.switchCamera,
+                  style: IconButton.styleFrom(
+                    backgroundColor: Colors.black45,
+                    foregroundColor: Colors.white,
+                    fixedSize: const Size(36, 36),
+                    minimumSize: const Size(36, 36),
+                    padding: EdgeInsets.zero,
+                  ),
+                  icon: const Icon(Icons.cameraswitch_rounded, size: 20),
+                ),
+              ),
+          ],
         ),
       ),
     );

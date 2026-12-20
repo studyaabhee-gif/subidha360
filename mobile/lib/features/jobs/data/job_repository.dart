@@ -6,11 +6,13 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/providers/core_providers.dart';
 import '../domain/bid.dart';
+import '../domain/customer_rating.dart';
 import '../domain/job.dart';
 import '../domain/past_work.dart';
 import '../domain/sos.dart';
 import '../domain/provider_profile.dart';
 import '../domain/receipt.dart';
+import '../domain/repeat_plan.dart';
 
 part 'job_repository.g.dart';
 
@@ -41,6 +43,9 @@ class JobRepository {
   Future<List<Job>> feed() => _list('/v1/jobs/feed');
 
   Future<List<Job>> assigned() => _list('/v1/jobs/assigned');
+
+  /// The provider's booked jobs from today on, as-soon-as-possible jobs first.
+  Future<List<Job>> calendar() => _list('/v1/me/calendar');
 
   Future<Job> job(String id) => apiCall(() async {
     final response = await _dio.get<Map<String, dynamic>>('/v1/jobs/$id');
@@ -185,6 +190,82 @@ class JobRepository {
     await _dio.delete<void>('/v1/me/favorites/$providerId');
   });
 
+  /// Whether each saved provider is free, busy or away, keyed by provider.
+  Future<Map<String, SavedStatus>> savedStatuses() => apiCall(() async {
+    final response = await _dio.get<List<dynamic>>('/v1/me/favorites/status');
+    return {
+      for (final row in response.data!)
+        (row as Map<String, dynamic>)['provider_id'] as String:
+            SavedStatus.fromJson(row),
+    };
+  });
+
+  /// Asks to be told once when a saved provider is next free.
+  Future<void> watchProvider(String providerId) => apiCall(() async {
+    await _dio.put<void>('/v1/me/favorites/$providerId/watch');
+  });
+
+  Future<void> unwatchProvider(String providerId) => apiCall(() async {
+    await _dio.delete<void>('/v1/me/favorites/$providerId/watch');
+  });
+
+  /// The regular booking started from this job, or null if there is none.
+  Future<RepeatPlan?> repeatFromJob(String jobId) async {
+    try {
+      return await apiCall(() async {
+        final response = await _dio.get<Map<String, dynamic>>(
+          '/v1/jobs/$jobId/repeat',
+        );
+        return RepeatPlan.fromJson(response.data!);
+      });
+    } on ApiException catch (e) {
+      if (e.status == 404) return null;
+      rethrow;
+    }
+  }
+
+  /// Starts a regular booking from a finished job.
+  Future<RepeatPlan> createRepeat(
+    String jobId, {
+    required RepeatEvery every,
+    required String firstDate,
+    required String slot,
+  }) => apiCall(() async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/v1/jobs/$jobId/repeat',
+      data: {'every': every.wire, 'first_date': firstDate, 'slot': slot},
+    );
+    return RepeatPlan.fromJson(response.data!);
+  });
+
+  Future<List<RepeatPlan>> repeats() => apiCall(() async {
+    final response = await _dio.get<List<dynamic>>('/v1/me/repeats');
+    return response.data!
+        .map((row) => RepeatPlan.fromJson(row as Map<String, dynamic>))
+        .toList();
+  });
+
+  Future<RepeatPlan> pauseRepeat(String id, {required bool paused}) =>
+      apiCall(() async {
+        final response = await _dio.patch<Map<String, dynamic>>(
+          '/v1/me/repeats/$id',
+          data: {'paused': paused},
+        );
+        return RepeatPlan.fromJson(response.data!);
+      });
+
+  /// Moves the next visit on by one step.
+  Future<RepeatPlan> skipRepeat(String id) => apiCall(() async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/v1/me/repeats/$id/skip',
+    );
+    return RepeatPlan.fromJson(response.data!);
+  });
+
+  Future<void> deleteRepeat(String id) => apiCall(() async {
+    await _dio.delete<void>('/v1/me/repeats/$id');
+  });
+
   Future<List<Bid>> bids(String jobId) => apiCall(() async {
     final response = await _dio.get<List<dynamic>>('/v1/jobs/$jobId/bids');
     return response.data!
@@ -255,6 +336,30 @@ class JobRepository {
       data: {'rating': rating, 'tags': tags, 'comment': comment},
     );
   });
+
+  /// The rating this provider gave the customer on a job, or null if none.
+  Future<CustomerRating?> customerRating(String id) async {
+    try {
+      return await apiCall(() async {
+        final response = await _dio.get<Map<String, dynamic>>(
+          '/v1/jobs/$id/customer-rating',
+        );
+        return CustomerRating.fromJson(response.data!);
+      });
+    } on ApiException catch (e) {
+      if (e.status == 404) return null;
+      rethrow;
+    }
+  }
+
+  /// Rates the customer privately, once per job.
+  Future<void> rateCustomer(String id, CustomerRating rating) =>
+      apiCall(() async {
+        await _dio.post<void>(
+          '/v1/jobs/$id/customer-rating',
+          data: rating.toJson(),
+        );
+      });
 
   Future<(PublicProfile, List<Review>)> provider(String id) =>
       apiCall(() async {

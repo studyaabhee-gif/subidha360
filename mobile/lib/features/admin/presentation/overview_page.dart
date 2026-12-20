@@ -9,6 +9,7 @@ import '../../../core/widgets/ui.dart';
 import '../data/admin_api.dart';
 import '../domain/admin_models.dart';
 import 'admin_widgets.dart';
+import 'storage_panel.dart';
 
 class AdminOverviewPage extends ConsumerWidget {
   const AdminOverviewPage({super.key});
@@ -151,6 +152,8 @@ class AdminOverviewPage extends ConsumerWidget {
                 ),
               ],
             ),
+            const SectionTitle('Storage'),
+            const StoragePanel(),
           ],
         ),
       ),
@@ -216,6 +219,20 @@ class _Attention extends StatelessWidget {
             : 'The oldest has waited ${waitLabel(oldest)}. Aim to decide each within one working day.',
         Icons.badge_outlined,
         '/admin/people?filter=checks',
+      ),
+      (
+        o.selfieChecks,
+        'Fresh selfies to compare',
+        'Check the new selfie shows the same person as the card photo.',
+        Icons.face_retouching_natural_rounded,
+        '/admin/people?filter=selfies',
+      ),
+      (
+        o.policeChecks,
+        'Police reports waiting',
+        'Read the report, note the date on it, then approve or refuse.',
+        Icons.local_police_outlined,
+        '/admin/people?filter=police',
       ),
       (
         o.withdrawals,

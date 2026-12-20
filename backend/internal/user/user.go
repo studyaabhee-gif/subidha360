@@ -32,6 +32,12 @@ type User struct {
 	IsAdmin bool `bson:"is_admin,omitempty" json:"is_admin,omitempty"`
 	// Verification tracks the identity check behind IsVerified.
 	Verification *Verification `bson:"verification,omitempty" json:"verification,omitempty"`
+	// PoliceCheck is the police clearance report behind the Police checked
+	// badge, which lasts a year from the report's date.
+	PoliceCheck *PoliceCheck `bson:"police_check,omitempty" json:"police_check,omitempty"`
+	// SelfieCheck asks a verified provider for a fresh selfie now and then,
+	// so nobody else can work under their badge.
+	SelfieCheck *SelfieCheck `bson:"selfie_check,omitempty" json:"selfie_check,omitempty"`
 	// Availability limits which scheduled jobs a provider is offered. Nil
 	// means any time.
 	Availability *Availability `bson:"availability,omitempty" json:"availability,omitempty"`
@@ -41,6 +47,8 @@ type User struct {
 	// These sit outside ProviderProfile so editing a profile cannot reset them.
 	// EmergencyContact is texted when this person presses SOS during a job.
 	EmergencyContact *EmergencyContact `bson:"emergency_contact,omitempty" json:"emergency_contact,omitempty"`
+	// QuoteTemplates are bids a provider saved to send again.
+	QuoteTemplates []QuoteTemplate `bson:"quote_templates,omitempty" json:"-"`
 	// FavoriteProviderIDs are providers this user wants to hire again.
 	FavoriteProviderIDs []string `bson:"favorite_provider_ids,omitempty" json:"favorite_provider_ids,omitempty"`
 	// BlockedIDs are people this user blocked. BlockPeers holds everyone on
@@ -52,11 +60,14 @@ type User struct {
 	// last agreed to, and TermsAcceptedAt when.
 	TermsVersion    string     `bson:"terms_version,omitempty" json:"terms_version,omitempty"`
 	TermsAcceptedAt *time.Time `bson:"terms_accepted_at,omitempty" json:"terms_accepted_at,omitempty"`
-	IsVerified      bool       `bson:"is_verified,omitempty" json:"is_verified"`
-	RatingSum       int        `bson:"rating_sum,omitempty" json:"-"`
-	RatingCount     int        `bson:"rating_count,omitempty" json:"-"`
-	JobsCompleted   int        `bson:"jobs_completed,omitempty" json:"-"`
-	CreatedAt       time.Time  `bson:"created_at" json:"created_at"`
+	// SocialLogins are the Google and Apple accounts that sign in to this
+	// one, at most one of each.
+	SocialLogins  []SocialLogin `bson:"social_logins,omitempty" json:"social_logins,omitempty"`
+	IsVerified    bool          `bson:"is_verified,omitempty" json:"is_verified"`
+	RatingSum     int           `bson:"rating_sum,omitempty" json:"-"`
+	RatingCount   int           `bson:"rating_count,omitempty" json:"-"`
+	JobsCompleted int           `bson:"jobs_completed,omitempty" json:"-"`
+	CreatedAt     time.Time     `bson:"created_at" json:"created_at"`
 }
 
 // Identity check statuses.
@@ -137,16 +148,21 @@ type ProviderProfile struct {
 // PublicProfile is what others may see about a provider. It deliberately
 // leaves out the phone number and exact service area.
 type PublicProfile struct {
-	ID              string    `json:"id"`
-	Name            string    `json:"name"`
-	Bio             string    `json:"bio"`
-	YearsExperience int       `json:"years_experience"`
-	CategoryIDs     []int     `json:"category_ids"`
-	Verified        bool      `json:"verified"`
-	Rating          float64   `json:"rating"`
-	ReviewCount     int       `json:"review_count"`
-	JobsCompleted   int       `json:"jobs_completed"`
-	MemberSince     time.Time `json:"member_since"`
+	ID              string `json:"id"`
+	Name            string `json:"name"`
+	Bio             string `json:"bio"`
+	YearsExperience int    `json:"years_experience"`
+	CategoryIDs     []int  `json:"category_ids"`
+	Verified        bool   `json:"verified"`
+	// PoliceChecked means an admin has seen a police clearance report less
+	// than a year old.
+	PoliceChecked bool `json:"police_checked"`
+	// Rank is new, trusted or top_rated; empty for none. See Rank.
+	Rank          string    `json:"rank,omitempty"`
+	Rating        float64   `json:"rating"`
+	ReviewCount   int       `json:"review_count"`
+	JobsCompleted int       `json:"jobs_completed"`
+	MemberSince   time.Time `json:"member_since"`
 	// Availability is when the provider takes jobs. Missing means any time.
 	Availability *Availability `json:"availability,omitempty"`
 }
@@ -157,6 +173,8 @@ func (u *User) Public() PublicProfile {
 		ID:            u.ID,
 		Name:          u.DisplayName,
 		Verified:      u.IsVerified,
+		PoliceChecked: u.PoliceValid(time.Now()),
+		Rank:          u.Rank(),
 		ReviewCount:   u.RatingCount,
 		JobsCompleted: u.JobsCompleted,
 		MemberSince:   u.CreatedAt,
@@ -338,6 +356,16 @@ func (r *Repo) AddRating(ctx context.Context, id string, rating int) error {
 	return nil
 }
 
+// MarkBooked notes that a provider was just booked. Bookings write it inside
+// their transaction, so two at once for the same provider collide and the
+// second is retried after the first.
+func (r *Repo) MarkBooked(ctx context.Context, id string) error {
+	if _, err := r.users.UpdateOne(ctx, bson.M{"_id": id}, bson.M{"$set": bson.M{"booked_at": time.Now().UTC()}}); err != nil {
+		return fmt.Errorf("mark booked: %w", err)
+	}
+	return nil
+}
+
 // AddCompletedJob counts a finished job towards a provider's record.
 func (r *Repo) AddCompletedJob(ctx context.Context, id string) error {
 	_, err := r.users.UpdateOne(ctx, bson.M{"_id": id}, bson.M{"$inc": bson.M{"jobs_completed": 1}})
@@ -362,6 +390,23 @@ func (r *Repo) PublicProfiles(ctx context.Context, ids []string) (map[string]Pub
 		profiles[rows[i].ID] = rows[i].Public()
 	}
 	return profiles, nil
+}
+
+// GetMany loads several users, keyed by ID. Unknown IDs are left out.
+func (r *Repo) GetMany(ctx context.Context, ids []string) (map[string]*User, error) {
+	cur, err := r.users.Find(ctx, bson.M{"_id": bson.M{"$in": ids}})
+	if err != nil {
+		return nil, fmt.Errorf("find users: %w", err)
+	}
+	var rows []User
+	if err := cur.All(ctx, &rows); err != nil {
+		return nil, fmt.Errorf("read users: %w", err)
+	}
+	out := make(map[string]*User, len(rows))
+	for i := range rows {
+		out[rows[i].ID] = &rows[i]
+	}
+	return out, nil
 }
 
 // Names returns display names keyed by ID. Unknown IDs are left out.
@@ -591,14 +636,18 @@ func (r *Repo) DecideCheck(ctx context.Context, id string, approved bool, reason
 	}
 	res, err := r.users.UpdateOne(ctx,
 		bson.M{"_id": id, "verification.status": CheckPending},
-		bson.M{"$set": bson.M{
-			"verification.status":     status,
-			"verification.decided_at": at,
-			"verification.reason":     reason,
-			"verification.decided_by": by,
-			"verification.checklist":  checklist,
-			"is_verified":             approved,
-		}},
+		bson.M{
+			"$set": bson.M{
+				"verification.status":     status,
+				"verification.decided_at": at,
+				"verification.reason":     reason,
+				"verification.decided_by": by,
+				"verification.checklist":  checklist,
+				"is_verified":             approved,
+			},
+			// A new decision starts the selfie schedule again from today.
+			"$unset": bson.M{"selfie_check": ""},
+		},
 	)
 	if err != nil {
 		return fmt.Errorf("decide check: %w", err)
@@ -648,7 +697,7 @@ func (r *Repo) IdentityMatches(ctx context.Context, numberKey, excludeID string)
 func (r *Repo) ResetCheck(ctx context.Context, id string) error {
 	_, err := r.users.UpdateOne(ctx,
 		bson.M{"_id": id, "verification.status": bson.M{"$in": bson.A{CheckApproved, CheckRejected}}},
-		bson.M{"$unset": bson.M{"verification": ""}, "$set": bson.M{"is_verified": false}},
+		bson.M{"$unset": bson.M{"verification": "", "selfie_check": ""}, "$set": bson.M{"is_verified": false}},
 	)
 	if err != nil {
 		return fmt.Errorf("reset check: %w", err)

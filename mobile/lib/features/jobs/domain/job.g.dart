@@ -48,6 +48,7 @@ _Job _$JobFromJson(Map<String, dynamic> json) => _Job(
   serviceId: json['service_id'] as String?,
   preferredDate: json['preferred_date'] as String?,
   preferredSlot: json['preferred_slot'] as String?,
+  repeatId: json['repeat_id'] as String?,
   seekerConfirmedAt: json['seeker_confirmed_at'] == null
       ? null
       : DateTime.parse(json['seeker_confirmed_at'] as String),
@@ -98,6 +99,7 @@ Map<String, dynamic> _$JobToJson(_Job instance) => <String, dynamic>{
   'service_id': instance.serviceId,
   'preferred_date': instance.preferredDate,
   'preferred_slot': instance.preferredSlot,
+  'repeat_id': instance.repeatId,
   'seeker_confirmed_at': instance.seekerConfirmedAt?.toIso8601String(),
   'provider_confirmed_at': instance.providerConfirmedAt?.toIso8601String(),
   'auto_release_at': instance.autoReleaseAt?.toIso8601String(),

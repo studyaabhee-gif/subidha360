@@ -83,9 +83,15 @@ const _providerTabs = <_Destination>[
 ];
 
 class HomeScreen extends ConsumerStatefulWidget {
-  const HomeScreen({this.initialTab = 0, super.key});
+  const HomeScreen({this.initialTab = 0, this.topUpId, super.key});
+
+  /// Where the wallet sits among the customer's tabs.
+  static const walletTab = 2;
 
   final int initialTab;
+
+  /// A top-up to report on, after coming back from eSewa or Khalti.
+  final String? topUpId;
 
   @override
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
@@ -118,7 +124,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         : [
             SeekerDashboard(onOpenTab: _select),
             const _Narrow(child: MyJobsTab()),
-            const _Narrow(child: WalletTab()),
+            _Narrow(child: WalletTab(topUpId: widget.topUpId)),
             const _Narrow(child: ProfileTab()),
           ];
     final body = IndexedStack(index: _tab, children: pages);

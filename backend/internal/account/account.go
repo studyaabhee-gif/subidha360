@@ -34,6 +34,14 @@ type Service struct {
 	users  *user.Repo
 	ledger *wallet.Ledger
 	auth   *auth.Service
+	// forget removes what other packages keep about a deleted account, inside
+	// the deleting transaction.
+	forget []func(ctx context.Context, id string) error
+}
+
+// AlsoForget adds something to remove when an account is deleted.
+func (s *Service) AlsoForget(f func(ctx context.Context, id string) error) {
+	s.forget = append(s.forget, f)
 }
 
 func NewService(client *mongo.Client, db *mongo.Database, users *user.Repo, ledger *wallet.Ledger, a *auth.Service) *Service {
@@ -108,8 +116,8 @@ func (s *Service) Delete(ctx context.Context, id string) error {
 				"deleted_at":           now,
 			},
 			"$unset": bson.M{
-				"provider_profile": "", "availability": "", "verification": "",
-				"favorite_provider_ids": "", "emergency_contact": "", "terms_version": "", "terms_accepted_at": "",
+				"provider_profile": "", "availability": "", "verification": "", "police_check": "", "selfie_check": "",
+				"favorite_provider_ids": "", "emergency_contact": "", "quote_templates": "", "terms_version": "", "terms_accepted_at": "",
 			},
 		})
 		if err != nil {
@@ -147,6 +155,11 @@ func (s *Service) Delete(ctx context.Context, id string) error {
 		}
 		if _, err := threads.DeleteMany(ctx, bson.M{"user_id": id}); err != nil {
 			return fmt.Errorf("delete threads: %w", err)
+		}
+		for _, f := range s.forget {
+			if err := f(ctx, id); err != nil {
+				return err
+			}
 		}
 		return nil
 	})

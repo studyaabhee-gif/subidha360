@@ -10,13 +10,16 @@ import 'package:subidha360/core/providers/core_providers.dart';
 import 'package:subidha360/core/theme/app_theme.dart';
 import 'package:subidha360/features/admin/data/admin_api.dart';
 import 'package:subidha360/features/admin/domain/admin_models.dart';
+import 'package:subidha360/features/admin/presentation/demand_page.dart';
 import 'package:subidha360/features/admin/presentation/jobs_pages.dart';
 import 'package:subidha360/features/admin/presentation/money_pages.dart';
 import 'package:subidha360/features/admin/presentation/overview_page.dart';
 import 'package:subidha360/features/admin/presentation/people_pages.dart';
+import 'package:subidha360/features/admin/presentation/storage_panel.dart';
 import 'package:subidha360/features/admin/presentation/withdrawals_page.dart';
 import 'package:subidha360/features/auth/domain/user.dart';
 import 'package:subidha360/features/auth/providers/auth_controller.dart';
+import 'package:subidha360/features/jobs/presentation/job_map.dart';
 
 import '../support/memory_token_storage.dart';
 import 'screens_preview_test.dart' show FakeAuth, loadFonts;
@@ -629,6 +632,76 @@ final _withdrawalJson = {
   'created_at': _ago(const Duration(hours: 5)),
 };
 
+/// A verified provider with a fresh selfie and a police report waiting,
+/// who has also been rated as a customer.
+final checksPersonJson = {
+  ...personJson,
+  'user': {
+    ..._userJson(
+      'u7',
+      'Ram Bahadur Thapa',
+      '+9779841234567',
+      provider: true,
+      jobs: 48,
+      rating: 4.8,
+      reviews: 41,
+    ),
+    'is_verified': true,
+    'check': 'APPROVED',
+    'police': 'PENDING',
+    'selfie': 'PENDING',
+  },
+  'verification': {
+    'status': 'APPROVED',
+    'submitted_at': _ago(const Duration(days: 120)),
+    'checklist': ['face_matches', 'details_match', 'card_genuine', 'adult'],
+  },
+  'police_check': {
+    'status': 'PENDING',
+    'submitted_at': _ago(const Duration(hours: 2)),
+    'issued_on': '2025-12-20',
+    'valid_until': _ago(const Duration(days: -2)),
+  },
+  'selfie_check': {
+    'status': 'PENDING',
+    'asked_at': _ago(const Duration(days: 3)),
+    'due_by': _ago(const Duration(days: -4)),
+    'submitted_at': _ago(const Duration(hours: 5)),
+  },
+  'customer_ratings': [
+    {
+      'job_id': 'j7',
+      'provider': _person('u3', 'Hari Prasad Shrestha', '+9779803456789'),
+      'rating': 2,
+      'tags': ['no_show', 'off_platform'],
+      'note': 'Asked me to come back and pay cash.',
+      'created_at': _ago(const Duration(days: 12)),
+    },
+    {
+      'job_id': 'j8',
+      'provider': _person('u4', 'Bishnu Tamang', '+9779806543210'),
+      'rating': 5,
+      'tags': <String>[],
+      'created_at': _ago(const Duration(days: 40)),
+    },
+  ],
+  'documents': [
+    for (final (id, kind, type) in [
+      ('d1', 'citizenship_front', 'image/jpeg'),
+      ('d4', 'selfie_with_card', 'image/jpeg'),
+      ('d2', 'citizenship_back', 'image/jpeg'),
+      ('d6', 'selfie_check', 'image/jpeg'),
+      ('d5', 'police_clearance', 'application/pdf'),
+    ])
+      {
+        'id': id,
+        'kind': kind,
+        'type': type,
+        'created_at': _ago(const Duration(hours: 5)),
+      },
+  ],
+};
+
 final checkPersonJson = {
   ...personJson,
   'user': {
@@ -732,8 +805,11 @@ class FakeAdminApi implements AdminApi {
     int page = 1,
   }) async => PageOf.fromJson(usersJson, UserRow.fromJson);
   @override
-  Future<UserDetail> user(String id) async =>
-      UserDetail.fromJson(id == 'u1' ? checkPersonJson : personJson);
+  Future<UserDetail> user(String id) async => UserDetail.fromJson(switch (id) {
+    'u1' => checkPersonJson,
+    'u7' => checksPersonJson,
+    _ => personJson,
+  });
   @override
   Future<PageOf<JobRow>> jobs({
     String q = '',
@@ -762,6 +838,67 @@ class FakeAdminApi implements AdminApi {
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
 }
 
+final demandJson = <String, dynamic>{
+  'from': _ago(const Duration(days: 30)),
+  'days': 30,
+  'category_id': 0,
+  'jobs': 41,
+  'unmatched': 6,
+  'no_providers': 9,
+  'cells': [
+    {
+      'lat': 28.21,
+      'lng': 83.99,
+      'place': 'Lakeside, Pokhara',
+      'jobs': 7,
+      'unmatched': 1,
+      'no_providers': 6,
+      'providers': 0,
+      'top_category_id': 7,
+    },
+    {
+      'lat': 27.67,
+      'lng': 85.43,
+      'place': 'Bhaktapur',
+      'jobs': 5,
+      'unmatched': 3,
+      'no_providers': 2,
+      'providers': 1,
+      'top_category_id': 8,
+    },
+    {
+      'lat': 27.69,
+      'lng': 85.32,
+      'place': 'Baneshwor',
+      'jobs': 3,
+      'unmatched': 2,
+      'no_providers': 1,
+      'providers': 4,
+      'top_category_id': 7,
+    },
+    {
+      'lat': 27.71,
+      'lng': 85.31,
+      'place': 'Thamel',
+      'jobs': 14,
+      'unmatched': 0,
+      'no_providers': 0,
+      'providers': 9,
+      'top_category_id': 7,
+    },
+    {
+      'lat': 27.68,
+      'lng': 85.31,
+      'place': 'Jawalakhel, Lalitpur',
+      'jobs': 12,
+      'unmatched': 0,
+      'no_providers': 0,
+      'providers': 6,
+      'top_category_id': 8,
+    },
+  ],
+};
+
 typedef AdminScene = ({
   String name,
   Widget child,
@@ -777,6 +914,13 @@ final scenes = <AdminScene>[
     user: adminUser,
     tallDesktop: 2400,
     tallPhone: 3600,
+  ),
+  (
+    name: 'person-checks',
+    child: const AdminPersonPage(id: 'u7'),
+    user: adminUser,
+    tallDesktop: 2600,
+    tallPhone: 4200,
   ),
   (
     name: 'withdrawals',
@@ -835,6 +979,13 @@ final scenes = <AdminScene>[
     tallPhone: 3600,
   ),
   (
+    name: 'demand',
+    child: const AdminDemandPage(),
+    user: adminUser,
+    tallDesktop: 1500,
+    tallPhone: 2000,
+  ),
+  (
     name: 'audit',
     child: const AdminAuditPage(),
     user: adminUser,
@@ -875,6 +1026,17 @@ Future<void> pumpAdmin(
         dioProvider.overrideWithValue(Dio()),
         authControllerProvider.overrideWith(() => FakeAuth(scene.user)),
         adminApiProvider.overrideWithValue(FakeAdminApi()),
+        adminStorageProvider.overrideWith(
+          (ref) async => const StorageUsage(
+            databaseBytes: 7800 << 20,
+            limitBytes: 10 << 30,
+            store: 'S3 bucket subidha360-files at example.r2.cloudflarestorage.com',
+            inDatabase: [StoredKind('Job photos', 120, 96 << 20)],
+          ),
+        ),
+        adminDemandProvider.overrideWith(
+          (ref, q) async => DemandMap.fromJson(demandJson),
+        ),
       ],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
@@ -898,6 +1060,7 @@ Future<void> pumpAdmin(
 void main() {
   final skip = Platform.environment['PREVIEW'] != '1';
   setUpAll(() async {
+    mapTilesEnabled = false;
     if (!skip) await loadFonts();
   });
 

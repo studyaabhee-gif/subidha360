@@ -45,7 +45,7 @@ final class MyJobsProvider
   }
 }
 
-String _$myJobsHash() => r'df79ec400cf985f53e52e35534d29a28bdf2c022';
+String _$myJobsHash() => r'cab3e654180451b287a43a2da52c441698e17d84';
 
 @ProviderFor(jobFeed)
 final jobFeedProvider = JobFeedProvider._();
@@ -83,7 +83,7 @@ final class JobFeedProvider
   }
 }
 
-String _$jobFeedHash() => r'92404b68294d96e1ad68ba9c075d6761a9d479ea';
+String _$jobFeedHash() => r'06192bc3657b884d9136d7136ff252efdb79eaca';
 
 @ProviderFor(assignedJobs)
 final assignedJobsProvider = AssignedJobsProvider._();
@@ -121,7 +121,50 @@ final class AssignedJobsProvider
   }
 }
 
-String _$assignedJobsHash() => r'b4de979759649156fad3b309939c11228f4617f4';
+String _$assignedJobsHash() => r'58be8e9838401a17c975dc7fad494d112d846af0';
+
+/// The provider's booked jobs from today on, for their calendar.
+
+@ProviderFor(calendar)
+final calendarProvider = CalendarProvider._();
+
+/// The provider's booked jobs from today on, for their calendar.
+
+final class CalendarProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<Job>>,
+          List<Job>,
+          FutureOr<List<Job>>
+        >
+    with $FutureModifier<List<Job>>, $FutureProvider<List<Job>> {
+  /// The provider's booked jobs from today on, for their calendar.
+  CalendarProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'calendarProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$calendarHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<List<Job>> $createElement($ProviderPointer pointer) =>
+      $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<List<Job>> create(Ref ref) {
+    return calendar(ref);
+  }
+}
+
+String _$calendarHash() => r'5e7721c2596d5361c93ca169375213ba59a51e3a';
 
 @ProviderFor(jobDetail)
 final jobDetailProvider = JobDetailFamily._();
@@ -172,7 +215,7 @@ final class JobDetailProvider
   }
 }
 
-String _$jobDetailHash() => r'b6f2e7387b10f61eaa832ce8cf3863a93cb99633';
+String _$jobDetailHash() => r'1e2be0c746e99a4ec6a04a23416e6b60e8df69ae';
 
 final class JobDetailFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<Job>, String> {
@@ -246,7 +289,7 @@ final class JobBidsProvider
   }
 }
 
-String _$jobBidsHash() => r'a56d9459cb7888599eed24ef14b1b36878614108';
+String _$jobBidsHash() => r'7de7ecc4aa24bff9e5f8d684001395d8cea61839';
 
 final class JobBidsFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<List<Bid>>, String> {
@@ -427,6 +470,183 @@ final class PastWorkProvider
 
 String _$pastWorkHash() => r'62b92e3bdcdb739a35759defecd9b169eb92fb08';
 
+/// Whether each saved provider is free right now, keyed by provider id. It
+/// reloads when the customer is told one is free.
+
+@ProviderFor(savedStatuses)
+final savedStatusesProvider = SavedStatusesProvider._();
+
+/// Whether each saved provider is free right now, keyed by provider id. It
+/// reloads when the customer is told one is free.
+
+final class SavedStatusesProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<Map<String, SavedStatus>>,
+          Map<String, SavedStatus>,
+          FutureOr<Map<String, SavedStatus>>
+        >
+    with
+        $FutureModifier<Map<String, SavedStatus>>,
+        $FutureProvider<Map<String, SavedStatus>> {
+  /// Whether each saved provider is free right now, keyed by provider id. It
+  /// reloads when the customer is told one is free.
+  SavedStatusesProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'savedStatusesProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$savedStatusesHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<Map<String, SavedStatus>> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<Map<String, SavedStatus>> create(Ref ref) {
+    return savedStatuses(ref);
+  }
+}
+
+String _$savedStatusesHash() => r'ebd45c3d2b8fffad83bc6fbbae4da781a96275fe';
+
+/// The customer's regular bookings, soonest visit first.
+
+@ProviderFor(repeats)
+final repeatsProvider = RepeatsProvider._();
+
+/// The customer's regular bookings, soonest visit first.
+
+final class RepeatsProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<RepeatPlan>>,
+          List<RepeatPlan>,
+          FutureOr<List<RepeatPlan>>
+        >
+    with $FutureModifier<List<RepeatPlan>>, $FutureProvider<List<RepeatPlan>> {
+  /// The customer's regular bookings, soonest visit first.
+  RepeatsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'repeatsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$repeatsHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<List<RepeatPlan>> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<List<RepeatPlan>> create(Ref ref) {
+    return repeats(ref);
+  }
+}
+
+String _$repeatsHash() => r'7f0a91bd17a614e3ad73a4fb0c4d5f3b87e66864';
+
+/// The regular booking started from a job, if there is one.
+
+@ProviderFor(jobRepeat)
+final jobRepeatProvider = JobRepeatFamily._();
+
+/// The regular booking started from a job, if there is one.
+
+final class JobRepeatProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<RepeatPlan?>,
+          RepeatPlan?,
+          FutureOr<RepeatPlan?>
+        >
+    with $FutureModifier<RepeatPlan?>, $FutureProvider<RepeatPlan?> {
+  /// The regular booking started from a job, if there is one.
+  JobRepeatProvider._({
+    required JobRepeatFamily super.from,
+    required String super.argument,
+  }) : super(
+         retry: null,
+         name: r'jobRepeatProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$jobRepeatHash();
+
+  @override
+  String toString() {
+    return r'jobRepeatProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $FutureProviderElement<RepeatPlan?> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<RepeatPlan?> create(Ref ref) {
+    final argument = this.argument as String;
+    return jobRepeat(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is JobRepeatProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$jobRepeatHash() => r'b6620e9ee07715bc96e30754ac069498c941af9b';
+
+/// The regular booking started from a job, if there is one.
+
+final class JobRepeatFamily extends $Family
+    with $FunctionalFamilyOverride<FutureOr<RepeatPlan?>, String> {
+  JobRepeatFamily._()
+    : super(
+        retry: null,
+        name: r'jobRepeatProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// The regular booking started from a job, if there is one.
+
+  JobRepeatProvider call(String jobId) =>
+      JobRepeatProvider._(argument: jobId, from: this);
+
+  @override
+  String toString() => r'jobRepeatProvider';
+}
+
 @ProviderFor(providerDetail)
 final providerDetailProvider = ProviderDetailFamily._();
 
@@ -506,4 +726,88 @@ final class ProviderDetailFamily extends $Family
 
   @override
   String toString() => r'providerDetailProvider';
+}
+
+/// What the job's provider privately said about the customer, if anything.
+
+@ProviderFor(customerRating)
+final customerRatingProvider = CustomerRatingFamily._();
+
+/// What the job's provider privately said about the customer, if anything.
+
+final class CustomerRatingProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<CustomerRating?>,
+          CustomerRating?,
+          FutureOr<CustomerRating?>
+        >
+    with $FutureModifier<CustomerRating?>, $FutureProvider<CustomerRating?> {
+  /// What the job's provider privately said about the customer, if anything.
+  CustomerRatingProvider._({
+    required CustomerRatingFamily super.from,
+    required String super.argument,
+  }) : super(
+         retry: null,
+         name: r'customerRatingProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$customerRatingHash();
+
+  @override
+  String toString() {
+    return r'customerRatingProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $FutureProviderElement<CustomerRating?> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<CustomerRating?> create(Ref ref) {
+    final argument = this.argument as String;
+    return customerRating(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is CustomerRatingProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$customerRatingHash() => r'09023e3797086aae47ea448bbb50632a97ebda2f';
+
+/// What the job's provider privately said about the customer, if anything.
+
+final class CustomerRatingFamily extends $Family
+    with $FunctionalFamilyOverride<FutureOr<CustomerRating?>, String> {
+  CustomerRatingFamily._()
+    : super(
+        retry: null,
+        name: r'customerRatingProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// What the job's provider privately said about the customer, if anything.
+
+  CustomerRatingProvider call(String jobId) =>
+      CustomerRatingProvider._(argument: jobId, from: this);
+
+  @override
+  String toString() => r'customerRatingProvider';
 }

@@ -134,6 +134,8 @@ type Service struct {
 	users    *user.Repo
 	push     Pusher
 	sms      SMSSender
+	// announce tells an open app about a new notification at once.
+	announce func(ctx context.Context, m Message)
 }
 
 func NewService(db *mongo.Database, users *user.Repo, push Pusher, sms SMSSender) *Service {
@@ -144,6 +146,21 @@ func NewService(db *mongo.Database, users *user.Repo, push Pusher, sms SMSSender
 		push:     push,
 		sms:      sms,
 	}
+}
+
+// SetAnnouncer sets how open apps hear about new notifications, so the
+// screens they are about refresh straight away. It is called once the
+// change that caused the notification has been saved.
+func (s *Service) SetAnnouncer(f func(ctx context.Context, m Message)) { s.announce = f }
+
+// announceLater tells the person's open apps about m once ctx's
+// transaction is saved.
+func (s *Service) announceLater(ctx context.Context, m Message) {
+	if s.announce == nil {
+		return
+	}
+	ctx = context.WithoutCancel(ctx)
+	mongodb.AfterCommit(ctx, func() { s.announce(ctx, m) })
 }
 
 // Enqueue stores messages for delivery. Passing a transaction's ctx ties them
@@ -163,6 +180,9 @@ func (s *Service) Enqueue(ctx context.Context, msgs ...Message) error {
 	}
 	if _, err := s.messages.InsertMany(ctx, rows); err != nil {
 		return fmt.Errorf("enqueue notifications: %w", err)
+	}
+	for _, m := range rows {
+		s.announceLater(ctx, m)
 	}
 	return nil
 }
@@ -204,6 +224,8 @@ func (s *Service) EnqueueGrouped(ctx context.Context, m Message, summary func(co
 	if err != nil {
 		return fmt.Errorf("update group: %w", err)
 	}
+	m.ID, m.Count = existing.ID, count
+	s.announceLater(ctx, m)
 	return nil
 }
 
@@ -384,6 +406,7 @@ func (s *Service) Record(ctx context.Context, m Message) error {
 	if _, err := s.messages.InsertOne(ctx, m); err != nil {
 		return fmt.Errorf("record notification: %w", err)
 	}
+	s.announceLater(ctx, m)
 	return nil
 }
 

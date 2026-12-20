@@ -52,6 +52,11 @@ class ProviderApi {
     await _dio.post<void>('/v1/me/verification', data: card.toJson());
   });
 
+  /// Sends the fresh selfie the team asked for.
+  Future<void> sendSelfie(Uint8List bytes) => apiCall(() async {
+    await _dio.post<void>('/v1/me/selfie-check', data: bytes, options: _binary);
+  });
+
   Future<Earnings> earnings() => apiCall(() async {
     final response = await _dio.get<Map<String, dynamic>>('/v1/me/earnings');
     return Earnings.fromJson(response.data!);
@@ -75,6 +80,48 @@ class ProviderApi {
     } else {
       await _dio.put<void>('/v1/me/availability', data: availability.toJson());
     }
+  });
+
+  Future<List<QuoteTemplate>> quoteTemplates() => apiCall(() async {
+    final response = await _dio.get<List<dynamic>>('/v1/me/quote-templates');
+    return [
+      for (final row in response.data!)
+        QuoteTemplate.fromJson(row as Map<String, dynamic>),
+    ];
+  });
+
+  /// Saves a new template, or changes the one with [id].
+  Future<QuoteTemplate> saveQuoteTemplate(QuoteTemplate t, {String? id}) =>
+      apiCall(() async {
+        final response = id == null
+            ? await _dio.post<Map<String, dynamic>>(
+                '/v1/me/quote-templates',
+                data: t.toJson(),
+              )
+            : await _dio.put<Map<String, dynamic>>(
+                '/v1/me/quote-templates/$id',
+                data: t.toJson(),
+              );
+        return QuoteTemplate.fromJson(response.data!);
+      });
+
+  Future<void> deleteQuoteTemplate(String id) => apiCall(() async {
+    await _dio.delete<void>('/v1/me/quote-templates/$id');
+  });
+
+  /// A short-lived link to the PDF statement for [month], such as
+  /// "2026-11". It works without the login token, so a browser can open it.
+  Future<Uri> statementLink(String month) => apiCall(() async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/v1/me/earnings/statement-link',
+      queryParameters: {'month': month},
+    );
+    final base = Uri.parse(_dio.options.baseUrl);
+    final link = Uri.parse(response.data!['path'] as String);
+    return base.replace(
+      path: '${base.path.replaceAll(RegExp(r'/$'), '')}${link.path}',
+      query: link.query,
+    );
   });
 
   Future<List<GalleryPhoto>> gallery(String providerId) => apiCall(() async {
@@ -146,3 +193,7 @@ final galleryPhotoProvider = FutureProvider.autoDispose
     .family<Uint8List, (String, String)>(
       (ref, key) => ref.watch(providerApiProvider).galleryPhoto(key.$1, key.$2),
     );
+
+final quoteTemplatesProvider = FutureProvider.autoDispose<List<QuoteTemplate>>(
+  (ref) => ref.watch(providerApiProvider).quoteTemplates(),
+);

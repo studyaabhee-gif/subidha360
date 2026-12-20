@@ -98,6 +98,11 @@ Each backup holds names, phone numbers and identity documents. Encrypt the
 folder, keep a copy off the server, and delete copies older than your privacy
 policy allows.
 
+Once a file store is set up (`FILES_S3_*`, see `backend/README.md`), photos,
+ID documents and videos live in the bucket, not in these backups. Back the
+bucket up too, for example with a nightly `rclone sync` to a second bucket
+under another account.
+
 **Test a restore** every month, into a separate database, so you know backups
 work before you need one:
 
@@ -119,6 +124,7 @@ docker compose run --rm -v /var/backups/subidha360:/backups api \
 
 ## Not safe to launch publicly yet
 
-The server refuses to start outside development mode until real payments
-replace the test top-up. Run this setup as a private test with invited people
-until then. Caddy already blocks the test top-up from the internet.
+The server refuses to start outside development mode until live eSewa and
+Khalti payments have been tried end to end with real merchant accounts. Run
+this setup as a private test with invited people until then. Caddy already
+blocks the test top-up from the internet.

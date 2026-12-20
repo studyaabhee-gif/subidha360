@@ -37,6 +37,13 @@ const (
 	ReasonOther         = "other"
 	ReasonContactShared = "contact_shared"
 	ReasonOffPlatform   = "off_platform"
+	// ReasonCustomerRatings is raised when providers privately report a
+	// customer as unsafe, or keep reporting problems with them.
+	ReasonCustomerRatings = "customer_ratings"
+	// Fraud signs the hourly sweep raises.
+	ReasonRepeatCancellations = "repeat_cancellations"
+	ReasonManyDisputes        = "many_disputes"
+	ReasonSharedDevice        = "shared_device"
 )
 
 // PersonReasons are the reasons a person can choose.
@@ -213,6 +220,22 @@ func (s *Service) CheckMessage(ctx context.Context, senderID, jobID, body string
 		if err != nil && !mongo.IsDuplicateKeyError(err) {
 			return fmt.Errorf("insert flag: %w", err)
 		}
+	}
+	return nil
+}
+
+// Raise records an automatic flag about an account. A second flag with the
+// same key is ignored.
+func (s *Service) Raise(ctx context.Context, reportedID, jobID, reason, details, key string) error {
+	if utf8.RuneCountInString(details) > 2*maxDetails {
+		details = string([]rune(details)[:2*maxDetails])
+	}
+	_, err := s.flags.InsertOne(ctx, Flag{
+		ID: uuid.NewString(), ReporterID: ReporterSystem, ReportedID: reportedID, JobID: jobID,
+		Reason: reason, Details: details, Status: StatusOpen, CreatedAt: s.now(), DedupeKey: key,
+	})
+	if err != nil && !mongo.IsDuplicateKeyError(err) {
+		return fmt.Errorf("insert flag: %w", err)
 	}
 	return nil
 }

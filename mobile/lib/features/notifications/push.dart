@@ -125,6 +125,20 @@ class FirebasePushClient implements PushClient {
 final pushClientProvider = Provider<PushClient?>((ref) => null);
 
 /// The screen a tapped notification opens.
+/// Notices about a provider's identity, police report or selfie checks,
+/// which all open the identity check screen.
+const checkNotices = {
+  'provider.verification',
+  'provider.police',
+  'provider.selfie',
+};
+
+/// Notices about something other than a job, and the screen each opens.
+const screenNotices = {
+  'provider.free': '/favorites',
+  'repeat.paused': '/repeats',
+};
+
 String pushRoute(Map<String, String> data) {
   final group = data['group_key'] ?? '';
   for (final prefix in const ['chat:', 'call:']) {
@@ -132,6 +146,9 @@ String pushRoute(Map<String, String> data) {
       return '/chats/${group.substring(prefix.length)}';
     }
   }
+  if (checkNotices.contains(data['type'])) return '/provider/verify';
+  final screen = screenNotices[data['type']];
+  if (screen != null) return screen;
   final job = data['job_id'] ?? '';
   if (job.isNotEmpty) return '/jobs/$job';
   return '/inbox';

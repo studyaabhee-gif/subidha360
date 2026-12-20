@@ -48,4 +48,4 @@ final class InboxProvider
   }
 }
 
-String _$inboxHash() => r'841f3179697753393d832a1d26f6edad678b8aca';
+String _$inboxHash() => r'0ca32e2ed65e8f320fda74e83c83780d6595cd64';

@@ -122,12 +122,8 @@ background on phones needs extra permissions and isn't built.
 
 ## Not built yet
 
-- Push notifications (needs `firebase_messaging` and `flutterfire configure`)
-- Live bid updates over WebSockets (pull down to refresh; chat polls every 5 seconds)
 - Voice job requests
-- Real wallet top-ups (debug builds have a test button)
 - Deleting an account from inside the app (Apple requires it; people ask through Help today)
-- A branded splash screen on phones (the web page shows a spinner)
 
 ## Logo and icons
 

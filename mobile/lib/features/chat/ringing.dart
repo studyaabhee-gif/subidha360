@@ -36,6 +36,7 @@ class Ring {
     required this.convId,
     required this.caller,
     required this.sentAt,
+    this.video = false,
   });
 
   /// Reads a push's data or a ringing call's extra. Null if it is not a call.
@@ -49,6 +50,7 @@ class Ring {
       callId: callId,
       convId: convId,
       caller: '${data?['caller'] ?? ''}',
+      video: '${data?['video'] ?? ''}' == '1',
       sentAt: sent == null
           ? DateTime.now()
           : DateTime.fromMillisecondsSinceEpoch(sent),
@@ -60,6 +62,10 @@ class Ring {
   final String caller;
   final DateTime sentAt;
 
+  /// A video call. The phone's call screen says so; answering there still
+  /// starts with the camera off.
+  final bool video;
+
   /// Too old to answer. Firebase already drops rings after [ringDuration]; the
   /// extra margin allows for a phone clock that is a little off.
   bool get stale => DateTime.now().difference(sentAt) > ringDuration * 2;
@@ -69,6 +75,7 @@ class Ring {
     'conv_id': convId,
     'caller': caller,
     'sent_at': '${sentAt.millisecondsSinceEpoch}',
+    if (video) 'video': '1',
   };
 }
 
@@ -80,8 +87,8 @@ CallKitParams _params(Ring ring) => CallKitParams(
   id: nativeCallId(ring.callId),
   nameCaller: ring.caller.isEmpty ? tr('Someone') : ring.caller,
   appName: 'Subidha360',
-  handle: tr('Subidha360 call'),
-  type: 0,
+  handle: ring.video ? tr('Subidha360 video call') : tr('Subidha360 call'),
+  type: ring.video ? 1 : 0,
   duration: ringDuration.inMilliseconds,
   extra: ring.extra,
   missedCallNotification: NotificationParams(

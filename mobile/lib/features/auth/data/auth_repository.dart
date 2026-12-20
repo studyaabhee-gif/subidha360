@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/network/api_exception.dart';
@@ -22,12 +23,22 @@ class AuthRepository {
     await _dio.post<void>('/v1/auth/otp/request', data: {'phone': phone});
   });
 
-  Future<(User, Tokens)> verifyOtp(String phone, String code) =>
-      apiCall(() async {
+  /// [linkToken], from a first Google or Apple sign-in, links that account
+  /// to this phone number.
+  Future<(User, Tokens)> verifyOtp(
+    String phone,
+    String code, {
+    String? linkToken,
+  }) => apiCall(() async {
         final response = await _dio.post<Map<String, dynamic>>(
           '/v1/auth/otp/verify',
           // Logging in agrees to the terms shown on the login screen.
-          data: {'phone': phone, 'code': code, 'terms_version': termsVersion},
+          data: {
+            'phone': phone,
+            'code': code,
+            'terms_version': termsVersion,
+            'link_token': ?linkToken,
+          },
         );
         final body = response.data!;
         return (
@@ -35,6 +46,37 @@ class AuthRepository {
           Tokens.fromJson(body['tokens'] as Map<String, dynamic>),
         );
       });
+
+  /// Which of Google and Apple sign-in the server accepts.
+  Future<SocialConfig> socialConfig() => apiCall(() async {
+    final response = await _dio.get<Map<String, dynamic>>('/v1/auth/social');
+    return SocialConfig.fromJson(response.data!);
+  });
+
+  /// Signs in with a Google or Apple ID token.
+  Future<SocialOutcome> socialSignIn(String provider, String idToken) =>
+      apiCall(() async {
+        final response = await _dio.post<Map<String, dynamic>>(
+          '/v1/auth/social',
+          data: {'provider': provider, 'id_token': idToken},
+        );
+        final body = response.data!;
+        final user = body['user'];
+        return SocialOutcome(
+          user: user == null
+              ? null
+              : User.fromJson(user as Map<String, dynamic>),
+          tokens: body['tokens'] == null
+              ? null
+              : Tokens.fromJson(body['tokens'] as Map<String, dynamic>),
+          linkToken: body['link_token'] as String? ?? '',
+          email: body['email'] as String? ?? '',
+        );
+      });
+
+  Future<void> unlinkSocial(String provider) => apiCall(() async {
+    await _dio.delete<void>('/v1/me/social/$provider');
+  });
 
   Future<User> me() => apiCall(() async {
     final response = await _dio.get<Map<String, dynamic>>('/v1/me');
@@ -91,3 +133,49 @@ class AuthRepository {
     return User.fromJson(response.data!);
   });
 }
+
+class SocialConfig {
+  const SocialConfig({
+    this.google = false,
+    this.apple = false,
+    this.googleClientId = '',
+  });
+
+  factory SocialConfig.fromJson(Map<String, dynamic> j) => SocialConfig(
+    google: j['google'] == true,
+    apple: j['apple'] == true,
+    googleClientId: j['google_client_id'] as String? ?? '',
+  );
+
+  final bool google;
+  final bool apple;
+
+  /// The web client ID, which the apps ask Google for an ID token with.
+  final String googleClientId;
+}
+
+/// A signed-in user, or, the first time, a link token to confirm with a
+/// phone code.
+class SocialOutcome {
+  const SocialOutcome({
+    this.user,
+    this.tokens,
+    this.linkToken = '',
+    this.email = '',
+  });
+
+  final User? user;
+  final Tokens? tokens;
+  final String linkToken;
+  final String email;
+}
+
+/// Which of Google and Apple sign-in to offer. Offers neither when the
+/// server cannot be asked.
+final socialConfigProvider = FutureProvider<SocialConfig>((ref) async {
+  try {
+    return await ref.watch(authRepositoryProvider).socialConfig();
+  } on Object {
+    return const SocialConfig();
+  }
+});

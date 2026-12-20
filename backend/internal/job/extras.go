@@ -18,6 +18,7 @@ import (
 	"subidha360/backend/internal/apperr"
 	"subidha360/backend/internal/auth"
 	"subidha360/backend/internal/geo"
+	"subidha360/backend/internal/platform/filestore"
 	"subidha360/backend/internal/platform/httpx"
 	"subidha360/backend/internal/platform/mongodb"
 )
@@ -47,10 +48,11 @@ type Tracking struct {
 // Photo is a picture of the problem. Photos are stored apart from the job so
 // that job lists stay small.
 type Photo struct {
-	ID        string    `bson:"_id"`
-	JobID     string    `bson:"job_id"`
-	Type      string    `bson:"type"`
-	Data      []byte    `bson:"data"`
+	ID    string `bson:"_id"`
+	JobID string `bson:"job_id"`
+	Type  string `bson:"type"`
+	// Data is empty once the photo is in the file store.
+	Data      []byte    `bson:"data,omitempty"`
 	CreatedAt time.Time `bson:"created_at"`
 }
 
@@ -88,7 +90,11 @@ func (s *Service) AddPhoto(ctx context.Context, seekerID, id string, data []byte
 		return "", apperr.BadRequest("invalid_photo", "photos must be JPEG, PNG or WebP images")
 	}
 	photoID := uuid.NewString()
-	err := mongodb.Tx(ctx, s.client, func(ctx context.Context) error {
+	inline, err := s.photoFiles.Keep(ctx, photoID, kind, data)
+	if err != nil {
+		return "", err
+	}
+	err = mongodb.Tx(ctx, s.client, func(ctx context.Context) error {
 		if _, err := s.seekerJob(ctx, seekerID, id); err != nil {
 			return err
 		}
@@ -103,13 +109,14 @@ func (s *Service) AddPhoto(ctx context.Context, seekerID, id string, data []byte
 		if res.ModifiedCount == 0 {
 			return apperr.Conflict("too_many_photos", fmt.Sprintf("a job can have up to %d photos", maxJobPhotos))
 		}
-		_, err = s.photos.InsertOne(ctx, Photo{ID: photoID, JobID: id, Type: kind, Data: data, CreatedAt: time.Now().UTC()})
+		_, err = s.photos.InsertOne(ctx, Photo{ID: photoID, JobID: id, Type: kind, Data: inline, CreatedAt: time.Now().UTC()})
 		if err != nil {
 			return fmt.Errorf("insert photo: %w", err)
 		}
 		return nil
 	})
 	if err != nil {
+		s.photoFiles.Drop(ctx, photoID)
 		return "", err
 	}
 	return photoID, nil
@@ -126,6 +133,11 @@ func (s *Service) PhotoFor(ctx context.Context, viewerID, id, photoID string) (*
 		return nil, apperr.NotFound("photo_not_found", "photo not found")
 	}
 	if err != nil {
+		return nil, fmt.Errorf("load photo: %w", err)
+	}
+	if p.Data, err = s.photoFiles.Load(ctx, p.ID, p.Data); errors.Is(err, filestore.ErrNotFound) {
+		return nil, apperr.NotFound("photo_not_found", "photo not found")
+	} else if err != nil {
 		return nil, fmt.Errorf("load photo: %w", err)
 	}
 	return &p, nil
@@ -165,6 +177,11 @@ func (s *Service) Reschedule(ctx context.Context, seekerID, id, date, slot strin
 		}
 		if j.RescheduleCount >= maxReschedules {
 			return apperr.Conflict("reschedule_limit", fmt.Sprintf("a job can be rescheduled up to %d times", maxReschedules))
+		}
+		if j.ProviderID != "" {
+			if err := s.book(ctx, j.ProviderID, date, slot, j.ID, errMoveClash); err != nil {
+				return err
+			}
 		}
 		_, err = s.jobs.UpdateOne(ctx, bson.M{"_id": id}, bson.M{
 			"$set": bson.M{"preferred_date": date, "preferred_slot": slot, "updated_at": time.Now().UTC()},

@@ -47,12 +47,30 @@ abstract class ChatCall with _$ChatCall {
   const factory ChatCall({
     @Default(0) int durationS,
     @Default('answered') String outcome,
+
+    /// A call that started as a video call.
+    @Default(false) bool video,
   }) = _ChatCall;
 
   factory ChatCall.fromJson(Map<String, dynamic> json) =>
       _$ChatCallFromJson(json);
 
   bool get answered => outcome == 'answered';
+}
+
+/// The message a reply answers, as it reads now.
+@freezed
+abstract class ChatQuote with _$ChatQuote {
+  const factory ChatQuote({
+    required String id,
+    @Default('') String senderId,
+    @Default(MessageKind.text) String kind,
+    @Default('') String text,
+    @Default(false) bool deleted,
+  }) = _ChatQuote;
+
+  factory ChatQuote.fromJson(Map<String, dynamic> json) =>
+      _$ChatQuoteFromJson(json);
 }
 
 @freezed
@@ -70,6 +88,12 @@ abstract class ChatMessage with _$ChatMessage {
     ChatAttachment? attachment,
     ChatPoint? location,
     @JsonKey(name: 'call') ChatCall? callInfo,
+
+    /// The message this one answers.
+    ChatQuote? replyTo,
+
+    /// Each person's reaction, by user ID.
+    @Default(<String, String>{}) Map<String, String> reactions,
     String? clientId,
     DateTime? editedAt,
     DateTime? deletedAt,
@@ -86,6 +110,10 @@ abstract class ChatMessage with _$ChatMessage {
       _$ChatMessageFromJson(json);
 
   bool get deleted => deletedAt != null;
+
+  /// This message as a reply quotes it.
+  ChatQuote get quote =>
+      ChatQuote(id: id, senderId: senderId, kind: kind, text: body);
 }
 
 /// The latest message, for the chats list.
@@ -182,6 +210,9 @@ abstract class IceServer with _$IceServer {
       _$IceServerFromJson(json);
 }
 
+/// Reactions offered before the server's list arrives.
+const defaultReactions = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+
 /// Which optional chat features the server has switched on.
 @freezed
 abstract class ChatSettings with _$ChatSettings {
@@ -190,6 +221,7 @@ abstract class ChatSettings with _$ChatSettings {
     @Default(<IceServer>[]) List<IceServer> iceServers,
     @JsonKey(name: 'edit_window_s') @Default(300) int editWindowSeconds,
     @JsonKey(name: 'max_voice_s') @Default(120) int maxVoiceSeconds,
+    @Default(defaultReactions) List<String> reactions,
   }) = _ChatSettings;
 
   factory ChatSettings.fromJson(Map<String, dynamic> json) =>

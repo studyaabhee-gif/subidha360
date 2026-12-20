@@ -11,7 +11,6 @@ import 'package:subidha360/core/l10n/tr.dart';
 import 'package:subidha360/core/theme/app_theme.dart';
 import 'package:subidha360/core/widgets/photo.dart';
 import 'package:subidha360/core/widgets/sheets.dart';
-import 'package:subidha360/core/widgets/ui.dart';
 import 'package:subidha360/features/auth/domain/user.dart';
 import 'package:subidha360/features/auth/presentation/otp_screen.dart';
 import 'package:subidha360/features/auth/presentation/phone_screen.dart';
@@ -29,6 +28,8 @@ import 'package:subidha360/features/jobs/domain/job.dart';
 import 'package:subidha360/features/jobs/domain/past_work.dart';
 import 'package:subidha360/features/jobs/domain/provider_profile.dart';
 import 'package:subidha360/features/jobs/presentation/favorites_screen.dart';
+import 'package:subidha360/features/jobs/presentation/repeat_screens.dart';
+import 'package:subidha360/features/jobs/domain/repeat_plan.dart';
 import 'package:subidha360/features/jobs/presentation/safety_widgets.dart';
 import 'package:subidha360/features/jobs/presentation/bid_sheet.dart';
 import 'package:subidha360/core/realtime/realtime.dart';
@@ -227,9 +228,44 @@ const ramProfile = PublicProfile(
   rating: 4.8,
   reviewCount: 12,
   jobsCompleted: 31,
+  rank: 'top_rated',
 );
 
-const newProfile = PublicProfile(id: 'p2', name: 'Bishal Tamang');
+const newProfile = PublicProfile(id: 'p2', name: 'Bishal Tamang', rank: 'new');
+
+/// Ram is busy on a job and the customer is waiting for him; Bishal is free.
+const savedStatuses = {
+  'p1': SavedStatus(providerId: 'p1', state: SavedState.busy, watching: true),
+  'p2': SavedStatus(providerId: 'p2', state: SavedState.free),
+};
+
+/// Weekly cleaning with Ram, and a monthly service we had to pause.
+final repeatPlans = [
+  RepeatPlan(
+    id: 'r1',
+    sourceJobId: 'c',
+    categoryId: 1,
+    every: RepeatEvery.weekly,
+    slot: '10-12',
+    nextDate: DateTime.now().add(const Duration(days: 4)),
+    address: 'Baneshwor, Kathmandu',
+    providerId: 'p1',
+    provider: ramProfile,
+    lastJobId: 'a',
+    posted: 3,
+  ),
+  RepeatPlan(
+    id: 'r2',
+    sourceJobId: 'd',
+    categoryId: 2,
+    every: RepeatEvery.monthly,
+    slot: '14-16',
+    nextDate: DateTime.now().add(const Duration(days: 20)),
+    address: 'Jawalakhel, Lalitpur',
+    paused: true,
+    pausedReason: 'this service is not offered any more',
+  ),
+];
 
 Bid bid(
   String id,
@@ -323,6 +359,12 @@ final messages = [
     senderId: 'p',
     body: 'Thanks, I will be there by 10. Call me on •••••• if needed.',
     masked: true,
+    replyTo: const ChatQuote(
+      id: '1',
+      senderId: 'me',
+      text: 'The gate code is 4412.',
+    ),
+    reactions: const {'me': '👍'},
     createdAt: ago(const Duration(minutes: 28)),
   ),
   ChatMessage(
@@ -428,6 +470,7 @@ class FakeChat extends ChatController {
     conversation: chatWithRam,
     messages: messages,
     otherTyping: true,
+    replyingTo: messages[5],
   );
 }
 
@@ -603,6 +646,7 @@ final scenes = [
   const Scene('18_chat', ChatScreen(conversationId: 'c1')),
   const Scene('18b_chats', ChatsScreen()),
   const Scene('18c_saved', FavoritesScreen()),
+  const Scene('18d_repeats', RepeatsScreen()),
   const Scene('19_wallet', HomeScreen(initialTab: 2)),
   const Scene('20_inbox', InboxScreen()),
   const Scene('21_profile', HomeScreen(initialTab: 3)),
@@ -634,20 +678,17 @@ final scenes = [
 ];
 
 Future<void> loadFonts() async {
-  // Variable fonts: one file holds every weight.
-  for (final (family, file) in [
-    (AppTheme.fontFamily, 'IBMPlexSans'),
-    (AppTheme.titleFontFamily, 'MirandaSans'),
-  ]) {
-    final bytes = File('assets/fonts/$file-Variable.ttf').readAsBytesSync();
-    await (FontLoader(
-      family,
-    )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
-  }
-  final poppins = File('assets/fonts/Poppins-Medium.ttf').readAsBytesSync();
+  // A variable font: one file holds every weight.
+  final plex = File('assets/fonts/IBMPlexSans-Variable.ttf').readAsBytesSync();
   await (FontLoader(
-    Brand.nameFont,
-  )..addFont(Future.value(ByteData.sublistView(poppins)))).load();
+    AppTheme.fontFamily,
+  )..addFont(Future.value(ByteData.sublistView(plex)))).load();
+  final poppins = FontLoader(AppTheme.titleFontFamily);
+  for (final weight in ['Medium', 'SemiBold']) {
+    final bytes = File('assets/fonts/Poppins-$weight.ttf').readAsBytesSync();
+    poppins.addFont(Future.value(ByteData.sublistView(bytes)));
+  }
+  await poppins.load();
 
   final nepali = FontLoader(AppTheme.fontFallback.first);
   for (final weight in ['Regular', 'SemiBold', 'Bold']) {
@@ -737,6 +778,9 @@ Future<void> pumpScene(
         favoritesProvider.overrideWith((_) async => savedProviders),
         startCodeProvider('a').overrideWith((_) async => '4827'),
         pastWorkProvider.overrideWith((_) async => pastWork),
+        savedStatusesProvider.overrideWith((_) async => savedStatuses),
+        repeatsProvider.overrideWith((_) async => repeatPlans),
+        jobRepeatProvider('a').overrideWith((_) async => null),
       ],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,

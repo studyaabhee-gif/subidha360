@@ -14,6 +14,12 @@ abstract class PublicProfile with _$PublicProfile {
     @Default('') String bio,
     @Default(0) int yearsExperience,
     @Default(false) bool verified,
+
+    /// An admin has seen a police clearance report less than a year old.
+    @Default(false) bool policeChecked,
+
+    /// new, trusted or top_rated; null when none applies. See [ProviderRank].
+    String? rank,
     @Default(0) double rating,
     @Default(0) int reviewCount,
     @Default(0) int jobsCompleted,

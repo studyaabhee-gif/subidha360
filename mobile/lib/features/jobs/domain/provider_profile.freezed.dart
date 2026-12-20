@@ -16,7 +16,9 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$PublicProfile {
 
- String get id; String get name; String get bio; int get yearsExperience; bool get verified; double get rating; int get reviewCount; int get jobsCompleted; List<int> get categoryIds;/// When they take booked jobs; null means any time. Read it with
+ String get id; String get name; String get bio; int get yearsExperience; bool get verified;/// An admin has seen a police clearance report less than a year old.
+ bool get policeChecked;/// new, trusted or top_rated; null when none applies. See [ProviderRank].
+ String? get rank; double get rating; int get reviewCount; int get jobsCompleted; List<int> get categoryIds;/// When they take booked jobs; null means any time. Read it with
 /// Availability.fromJson.
  Map<String, dynamic>? get availability;
 /// Create a copy of PublicProfile
@@ -32,20 +34,20 @@ $PublicProfileCopyWith<PublicProfile> get copyWith => _$PublicProfileCopyWithImp
 @override
 bool operator ==(Object other) {
   final _this = this as PublicProfile;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PublicProfile&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.bio, _this.bio) || other.bio == _this.bio)&&(identical(other.yearsExperience, _this.yearsExperience) || other.yearsExperience == _this.yearsExperience)&&(identical(other.verified, _this.verified) || other.verified == _this.verified)&&(identical(other.rating, _this.rating) || other.rating == _this.rating)&&(identical(other.reviewCount, _this.reviewCount) || other.reviewCount == _this.reviewCount)&&(identical(other.jobsCompleted, _this.jobsCompleted) || other.jobsCompleted == _this.jobsCompleted)&&const DeepCollectionEquality().equals(other.categoryIds, _this.categoryIds)&&const DeepCollectionEquality().equals(other.availability, _this.availability));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PublicProfile&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.bio, _this.bio) || other.bio == _this.bio)&&(identical(other.yearsExperience, _this.yearsExperience) || other.yearsExperience == _this.yearsExperience)&&(identical(other.verified, _this.verified) || other.verified == _this.verified)&&(identical(other.policeChecked, _this.policeChecked) || other.policeChecked == _this.policeChecked)&&(identical(other.rank, _this.rank) || other.rank == _this.rank)&&(identical(other.rating, _this.rating) || other.rating == _this.rating)&&(identical(other.reviewCount, _this.reviewCount) || other.reviewCount == _this.reviewCount)&&(identical(other.jobsCompleted, _this.jobsCompleted) || other.jobsCompleted == _this.jobsCompleted)&&const DeepCollectionEquality().equals(other.categoryIds, _this.categoryIds)&&const DeepCollectionEquality().equals(other.availability, _this.availability));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as PublicProfile;
-  return Object.hash(runtimeType,_this.id,_this.name,_this.bio,_this.yearsExperience,_this.verified,_this.rating,_this.reviewCount,_this.jobsCompleted,const DeepCollectionEquality().hash(_this.categoryIds),const DeepCollectionEquality().hash(_this.availability));
+  return Object.hash(runtimeType,_this.id,_this.name,_this.bio,_this.yearsExperience,_this.verified,_this.policeChecked,_this.rank,_this.rating,_this.reviewCount,_this.jobsCompleted,const DeepCollectionEquality().hash(_this.categoryIds),const DeepCollectionEquality().hash(_this.availability));
 }
 
 @override
 String toString() {
   final _this = this as PublicProfile;
-  return 'PublicProfile(id: ${_this.id}, name: ${_this.name}, bio: ${_this.bio}, yearsExperience: ${_this.yearsExperience}, verified: ${_this.verified}, rating: ${_this.rating}, reviewCount: ${_this.reviewCount}, jobsCompleted: ${_this.jobsCompleted}, categoryIds: ${_this.categoryIds}, availability: ${_this.availability})';
+  return 'PublicProfile(id: ${_this.id}, name: ${_this.name}, bio: ${_this.bio}, yearsExperience: ${_this.yearsExperience}, verified: ${_this.verified}, policeChecked: ${_this.policeChecked}, rank: ${_this.rank}, rating: ${_this.rating}, reviewCount: ${_this.reviewCount}, jobsCompleted: ${_this.jobsCompleted}, categoryIds: ${_this.categoryIds}, availability: ${_this.availability})';
 }
 
 
@@ -56,7 +58,7 @@ abstract mixin class $PublicProfileCopyWith<$Res>  {
   factory $PublicProfileCopyWith(PublicProfile value, $Res Function(PublicProfile) _then) = _$PublicProfileCopyWithImpl;
 @useResult
 $Res call({
- String id, String name, String bio, int yearsExperience, bool verified, double rating, int reviewCount, int jobsCompleted, List<int> categoryIds, Map<String, dynamic>? availability
+ String id, String name, String bio, int yearsExperience, bool verified, bool policeChecked, String? rank, double rating, int reviewCount, int jobsCompleted, List<int> categoryIds, Map<String, dynamic>? availability
 });
 
 
@@ -73,14 +75,16 @@ class _$PublicProfileCopyWithImpl<$Res>
 
 /// Create a copy of PublicProfile
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? bio = null,Object? yearsExperience = null,Object? verified = null,Object? rating = null,Object? reviewCount = null,Object? jobsCompleted = null,Object? categoryIds = null,Object? availability = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? bio = null,Object? yearsExperience = null,Object? verified = null,Object? policeChecked = null,Object? rank = freezed,Object? rating = null,Object? reviewCount = null,Object? jobsCompleted = null,Object? categoryIds = null,Object? availability = freezed,}) {
   return _then(PublicProfile(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,bio: null == bio ? _self.bio : bio // ignore: cast_nullable_to_non_nullable
 as String,yearsExperience: null == yearsExperience ? _self.yearsExperience : yearsExperience // ignore: cast_nullable_to_non_nullable
 as int,verified: null == verified ? _self.verified : verified // ignore: cast_nullable_to_non_nullable
-as bool,rating: null == rating ? _self.rating : rating // ignore: cast_nullable_to_non_nullable
+as bool,policeChecked: null == policeChecked ? _self.policeChecked : policeChecked // ignore: cast_nullable_to_non_nullable
+as bool,rank: freezed == rank ? _self.rank : rank // ignore: cast_nullable_to_non_nullable
+as String?,rating: null == rating ? _self.rating : rating // ignore: cast_nullable_to_non_nullable
 as double,reviewCount: null == reviewCount ? _self.reviewCount : reviewCount // ignore: cast_nullable_to_non_nullable
 as int,jobsCompleted: null == jobsCompleted ? _self.jobsCompleted : jobsCompleted // ignore: cast_nullable_to_non_nullable
 as int,categoryIds: null == categoryIds ? _self.categoryIds : categoryIds // ignore: cast_nullable_to_non_nullable
@@ -170,10 +174,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String name,  String bio,  int yearsExperience,  bool verified,  double rating,  int reviewCount,  int jobsCompleted,  List<int> categoryIds,  Map<String, dynamic>? availability)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String name,  String bio,  int yearsExperience,  bool verified,  bool policeChecked,  String? rank,  double rating,  int reviewCount,  int jobsCompleted,  List<int> categoryIds,  Map<String, dynamic>? availability)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _PublicProfile() when $default != null:
-return $default(_that.id,_that.name,_that.bio,_that.yearsExperience,_that.verified,_that.rating,_that.reviewCount,_that.jobsCompleted,_that.categoryIds,_that.availability);case _:
+return $default(_that.id,_that.name,_that.bio,_that.yearsExperience,_that.verified,_that.policeChecked,_that.rank,_that.rating,_that.reviewCount,_that.jobsCompleted,_that.categoryIds,_that.availability);case _:
   return orElse();
 
 }
@@ -191,10 +195,10 @@ return $default(_that.id,_that.name,_that.bio,_that.yearsExperience,_that.verifi
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String name,  String bio,  int yearsExperience,  bool verified,  double rating,  int reviewCount,  int jobsCompleted,  List<int> categoryIds,  Map<String, dynamic>? availability)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String name,  String bio,  int yearsExperience,  bool verified,  bool policeChecked,  String? rank,  double rating,  int reviewCount,  int jobsCompleted,  List<int> categoryIds,  Map<String, dynamic>? availability)  $default,) {final _that = this;
 switch (_that) {
 case _PublicProfile():
-return $default(_that.id,_that.name,_that.bio,_that.yearsExperience,_that.verified,_that.rating,_that.reviewCount,_that.jobsCompleted,_that.categoryIds,_that.availability);case _:
+return $default(_that.id,_that.name,_that.bio,_that.yearsExperience,_that.verified,_that.policeChecked,_that.rank,_that.rating,_that.reviewCount,_that.jobsCompleted,_that.categoryIds,_that.availability);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -211,10 +215,10 @@ return $default(_that.id,_that.name,_that.bio,_that.yearsExperience,_that.verifi
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String name,  String bio,  int yearsExperience,  bool verified,  double rating,  int reviewCount,  int jobsCompleted,  List<int> categoryIds,  Map<String, dynamic>? availability)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String name,  String bio,  int yearsExperience,  bool verified,  bool policeChecked,  String? rank,  double rating,  int reviewCount,  int jobsCompleted,  List<int> categoryIds,  Map<String, dynamic>? availability)?  $default,) {final _that = this;
 switch (_that) {
 case _PublicProfile() when $default != null:
-return $default(_that.id,_that.name,_that.bio,_that.yearsExperience,_that.verified,_that.rating,_that.reviewCount,_that.jobsCompleted,_that.categoryIds,_that.availability);case _:
+return $default(_that.id,_that.name,_that.bio,_that.yearsExperience,_that.verified,_that.policeChecked,_that.rank,_that.rating,_that.reviewCount,_that.jobsCompleted,_that.categoryIds,_that.availability);case _:
   return null;
 
 }
@@ -226,7 +230,7 @@ return $default(_that.id,_that.name,_that.bio,_that.yearsExperience,_that.verifi
 @JsonSerializable()
 
 class _PublicProfile extends PublicProfile {
-  const _PublicProfile({required this.id, required this.name, this.bio = '', this.yearsExperience = 0, this.verified = false, this.rating = 0, this.reviewCount = 0, this.jobsCompleted = 0,  List<int> categoryIds = const <int>[],  Map<String, dynamic>? availability}): _categoryIds = categoryIds,_availability = availability,super._();
+  const _PublicProfile({required this.id, required this.name, this.bio = '', this.yearsExperience = 0, this.verified = false, this.policeChecked = false, this.rank, this.rating = 0, this.reviewCount = 0, this.jobsCompleted = 0,  List<int> categoryIds = const <int>[],  Map<String, dynamic>? availability}): _categoryIds = categoryIds,_availability = availability,super._();
   factory _PublicProfile.fromJson(Map<String, dynamic> json) => _$PublicProfileFromJson(json);
 
 @override final  String id;
@@ -234,6 +238,10 @@ class _PublicProfile extends PublicProfile {
 @override@JsonKey() final  String bio;
 @override@JsonKey() final  int yearsExperience;
 @override@JsonKey() final  bool verified;
+/// An admin has seen a police clearance report less than a year old.
+@override@JsonKey() final  bool policeChecked;
+/// new, trusted or top_rated; null when none applies. See [ProviderRank].
+@override final  String? rank;
 @override@JsonKey() final  double rating;
 @override@JsonKey() final  int reviewCount;
 @override@JsonKey() final  int jobsCompleted;
@@ -271,18 +279,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PublicProfile&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.bio, bio) || other.bio == bio)&&(identical(other.yearsExperience, yearsExperience) || other.yearsExperience == yearsExperience)&&(identical(other.verified, verified) || other.verified == verified)&&(identical(other.rating, rating) || other.rating == rating)&&(identical(other.reviewCount, reviewCount) || other.reviewCount == reviewCount)&&(identical(other.jobsCompleted, jobsCompleted) || other.jobsCompleted == jobsCompleted)&&const DeepCollectionEquality().equals(other.categoryIds, _categoryIds)&&const DeepCollectionEquality().equals(other.availability, _availability));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PublicProfile&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.bio, bio) || other.bio == bio)&&(identical(other.yearsExperience, yearsExperience) || other.yearsExperience == yearsExperience)&&(identical(other.verified, verified) || other.verified == verified)&&(identical(other.policeChecked, policeChecked) || other.policeChecked == policeChecked)&&(identical(other.rank, rank) || other.rank == rank)&&(identical(other.rating, rating) || other.rating == rating)&&(identical(other.reviewCount, reviewCount) || other.reviewCount == reviewCount)&&(identical(other.jobsCompleted, jobsCompleted) || other.jobsCompleted == jobsCompleted)&&const DeepCollectionEquality().equals(other.categoryIds, _categoryIds)&&const DeepCollectionEquality().equals(other.availability, _availability));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,name,bio,yearsExperience,verified,rating,reviewCount,jobsCompleted,const DeepCollectionEquality().hash(_categoryIds),const DeepCollectionEquality().hash(_availability));
+    return Object.hash(runtimeType,id,name,bio,yearsExperience,verified,policeChecked,rank,rating,reviewCount,jobsCompleted,const DeepCollectionEquality().hash(_categoryIds),const DeepCollectionEquality().hash(_availability));
 }
 
 @override
 String toString() {
-    return 'PublicProfile(id: $id, name: $name, bio: $bio, yearsExperience: $yearsExperience, verified: $verified, rating: $rating, reviewCount: $reviewCount, jobsCompleted: $jobsCompleted, categoryIds: $categoryIds, availability: $availability)';
+    return 'PublicProfile(id: $id, name: $name, bio: $bio, yearsExperience: $yearsExperience, verified: $verified, policeChecked: $policeChecked, rank: $rank, rating: $rating, reviewCount: $reviewCount, jobsCompleted: $jobsCompleted, categoryIds: $categoryIds, availability: $availability)';
 }
 
 
@@ -293,7 +301,7 @@ abstract mixin class _$PublicProfileCopyWith<$Res> implements $PublicProfileCopy
   factory _$PublicProfileCopyWith(_PublicProfile value, $Res Function(_PublicProfile) _then) = __$PublicProfileCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String name, String bio, int yearsExperience, bool verified, double rating, int reviewCount, int jobsCompleted, List<int> categoryIds, Map<String, dynamic>? availability
+ String id, String name, String bio, int yearsExperience, bool verified, bool policeChecked, String? rank, double rating, int reviewCount, int jobsCompleted, List<int> categoryIds, Map<String, dynamic>? availability
 });
 
 
@@ -310,14 +318,16 @@ class __$PublicProfileCopyWithImpl<$Res>
 
 /// Create a copy of PublicProfile
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? bio = null,Object? yearsExperience = null,Object? verified = null,Object? rating = null,Object? reviewCount = null,Object? jobsCompleted = null,Object? categoryIds = null,Object? availability = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? bio = null,Object? yearsExperience = null,Object? verified = null,Object? policeChecked = null,Object? rank = freezed,Object? rating = null,Object? reviewCount = null,Object? jobsCompleted = null,Object? categoryIds = null,Object? availability = freezed,}) {
   return _then(_PublicProfile(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,bio: null == bio ? _self.bio : bio // ignore: cast_nullable_to_non_nullable
 as String,yearsExperience: null == yearsExperience ? _self.yearsExperience : yearsExperience // ignore: cast_nullable_to_non_nullable
 as int,verified: null == verified ? _self.verified : verified // ignore: cast_nullable_to_non_nullable
-as bool,rating: null == rating ? _self.rating : rating // ignore: cast_nullable_to_non_nullable
+as bool,policeChecked: null == policeChecked ? _self.policeChecked : policeChecked // ignore: cast_nullable_to_non_nullable
+as bool,rank: freezed == rank ? _self.rank : rank // ignore: cast_nullable_to_non_nullable
+as String?,rating: null == rating ? _self.rating : rating // ignore: cast_nullable_to_non_nullable
 as double,reviewCount: null == reviewCount ? _self.reviewCount : reviewCount // ignore: cast_nullable_to_non_nullable
 as int,jobsCompleted: null == jobsCompleted ? _self.jobsCompleted : jobsCompleted // ignore: cast_nullable_to_non_nullable
 as int,categoryIds: null == categoryIds ? _self._categoryIds : categoryIds // ignore: cast_nullable_to_non_nullable

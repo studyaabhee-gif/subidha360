@@ -12,6 +12,7 @@ import '../../../core/widgets/service_icons.dart';
 import '../../../core/widgets/ui.dart';
 import '../../auth/providers/auth_controller.dart';
 import '../../chat/presentation/chats_screen.dart';
+import '../../jobs/domain/calendar.dart';
 import '../../jobs/domain/categories.dart';
 import '../../jobs/domain/job.dart';
 import '../../jobs/domain/provider_profile.dart';
@@ -20,6 +21,7 @@ import '../../jobs/providers/job_providers.dart';
 import '../../provider/data/provider_api.dart';
 import '../../provider/domain/provider_models.dart';
 import '../../provider/presentation/earnings_screen.dart' show MonthBars;
+import '../../provider/presentation/selfie_card.dart';
 import '../data/account_api.dart';
 import 'dashboard_widgets.dart';
 import 'seeker_dashboard.dart' show DashLinkCard;
@@ -70,15 +72,11 @@ class ProviderDashboard extends ConsumerWidget {
             first.isEmpty ? greeting() : '${greeting()}, $first',
             style: context.text.headlineMedium,
           ),
-          const SizedBox(height: AppTheme.gapXs),
-          Text(
-            tr('Here is your work at a glance.'),
-            style: context.text.bodyLarge!.copyWith(
-              color: context.palette.muted,
-            ),
-          ),
           const SizedBox(height: AppTheme.gapLg),
-          if (state != null && !state.verified) ...[
+          if (state != null && state.selfie.showing) ...[
+            SelfieCard(state: state),
+            const SizedBox(height: AppTheme.gapMd),
+          ] else if (state != null && !state.verified) ...[
             _VerifyFirst(state: state),
             const SizedBox(height: AppTheme.gapMd),
           ],
@@ -90,7 +88,6 @@ class ProviderDashboard extends ConsumerWidget {
         StatRow(
           children: [
             StatBox(
-              icon: Icons.account_balance_wallet_outlined,
               label: tr('Ready to withdraw'),
               value: earnings == null
                   ? '…'
@@ -98,7 +95,6 @@ class ProviderDashboard extends ConsumerWidget {
               onTap: () => context.push('/provider/earnings'),
             ),
             StatBox(
-              icon: Icons.trending_up_rounded,
               label: tr('Earned this month'),
               value: earnings == null
                   ? '…'
@@ -106,7 +102,6 @@ class ProviderDashboard extends ConsumerWidget {
               onTap: () => context.push('/provider/earnings'),
             ),
             StatBox(
-              icon: Icons.star_outline_rounded,
               label: profile == null
                   ? tr('Your rating')
                   : profile.hasRating
@@ -119,7 +114,6 @@ class ProviderDashboard extends ConsumerWidget {
                   : tr('New'),
             ),
             StatBox(
-              icon: Icons.task_alt_rounded,
               label: tr('Jobs paid'),
               value: earnings == null ? '…' : '${earnings.jobsPaid}',
               onTap: () => context.push('/provider/earnings'),
@@ -128,7 +122,7 @@ class ProviderDashboard extends ConsumerWidget {
         ),
         if (todo.isNotEmpty)
           DashSection(
-            title: tr('Needs your attention'),
+            title: tr('To do'),
             child: Column(
               children: [
                 for (final j in todo) ActionRow(job: j, seeker: false),
@@ -161,21 +155,30 @@ class ProviderDashboard extends ConsumerWidget {
               : tr('New jobs near you ({0})', [feed.length]),
           action: feed.isEmpty ? null : tr('See all'),
           onAction: () => onOpenTab(1),
-          padded: feed.isEmpty,
           child: feed.isEmpty
               ? QuietNote(
                   state != null && !state.verified
-                      ? tr('Jobs appear here once your identity is verified.')
+                      ? (state.selfie.paused
+                            ? tr(
+                                'Jobs appear here again once your selfie passes.',
+                              )
+                            : tr(
+                                'Jobs appear here once your identity is verified.',
+                              ))
                       : state?.online == false
                       ? tr('You are offline, so no new jobs are sent to you.')
                       : tr('New jobs in your area appear here.'),
                   icon: Icons.travel_explore_rounded,
                 )
-              : Column(
-                  children: [
-                    for (final j in feed.take(4)) _FeedLine(job: j),
-                    const SizedBox(height: AppTheme.gapSm),
-                  ],
+              // New jobs are a list to scan, so they stay together on a card.
+              : AppCard(
+                  padding: const EdgeInsets.symmetric(vertical: AppTheme.gapXs),
+                  child: Column(
+                    children: [
+                      for (final j in feed.take(4))
+                        _FeedLine(job: j, booked: bookedAt(work, j) != null),
+                    ],
+                  ),
                 ),
         ),
       ],
@@ -304,9 +307,12 @@ class _OnlineSwitchState extends ConsumerState<_OnlineSwitch> {
 }
 
 class _FeedLine extends StatelessWidget {
-  const _FeedLine({required this.job});
+  const _FeedLine({required this.job, this.booked = false});
 
   final Job job;
+
+  /// The provider already has a job at this time.
+  final bool booked;
 
   @override
   Widget build(BuildContext context) {
@@ -326,10 +332,18 @@ class _FeedLine extends StatelessWidget {
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
       ),
-      trailing: Text(
-        job.bidCount == 1 ? tr('1 bid') : tr('{0} bids', [job.bidCount]),
-        style: context.text.labelMedium,
-      ),
+      trailing: booked
+          ? Tooltip(
+              message: tr('You are booked then'),
+              child: Icon(
+                Icons.event_busy_outlined,
+                color: context.palette.tone(Tone.warning).foreground,
+              ),
+            )
+          : Text(
+              job.bidCount == 1 ? tr('1 bid') : tr('{0} bids', [job.bidCount]),
+              style: context.text.labelMedium,
+            ),
     );
   }
 }

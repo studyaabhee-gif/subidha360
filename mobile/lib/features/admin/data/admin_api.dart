@@ -132,6 +132,31 @@ class AdminApi {
     );
   });
 
+  /// Approves a police report with the date printed on it, or refuses it.
+  Future<void> decidePolice(
+    String userId, {
+    required bool approve,
+    String issuedOn = '',
+    String reason = '',
+  }) => apiCall(() async {
+    await _dio.post<void>(
+      '/v1/admin/users/$userId/police-check',
+      data: {'approve': approve, 'issued_on': issuedOn, 'reason': reason},
+    );
+  });
+
+  /// Approves or refuses a provider's fresh selfie.
+  Future<void> decideSelfie(
+    String userId, {
+    required bool approve,
+    String reason = '',
+  }) => apiCall(() async {
+    await _dio.post<void>(
+      '/v1/admin/users/$userId/selfie-check',
+      data: {'approve': approve, 'reason': reason},
+    );
+  });
+
   /// A photo or voice message sent in one of a job's chats.
   Future<Uint8List> chatFile(String jobId, String fileId) => apiCall(() async {
     final response = await _dio.get<List<int>>(

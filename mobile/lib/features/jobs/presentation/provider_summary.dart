@@ -16,6 +16,7 @@ import '../../../core/motion/motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/ui.dart';
 import '../domain/provider_profile.dart';
+import '../domain/repeat_plan.dart';
 import '../providers/job_providers.dart';
 import 'favorites_screen.dart';
 import 'provider_showcase.dart';
@@ -33,9 +34,14 @@ class RatingLabel extends StatelessWidget {
       color: context.palette.muted,
     );
     if (!profile.hasRating) return Text(tr('New on Subidha360'), style: muted);
+    final rank = ProviderRank.parse(profile.rank);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (rank != null) ...[
+          Flexible(child: RankTag(rank: rank)),
+          const SizedBox(width: AppTheme.gapSm),
+        ],
         Icon(Icons.star_rounded, size: 16, color: context.colors.secondary),
         const SizedBox(width: 2),
         Text(
@@ -58,6 +64,44 @@ class RatingLabel extends StatelessWidget {
   }
 }
 
+/// New, Trusted or Top rated, from the provider's record. The tooltip says
+/// what earns it.
+class RankTag extends StatelessWidget {
+  const RankTag({required this.rank, super.key});
+
+  final ProviderRank rank;
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, color) = switch (rank) {
+      ProviderRank.topRated => (
+        Icons.workspace_premium_rounded,
+        context.colors.secondary,
+      ),
+      ProviderRank.trusted => (Icons.handshake_rounded, context.colors.primary),
+      ProviderRank.newcomer => (Icons.eco_rounded, context.palette.muted),
+    };
+    return Tooltip(
+      message: rank.meaning,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 15, color: color),
+          const SizedBox(width: 2),
+          Flexible(
+            child: Text(
+              rank.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.text.labelMedium!.copyWith(color: color),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class VerifiedBadge extends StatelessWidget {
   const VerifiedBadge({super.key});
 
@@ -75,6 +119,33 @@ class VerifiedBadge extends StatelessWidget {
     ),
   );
 }
+
+/// Shown next to the Verified badge while the provider's police report is
+/// less than a year old.
+class PoliceBadge extends StatelessWidget {
+  const PoliceBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: tr('Police report checked by Subidha360 this year'),
+    child: Icon(
+      Icons.local_police_rounded,
+      size: 18,
+      color: context.colors.primary,
+      semanticLabel: tr('Police checked'),
+    ),
+  );
+}
+
+/// The Verified badge, and the police badge while it is current, each with
+/// a small gap before it, for the end of a name row.
+List<Widget> trustBadges(PublicProfile p) => [
+  if (p.verified) ...const [SizedBox(width: AppTheme.gapXs), VerifiedBadge()],
+  if (p.policeChecked) ...const [
+    SizedBox(width: AppTheme.gapXs),
+    PoliceBadge(),
+  ],
+];
 
 /// Opens a provider's profile and recent reviews.
 void showProviderSheet(BuildContext context, String providerId) {
@@ -148,10 +219,7 @@ class _ProviderSheet extends ConsumerWidget {
                               style: context.text.titleLarge,
                             ),
                           ),
-                          if (profile.verified) ...const [
-                            SizedBox(width: AppTheme.gapXs),
-                            VerifiedBadge(),
-                          ],
+                          ...trustBadges(profile),
                         ],
                       ),
                       RatingLabel(profile: profile),

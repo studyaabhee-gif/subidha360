@@ -39,6 +39,8 @@ func (s *Service) operationRoutes(mux *http.ServeMux, a *auth.Service) {
 	mux.Handle("PUT /v1/admin/catalog/categories/{id}", a.RequireAdmin(s.handleSaveCategory))
 	mux.Handle("PUT /v1/admin/settings", a.RequireAdmin(s.handleSaveSettings))
 	mux.Handle("GET /v1/admin/traffic", a.RequireAdmin(s.handleTraffic))
+	mux.Handle("GET /v1/admin/demand", a.RequireAdmin(s.handleDemand))
+	mux.Handle("GET /v1/admin/storage", a.RequireAdmin(s.handleStorage))
 }
 
 func skip(r *http.Request) int64 { return int64((page(r) - 1) * pageSize) }

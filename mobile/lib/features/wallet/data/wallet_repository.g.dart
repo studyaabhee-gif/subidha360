@@ -55,12 +55,20 @@ final class WalletRepositoryProvider
 
 String _$walletRepositoryHash() => r'5256e77fe85bf95b398b48ea0dbfd2bc1a67e964';
 
+/// Reloads when a notification arrives, since refunds, payouts and payments
+/// all come with one.
+
 @ProviderFor(wallet)
 final walletProvider = WalletProvider._();
+
+/// Reloads when a notification arrives, since refunds, payouts and payments
+/// all come with one.
 
 final class WalletProvider
     extends $FunctionalProvider<AsyncValue<Wallet>, Wallet, FutureOr<Wallet>>
     with $FutureModifier<Wallet>, $FutureProvider<Wallet> {
+  /// Reloads when a notification arrives, since refunds, payouts and payments
+  /// all come with one.
   WalletProvider._()
     : super(
         from: null,
@@ -86,4 +94,4 @@ final class WalletProvider
   }
 }
 
-String _$walletHash() => r'71b7b19103982226330f8adea9cde74f7aca29ab';
+String _$walletHash() => r'0a84ca86a8f27c464863112b649ef98e150cc394';

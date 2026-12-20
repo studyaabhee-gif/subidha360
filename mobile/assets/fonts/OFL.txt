@@ -1,4 +1,3 @@
-Miranda Sans: Copyright 2025 The Miranda Sans Project Authors (https://github.com/maxthunberg/miranda-sans/)
 IBM Plex Sans: Copyright 2019 IBM Corp. All rights reserved. With Reserved Font Name "Plex".
 Poppins: Copyright 2020 The Poppins Project Authors (https://github.com/itfoundry/Poppins)
 Noto Sans Devanagari: Copyright 2022 The Noto Project Authors (https://github.com/notofonts/devanagari)

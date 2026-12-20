@@ -130,6 +130,8 @@ type Service struct {
 	users   *user.Repo
 	notify  *notify.Service
 	now     func() time.Time
+	// linkSecret signs statement download links.
+	linkSecret string
 }
 
 func NewService(client *mongo.Client, db *mongo.Database, ledger *wallet.Ledger, users *user.Repo, n *notify.Service) *Service {
@@ -347,36 +349,9 @@ func (s *Service) Earnings(ctx context.Context, userID string) (*Earnings, error
 		}
 	}
 
-	// Every payout to this wallet, joined to its job and that job's commission.
-	cur, err = s.entries.Aggregate(ctx, bson.A{
-		bson.M{"$match": bson.M{"account_id": wallet.UserAccount(userID), "transaction_type": wallet.TypePayout, "amount": bson.M{"$gt": 0}}},
-		bson.M{"$sort": bson.M{"created_at": -1}},
-		bson.M{"$lookup": bson.M{
-			"from":         s.entries.Name(),
-			"localField":   "reference_job_id",
-			"foreignField": "reference_job_id",
-			"pipeline":     bson.A{bson.M{"$match": bson.M{"transaction_type": wallet.TypeCommission}}},
-			"as":           "commission",
-		}},
-		bson.M{"$lookup": bson.M{"from": s.jobs.Name(), "localField": "reference_job_id", "foreignField": "_id", "as": "job"}},
-	})
+	rows, err := s.payoutRows(ctx, userID, nil)
 	if err != nil {
-		return nil, fmt.Errorf("find payouts: %w", err)
-	}
-	var rows []struct {
-		JobID      string    `bson:"reference_job_id"`
-		Amount     int64     `bson:"amount"`
-		CreatedAt  time.Time `bson:"created_at"`
-		Commission []struct {
-			Amount int64 `bson:"amount"`
-		} `bson:"commission"`
-		Job []struct {
-			CategoryID   int   `bson:"category_id"`
-			EscrowAmount int64 `bson:"escrow_amount"`
-		} `bson:"job"`
-	}
-	if err := cur.All(ctx, &rows); err != nil {
-		return nil, fmt.Errorf("read payouts: %w", err)
+		return nil, err
 	}
 
 	now := s.now().In(nepal)
@@ -390,10 +365,7 @@ func (s *Service) Earnings(ctx context.Context, userID string) (*Earnings, error
 		months[e.Months[i].Month] = &e.Months[i]
 	}
 	for _, r := range rows {
-		var commission int64
-		for _, c := range r.Commission {
-			commission += c.Amount
-		}
+		commission := r.commission()
 		e.TotalEarned += r.Amount
 		e.CommissionPaid += commission
 		e.JobsPaid++
@@ -415,6 +387,59 @@ func (s *Service) Earnings(ctx context.Context, userID string) (*Earnings, error
 		}
 	}
 	return e, nil
+}
+
+// payoutRow is one payout to a provider's wallet, with its job and the
+// commission taken from that job.
+type payoutRow struct {
+	JobID      string    `bson:"reference_job_id"`
+	Amount     int64     `bson:"amount"`
+	CreatedAt  time.Time `bson:"created_at"`
+	Commission []struct {
+		Amount int64 `bson:"amount"`
+	} `bson:"commission"`
+	Job []struct {
+		CategoryID   int    `bson:"category_id"`
+		EscrowAmount int64  `bson:"escrow_amount"`
+		Description  string `bson:"description"`
+	} `bson:"job"`
+}
+
+func (r payoutRow) commission() int64 {
+	var sum int64
+	for _, c := range r.Commission {
+		sum += c.Amount
+	}
+	return sum
+}
+
+// payoutRows lists payouts to a wallet, newest first. created narrows them
+// by time, such as one month; nil means all.
+func (s *Service) payoutRows(ctx context.Context, userID string, created bson.M) ([]payoutRow, error) {
+	match := bson.M{"account_id": wallet.UserAccount(userID), "transaction_type": wallet.TypePayout, "amount": bson.M{"$gt": 0}}
+	if created != nil {
+		match["created_at"] = created
+	}
+	cur, err := s.entries.Aggregate(ctx, bson.A{
+		bson.M{"$match": match},
+		bson.M{"$sort": bson.M{"created_at": -1}},
+		bson.M{"$lookup": bson.M{
+			"from":         s.entries.Name(),
+			"localField":   "reference_job_id",
+			"foreignField": "reference_job_id",
+			"pipeline":     bson.A{bson.M{"$match": bson.M{"transaction_type": wallet.TypeCommission}}},
+			"as":           "commission",
+		}},
+		bson.M{"$lookup": bson.M{"from": s.jobs.Name(), "localField": "reference_job_id", "foreignField": "_id", "as": "job"}},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("find payouts: %w", err)
+	}
+	var rows []payoutRow
+	if err := cur.All(ctx, &rows); err != nil {
+		return nil, fmt.Errorf("read payouts: %w", err)
+	}
+	return rows, nil
 }
 
 // recentlyWithdrawn adds up what someone asked to withdraw in the last 30

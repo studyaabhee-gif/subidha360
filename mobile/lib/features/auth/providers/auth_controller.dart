@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/network/api_exception.dart';
@@ -30,11 +31,55 @@ class AuthController extends _$AuthController {
   }
 
   Future<void> verifyOtp(String phone, String code) async {
-    final (user, tokens) = await ref
+    final link = ref.read(pendingLinkProvider);
+    try {
+      final (user, tokens) = await ref
+          .read(authRepositoryProvider)
+          .verifyOtp(phone, code, linkToken: link?.token);
+      await ref.read(tokenStorageProvider).save(tokens);
+      ref.read(pendingLinkProvider.notifier).clear();
+      state = AsyncData(user);
+    } on ApiException catch (error) {
+      // An expired link must not block signing in with the phone alone.
+      if (error.code == 'link_expired') {
+        ref.read(pendingLinkProvider.notifier).clear();
+      }
+      rethrow;
+    }
+  }
+
+  /// Signs in with a Google or Apple ID token. Returns false when this
+  /// account is new here: the person then confirms a phone number once, and
+  /// [pendingLinkProvider] holds what to link.
+  Future<bool> socialSignIn(String provider, String idToken) async {
+    final out = await ref
         .read(authRepositoryProvider)
-        .verifyOtp(phone, code);
-    await ref.read(tokenStorageProvider).save(tokens);
-    state = AsyncData(user);
+        .socialSignIn(provider, idToken);
+    if (out.user != null && out.tokens != null) {
+      await ref.read(tokenStorageProvider).save(out.tokens!);
+      ref.read(pendingLinkProvider.notifier).clear();
+      state = AsyncData(out.user);
+      return true;
+    }
+    ref
+        .read(pendingLinkProvider.notifier)
+        .set(PendingLink(provider, out.linkToken, out.email));
+    return false;
+  }
+
+  Future<void> unlinkSocial(String provider) async {
+    await ref.read(authRepositoryProvider).unlinkSocial(provider);
+    final user = state.value;
+    if (user != null) {
+      state = AsyncData(
+        user.copyWith(
+          socialLogins: [
+            for (final l in user.socialLogins)
+              if (l.provider != provider) l,
+          ],
+        ),
+      );
+    }
   }
 
   void setUser(User user) => state = AsyncData(user);
@@ -56,3 +101,26 @@ class AuthController extends _$AuthController {
     state = const AsyncData(null);
   }
 }
+
+/// A Google or Apple account waiting to be linked to the phone number the
+/// person confirms next.
+class PendingLink {
+  const PendingLink(this.provider, this.token, this.email);
+
+  final String provider;
+  final String token;
+  final String email;
+}
+
+class PendingLinkNotifier extends Notifier<PendingLink?> {
+  @override
+  PendingLink? build() => null;
+
+  void set(PendingLink link) => state = link;
+
+  void clear() => state = null;
+}
+
+final pendingLinkProvider = NotifierProvider<PendingLinkNotifier, PendingLink?>(
+  PendingLinkNotifier.new,
+);

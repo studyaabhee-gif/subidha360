@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"net/http"
 	"slices"
 	"strings"
@@ -20,6 +21,8 @@ import (
 
 	"subidha360/backend/internal/apperr"
 	"subidha360/backend/internal/job"
+	"subidha360/backend/internal/notify"
+	"subidha360/backend/internal/platform/filestore"
 	"subidha360/backend/internal/platform/mongodb"
 	"subidha360/backend/internal/user"
 )
@@ -33,13 +36,19 @@ const (
 	DocSelfie           = "selfie_with_card"
 	DocCertificate      = "certificate"
 	DocPoliceClearance  = "police_clearance"
+	// DocSelfieCheck is the fresh selfie a verified provider sends when asked.
+	DocSelfieCheck = "selfie_check"
 )
 
 // requiredDocs must all be present before a check can be sent.
 var requiredDocs = []string{DocCitizenshipFront, DocCitizenshipBack, DocSelfie}
 
 // photoOnlyDocs must be photos, because admins compare them with the person.
-var photoOnlyDocs = []string{DocCitizenshipFront, DocCitizenshipBack, DocSelfie}
+var photoOnlyDocs = []string{DocCitizenshipFront, DocCitizenshipBack, DocSelfie, DocSelfieCheck}
+
+// identityDocs are the documents behind an identity check. Changing one
+// clears a finished check.
+var identityDocs = []string{DocCitizenshipFront, DocCitizenshipBack, DocSelfie}
 
 const (
 	maxFileBytes      = 5 << 20
@@ -61,13 +70,14 @@ var (
 // Document is an identity document or certificate. Data is never sent in
 // lists; it has its own route.
 type Document struct {
-	ID        string    `bson:"_id" json:"id"`
-	UserID    string    `bson:"user_id" json:"-"`
-	Kind      string    `bson:"kind" json:"kind"`
-	Label     string    `bson:"label,omitempty" json:"label,omitempty"`
-	Type      string    `bson:"type" json:"type"`
-	Size      int       `bson:"size" json:"size"`
-	Data      []byte    `bson:"data" json:"-"`
+	ID     string `bson:"_id" json:"id"`
+	UserID string `bson:"user_id" json:"-"`
+	Kind   string `bson:"kind" json:"kind"`
+	Label  string `bson:"label,omitempty" json:"label,omitempty"`
+	Type   string `bson:"type" json:"type"`
+	Size   int    `bson:"size" json:"size"`
+	// Data is empty once the file is in the file store.
+	Data      []byte    `bson:"data,omitempty" json:"-"`
 	CreatedAt time.Time `bson:"created_at" json:"created_at"`
 }
 
@@ -79,7 +89,7 @@ type GalleryPhoto struct {
 	// Before is the photo this one is the "after" of, shown as a pair.
 	Before    string    `bson:"before,omitempty" json:"before,omitempty"`
 	Type      string    `bson:"type" json:"-"`
-	Data      []byte    `bson:"data" json:"-"`
+	Data      []byte    `bson:"data,omitempty" json:"-"`
 	CreatedAt time.Time `bson:"created_at" json:"created_at"`
 }
 
@@ -88,17 +98,36 @@ type Service struct {
 	docs   *mongo.Collection
 	photos *mongo.Collection
 	users  *user.Repo
-	now    func() time.Time
+	notify *notify.Service
+	// docFiles and photoFiles hold contents in a file store, when one is
+	// set up.
+	docFiles   filestore.Files
+	photoFiles filestore.Files
+	now        func() time.Time
+	// jitter picks a random wait up to max, so selfie checks cannot be
+	// predicted.
+	jitter func(max time.Duration) time.Duration
 }
 
-func NewService(client *mongo.Client, db *mongo.Database, users *user.Repo) *Service {
+func NewService(client *mongo.Client, db *mongo.Database, users *user.Repo, n *notify.Service) *Service {
 	return &Service{
-		client: client,
-		docs:   db.Collection(mongodb.ProviderDocuments),
-		photos: db.Collection(mongodb.ProviderPhotos),
-		users:  users,
-		now:    func() time.Time { return time.Now().UTC() },
+		client:     client,
+		docs:       db.Collection(mongodb.ProviderDocuments),
+		photos:     db.Collection(mongodb.ProviderPhotos),
+		docFiles:   filestore.Files{Prefix: filestore.PrefixDocuments},
+		photoFiles: filestore.Files{Prefix: filestore.PrefixGallery},
+		users:      users,
+		notify:     n,
+		now:        func() time.Time { return time.Now().UTC() },
+		jitter:     func(max time.Duration) time.Duration { return time.Duration(rand.Int64N(int64(max))) },
 	}
+}
+
+// SetFileStore keeps new documents and gallery photos in store instead of
+// the database.
+func (s *Service) SetFileStore(store filestore.Store) {
+	s.docFiles.Store = store
+	s.photoFiles.Store = store
 }
 
 func (s *Service) providerFor(ctx context.Context, id string) (*user.User, error) {
@@ -148,10 +177,24 @@ func (s *Service) AddDocument(ctx context.Context, userID, kind, label string, d
 		return nil, err
 	}
 	d := &Document{ID: uuid.NewString(), UserID: userID, Kind: kind, Label: label, Type: fileType, Size: len(data), Data: data, CreatedAt: s.now()}
+	if d.Data, err = s.docFiles.Keep(ctx, d.ID, fileType, data); err != nil {
+		return nil, err
+	}
 	err = mongodb.Tx(ctx, s.client, func(ctx context.Context) error {
 		u, err := s.providerFor(ctx, userID)
 		if err != nil {
 			return err
+		}
+		if kind == DocPoliceClearance {
+			// A police report has its own check, and a renewal must not
+			// touch the identity badge.
+			if _, err := s.docs.DeleteMany(ctx, bson.M{"user_id": userID, "kind": kind}); err != nil {
+				return fmt.Errorf("replace document: %w", err)
+			}
+			if _, err := s.docs.InsertOne(ctx, d); err != nil {
+				return fmt.Errorf("insert document: %w", err)
+			}
+			return s.users.SubmitPolice(ctx, userID, d.CreatedAt)
 		}
 		if u.Verification != nil && u.Verification.Status == user.CheckPending {
 			return apperr.Conflict("check_in_progress", "wait for the current check to finish before changing documents")
@@ -178,6 +221,7 @@ func (s *Service) AddDocument(ctx context.Context, userID, kind, label string, d
 		return nil
 	})
 	if err != nil {
+		s.docFiles.Drop(ctx, d.ID)
 		return nil, err
 	}
 	return d, nil
@@ -212,6 +256,11 @@ func (s *Service) Document(ctx context.Context, ownerID, id string) (*Document, 
 	if err != nil {
 		return nil, fmt.Errorf("load document: %w", err)
 	}
+	if d.Data, err = s.docFiles.Load(ctx, d.ID, d.Data); errors.Is(err, filestore.ErrNotFound) {
+		return nil, apperr.NotFound("document_not_found", "document not found")
+	} else if err != nil {
+		return nil, fmt.Errorf("load document: %w", err)
+	}
 	return &d, nil
 }
 
@@ -222,19 +271,29 @@ func (s *Service) DeleteDocument(ctx context.Context, userID, id string) error {
 		if err != nil {
 			return err
 		}
-		if u.Verification != nil && u.Verification.Status == user.CheckPending {
-			return apperr.Conflict("check_in_progress", "wait for the current check to finish before changing documents")
-		}
 		var d Document
-		err = s.docs.FindOneAndDelete(ctx, bson.M{"_id": id, "user_id": userID}).Decode(&d)
+		err = s.docs.FindOne(ctx, bson.M{"_id": id, "user_id": userID}, options.FindOne().SetProjection(bson.M{"data": 0})).Decode(&d)
 		if errors.Is(err, mongo.ErrNoDocuments) {
 			return apperr.NotFound("document_not_found", "document not found")
 		}
 		if err != nil {
+			return fmt.Errorf("find document: %w", err)
+		}
+		if d.Kind == DocSelfieCheck {
+			return apperr.Conflict("document_locked", "selfies sent for a check are kept for our team")
+		}
+		identity := slices.Contains(identityDocs, d.Kind)
+		if identity && u.Verification != nil && u.Verification.Status == user.CheckPending {
+			return apperr.Conflict("check_in_progress", "wait for the current check to finish before changing documents")
+		}
+		if _, err := s.docs.DeleteOne(ctx, bson.M{"_id": id}); err != nil {
 			return fmt.Errorf("delete document: %w", err)
 		}
-		if d.Kind != DocCertificate {
+		switch {
+		case identity:
 			return s.users.ResetCheck(ctx, userID)
+		case d.Kind == DocPoliceClearance:
+			return s.users.ClearPolice(ctx, userID)
 		}
 		return nil
 	})
@@ -286,6 +345,9 @@ func (s *Service) AddPhoto(ctx context.Context, userID, caption, before string, 
 		return nil, err
 	}
 	p := &GalleryPhoto{ID: uuid.NewString(), UserID: userID, Caption: caption, Before: before, Type: kind, Data: data, CreatedAt: s.now()}
+	if p.Data, err = s.photoFiles.Keep(ctx, p.ID, kind, data); err != nil {
+		return nil, err
+	}
 	err = mongodb.Tx(ctx, s.client, func(ctx context.Context) error {
 		if _, err := s.providerFor(ctx, userID); err != nil {
 			return err
@@ -308,6 +370,7 @@ func (s *Service) AddPhoto(ctx context.Context, userID, caption, before string, 
 		return nil
 	})
 	if err != nil {
+		s.photoFiles.Drop(ctx, p.ID)
 		return nil, err
 	}
 	return p, nil
@@ -335,6 +398,11 @@ func (s *Service) Photo(ctx context.Context, providerID, id string) (*GalleryPho
 		return nil, apperr.NotFound("photo_not_found", "photo not found")
 	}
 	if err != nil {
+		return nil, fmt.Errorf("load photo: %w", err)
+	}
+	if p.Data, err = s.photoFiles.Load(ctx, p.ID, p.Data); errors.Is(err, filestore.ErrNotFound) {
+		return nil, apperr.NotFound("photo_not_found", "photo not found")
+	} else if err != nil {
 		return nil, fmt.Errorf("load photo: %w", err)
 	}
 	return &p, nil

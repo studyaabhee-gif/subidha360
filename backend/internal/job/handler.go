@@ -13,6 +13,7 @@ func (s *Service) Routes(mux *http.ServeMux, a *auth.Service) {
 	mux.Handle("GET /v1/jobs", a.Require(s.handleList))
 	mux.Handle("GET /v1/jobs/feed", a.Require(s.handleFeed))
 	mux.Handle("GET /v1/jobs/assigned", a.Require(s.handleAssigned))
+	mux.Handle("GET /v1/me/calendar", a.Require(s.handleCalendar))
 	mux.Handle("GET /v1/me/past-work", a.Require(s.handlePastWork))
 	mux.Handle("POST /v1/jobs/{id}/warranty-claim", a.Require(s.handleClaim))
 	mux.Handle("GET /v1/admin/warranty-claims", a.RequireAdmin(s.handleClaims))
@@ -111,6 +112,7 @@ func (s *Service) handleCreate(w http.ResponseWriter, r *http.Request) {
 		PreferredSlot       string  `json:"preferred_slot"`
 		PreferredProviderID string  `json:"preferred_provider_id"`
 		BookNow             bool    `json:"book_now"`
+		RepeatID            string  `json:"-"`
 	}
 	if err := httpx.Decode(w, r, &req); err != nil {
 		httpx.Error(w, err)

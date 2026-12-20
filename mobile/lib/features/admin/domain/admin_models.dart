@@ -90,9 +90,13 @@ class UserRow {
     required this.jobsCompleted,
     required this.createdAt,
     this.checkSubmittedAt,
+    this.police = '',
+    this.selfie = '',
   });
 
   factory UserRow.fromJson(Json j) => UserRow(
+    police: _str(j['police']),
+    selfie: _str(j['selfie']),
     checkSubmittedAt: _date(j['check_submitted_at']),
     id: _str(j['id']),
     phone: _str(j['phone']),
@@ -124,6 +128,10 @@ class UserRow {
 
   /// When a waiting check was sent.
   final DateTime? checkSubmittedAt;
+
+  /// Police report and selfie check statuses, empty when there is none.
+  final String police;
+  final String selfie;
   final bool online;
   final double rating;
   final int reviewCount;
@@ -194,13 +202,24 @@ class UserDetail {
     this.checklist = const [],
     this.checkItems = const [],
     this.identityMatches = const [],
+    this.linkedAccounts = const [],
     required this.withdrawals,
     required this.availability,
     required this.risk,
     required this.flags,
+    this.police,
+    this.selfie,
+    this.customerRatings = const [],
   });
 
   factory UserDetail.fromJson(Json j) => UserDetail(
+    police: j['police_check'] == null
+        ? null
+        : PoliceCheckInfo.fromJson(j['police_check'] as Json),
+    selfie: j['selfie_check'] == null
+        ? null
+        : SelfieCheckInfo.fromJson(j['selfie_check'] as Json),
+    customerRatings: _list(j['customer_ratings'], CustomerRatingRow.fromJson),
     risk: (j['risk'] as Json?) ?? const {},
     flags: ((j['flags'] as List?) ?? const []).cast<Json>(),
     checkReason: _str((j['verification'] as Json?)?['reason']),
@@ -210,6 +229,7 @@ class UserDetail {
         .cast<String>(),
     checkItems: ((j['check_items'] as List?) ?? const []).cast<String>(),
     identityMatches: _list(j['identity_matches'], IdentityMatch.fromJson),
+    linkedAccounts: _list(j['linked_accounts'], LinkedAccount.fromJson),
     documents: _list(j['documents'], AdminDocument.fromJson)
       ..sort((a, b) => a.order.compareTo(b.order)),
     withdrawals: _list(j['withdrawals'], WithdrawalRow.fromJson),
@@ -249,6 +269,9 @@ class UserDetail {
 
   /// Other accounts that gave the same citizenship number.
   final List<IdentityMatch> identityMatches;
+
+  /// Other accounts that signed in on the same phone.
+  final List<LinkedAccount> linkedAccounts;
   final List<WithdrawalRow> withdrawals;
   final Json? availability;
 
@@ -257,7 +280,118 @@ class UserDetail {
 
   /// Raw flag rows; read them with FlagRow.fromJson.
   final List<Json> flags;
+
+  final PoliceCheckInfo? police;
+  final SelfieCheckInfo? selfie;
+
+  /// What providers privately said about this person as a customer.
+  final List<CustomerRatingRow> customerRatings;
 }
+
+/// A provider's police clearance report check.
+class PoliceCheckInfo {
+  const PoliceCheckInfo({
+    required this.status,
+    required this.reason,
+    required this.issuedOn,
+    this.submittedAt,
+    this.validUntil,
+  });
+
+  factory PoliceCheckInfo.fromJson(Json j) => PoliceCheckInfo(
+    status: _str(j['status']),
+    reason: _str(j['reason']),
+    issuedOn: _str(j['issued_on']),
+    submittedAt: _date(j['submitted_at']),
+    validUntil: _date(j['valid_until']),
+  );
+
+  /// PENDING, APPROVED or REJECTED for the latest report.
+  final String status;
+  final String reason;
+
+  /// The date printed on the last approved report.
+  final String issuedOn;
+  final DateTime? submittedAt;
+
+  /// The badge shows until then.
+  final DateTime? validUntil;
+
+  bool get valid => validUntil?.isAfter(DateTime.now()) ?? false;
+}
+
+/// The occasional fresh selfie asked of a verified provider.
+class SelfieCheckInfo {
+  const SelfieCheckInfo({
+    required this.status,
+    required this.reason,
+    required this.paused,
+    this.askedAt,
+    this.dueBy,
+    this.submittedAt,
+    this.lastPassedAt,
+  });
+
+  factory SelfieCheckInfo.fromJson(Json j) => SelfieCheckInfo(
+    status: _str(j['status']),
+    reason: _str(j['reason']),
+    paused: j['paused'] == true,
+    askedAt: _date(j['asked_at']),
+    dueBy: _date(j['due_by']),
+    submittedAt: _date(j['submitted_at']),
+    lastPassedAt: _date(j['last_passed_at']),
+  );
+
+  /// Empty, ASKED, PENDING or REJECTED.
+  final String status;
+  final String reason;
+
+  /// The check took the Verified badge away.
+  final bool paused;
+  final DateTime? askedAt;
+  final DateTime? dueBy;
+  final DateTime? submittedAt;
+  final DateTime? lastPassedAt;
+}
+
+/// A provider's private rating of this person as a customer.
+class CustomerRatingRow {
+  const CustomerRatingRow({
+    required this.jobId,
+    required this.provider,
+    required this.rating,
+    required this.tags,
+    required this.note,
+    required this.createdAt,
+  });
+
+  factory CustomerRatingRow.fromJson(Json j) => CustomerRatingRow(
+    jobId: _str(j['job_id']),
+    provider: Person.fromJson(j['provider'] as Json),
+    rating: _int(j['rating']),
+    tags: ((j['tags'] as List?) ?? const []).cast<String>(),
+    note: _str(j['note']),
+    createdAt: _date(j['created_at'])!,
+  );
+
+  final String jobId;
+  final Person provider;
+  final int rating;
+  final List<String> tags;
+  final String note;
+  final DateTime createdAt;
+
+  bool get problem => rating <= 2 || tags.isNotEmpty;
+}
+
+/// The problems a provider can report about a customer.
+const customerProblemLabels = {
+  'no_show': 'Not home at the agreed time',
+  'different_job': 'Job was different from the post',
+  'rude': 'Rude or abusive',
+  'unsafe': 'Felt unsafe',
+  'off_platform': 'Asked to pay outside the app',
+};
 
 class JobRow {
   const JobRow({
@@ -697,6 +831,8 @@ class Overview {
     required this.unverifiedProviders,
     required this.identityChecks,
     required this.withdrawals,
+    this.policeChecks = 0,
+    this.selfieChecks = 0,
     required this.support,
     required this.flags,
     required this.money,
@@ -725,6 +861,8 @@ class Overview {
       unmatched: _int(a['unmatched_jobs']),
       unverifiedProviders: _int(a['unverified_providers']),
       identityChecks: _int(a['identity_checks']),
+      policeChecks: _int(a['police_checks']),
+      selfieChecks: _int(a['selfie_checks']),
       oldestCheckSince: _date(a['oldest_check_since']),
       sos: _int(a['sos']),
       withdrawals: _int(a['withdrawals']),
@@ -749,6 +887,10 @@ class Overview {
   final int unverifiedProviders;
   final int identityChecks;
 
+  /// Police reports and fresh selfies waiting for a decision.
+  final int policeChecks;
+  final int selfieChecks;
+
   /// When the longest-waiting identity check was sent.
   final DateTime? oldestCheckSince;
 
@@ -767,6 +909,8 @@ class Overview {
       guaranteeClaims +
       unmatched +
       identityChecks +
+      policeChecks +
+      selfieChecks +
       withdrawals +
       support +
       flags;
@@ -934,6 +1078,7 @@ class AdminDocument {
     'citizenship_back' => 'Citizenship card, back',
     'selfie_with_card' => 'Selfie holding the card',
     'police_clearance' => 'Police clearance report',
+    'selfie_check' => 'Fresh selfie',
     _ => label.isEmpty ? 'Certificate' : 'Certificate: $label',
   };
 
@@ -991,6 +1136,31 @@ class IdentityMatch {
   final String name;
   final String phone;
   final String status;
+}
+
+/// Another account that signed in on the same phone.
+class LinkedAccount {
+  const LinkedAccount({
+    required this.id,
+    required this.name,
+    required this.phone,
+    required this.suspended,
+    this.lastSeen,
+  });
+
+  factory LinkedAccount.fromJson(Json j) => LinkedAccount(
+    id: _str(j['id']),
+    name: _str(j['name']),
+    phone: _str(j['phone']),
+    suspended: j['suspended'] == true,
+    lastSeen: DateTime.tryParse(_str(j['last_seen'])),
+  );
+
+  final String id;
+  final String name;
+  final String phone;
+  final bool suspended;
+  final DateTime? lastSeen;
 }
 
 class WithdrawalRow {

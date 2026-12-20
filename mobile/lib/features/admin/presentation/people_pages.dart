@@ -13,6 +13,7 @@ import '../domain/admin_models.dart';
 import 'admin_widgets.dart';
 import 'identity_panel.dart';
 import 'operations_pages.dart';
+import 'checks_panels.dart';
 import '../data/admin_ops_api.dart';
 import '../../provider/domain/provider_models.dart';
 import '../../provider/presentation/availability_screen.dart';
@@ -21,6 +22,8 @@ const _filters = {
   '': 'Everyone',
   'providers': 'Providers',
   'checks': 'Identity checks',
+  'police': 'Police reports',
+  'selfies': 'Selfie checks',
   'unverified': 'To verify',
   'seekers': 'Customers only',
   'suspended': 'Suspended',
@@ -387,6 +390,11 @@ class AdminPersonPage extends ConsumerWidget {
               ),
               _RiskPanel(detail: d),
               if (u.isProvider) IdentityPanel(detail: d),
+              if (u.isProvider) ...[
+                PolicePanel(detail: d),
+                SelfiePanel(detail: d),
+              ],
+              CustomerRatingsPanel(detail: d),
               WithdrawalsPanel(rows: d.withdrawals),
               if (d.profile != null)
                 Panel(
@@ -626,10 +634,85 @@ class _RiskPanel extends StatelessWidget {
               Text('Jobs they cancelled after booking: ${n('cancellations')}'),
             ],
           ),
+          if (detail.linkedAccounts.isNotEmpty) ...[
+            const SizedBox(height: AppTheme.gapMd),
+            _SamePhone(rows: detail.linkedAccounts),
+          ],
           for (final f in flags) ...[
             const SizedBox(height: AppTheme.gapMd),
             FlagCard(flag: f, showReported: false),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Other accounts that signed in on the same phone as this person.
+class _SamePhone extends StatelessWidget {
+  const _SamePhone({required this.rows});
+
+  final List<LinkedAccount> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final suspended = rows.any((r) => r.suspended);
+    final tone = context.palette.tone(
+      suspended || rows.length >= 2 ? Tone.danger : Tone.warning,
+    );
+    return Container(
+      padding: const EdgeInsets.all(AppTheme.gapMd),
+      decoration: BoxDecoration(
+        color: tone.background,
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.phone_android_rounded,
+                color: tone.foreground,
+                size: 20,
+              ),
+              const SizedBox(width: AppTheme.gapSm),
+              Expanded(
+                child: Text(
+                  rows.length == 1
+                      ? 'Same phone as 1 other account'
+                      : 'Same phone as ${rows.length} other accounts',
+                  style: context.text.titleSmall!.copyWith(
+                    color: tone.foreground,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppTheme.gapXs),
+          Text(
+            suspended
+                ? 'One of them is suspended. This may be the same person back '
+                      'under a new number.'
+                : 'Family members sometimes share a phone. Several accounts on '
+                      'one phone can also mean fake reviews or bids.',
+            style: context.text.bodySmall!.copyWith(color: tone.foreground),
+          ),
+          for (final r in rows)
+            TextButton(
+              style: TextButton.styleFrom(
+                alignment: Alignment.centerLeft,
+                padding: EdgeInsets.zero,
+              ),
+              onPressed: () => context.push('/admin/people/${r.id}'),
+              child: Text(
+                [
+                  r.name.isEmpty ? r.phone : '${r.name}, ${r.phone}',
+                  if (r.suspended) 'suspended',
+                  if (r.lastSeen != null) 'last ${dateTime(r.lastSeen!)}',
+                ].join(' · '),
+              ),
+            ),
         ],
       ),
     );

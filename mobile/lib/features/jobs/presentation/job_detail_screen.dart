@@ -23,11 +23,14 @@ import '../../chat/providers/chat_providers.dart';
 import '../../wallet/data/wallet_repository.dart';
 import '../data/job_repository.dart';
 import '../domain/bid.dart';
+import '../domain/customer_rating.dart';
 import '../domain/categories.dart';
+import '../domain/calendar.dart';
 import '../domain/job.dart';
 import '../domain/job_guidance.dart';
 import '../providers/job_providers.dart';
 import 'bid_sheet.dart';
+import 'customer_rating_sheet.dart';
 import 'favorites_screen.dart';
 import 'job_map.dart';
 import 'job_card.dart';
@@ -35,6 +38,7 @@ import 'job_progress.dart';
 import 'problem_photos.dart';
 import 'problem_videos.dart';
 import 'provider_summary.dart';
+import 'repeat_screens.dart';
 import '../../support/presentation/support_screens.dart';
 import 'reschedule_sheet.dart';
 import 'review_sheet.dart';
@@ -119,7 +123,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
       context: context,
       isScrollControlled: true,
       constraints: const BoxConstraints(maxWidth: 560),
-      builder: (_) => const BidSheet(),
+      builder: (_) => BidSheet(categoryId: job.categoryId),
     );
     if (draft != null) {
       await _run(() => _jobs.placeBid(job.id, draft), tr('Bid sent'));
@@ -252,6 +256,22 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
     }
   }
 
+  /// A private rating of the customer, which only the team sees.
+  Future<void> _rateCustomer(Job job) async {
+    final rating = await showGlassSheet<CustomerRating>(
+      context: context,
+      isScrollControlled: true,
+      constraints: const BoxConstraints(maxWidth: 560),
+      builder: (_) => const CustomerRatingSheet(),
+    );
+    if (rating == null) return;
+    await _run(
+      () => _jobs.rateCustomer(job.id, rating),
+      tr('Saved. Thank you for helping keep providers safe.'),
+    );
+    ref.invalidate(customerRatingProvider(job.id));
+  }
+
   Future<void> _claim(Job job) async {
     final reason = await context.askForText(
       title: tr('Report a problem'),
@@ -348,8 +368,14 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
     await _run(() => _jobs.start(job.id, code), tr('Work started'));
   }
 
+  /// The provider's own job at this job's time, which blocks bidding on it.
+  Job? _clash(Job job, {required bool seeker}) => seeker || !job.status.isOpen
+      ? null
+      : bookedAt(ref.watch(assignedJobsProvider).value ?? const [], job);
+
   List<Widget> _buttons(Job job, String userId) {
     final seeker = job.isSeeker(userId);
+    final clash = _clash(job, seeker: seeker);
     final assigned = job.isAssignedProvider(userId);
     final inProgress = job.status == JobStatus.inProgress;
     final hasBid =
@@ -359,11 +385,21 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
         : job.providerConfirmedAt != null;
     final completed = job.status == JobStatus.completed;
     final unread = ref.watch(chatUnreadProvider).value?.forJob(job.id) ?? 0;
+    // The provider can privately rate the customer once the job is over.
+    final ended =
+        completed ||
+        (job.status == JobStatus.cancelled &&
+            (job.providerId ?? '').isNotEmpty);
+    final rated = assigned && ended
+        ? ref.watch(customerRatingProvider(job.id))
+        : null;
+    final canRateCustomer =
+        rated is AsyncData<CustomerRating?> && rated.value == null;
 
     return [
       if (!seeker && job.status.isOpen && job.isFixedPrice)
         FilledButton.icon(
-          onPressed: _busy ? null : () => _take(job),
+          onPressed: _busy || clash != null ? null : () => _take(job),
           icon: const Icon(Icons.bolt_rounded),
           label: Text(
             tr('Take job for {0}', [job.fixedPricePaisa.asRupeesShort]),
@@ -371,7 +407,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
         ),
       if (!seeker && job.status.isOpen && !job.isFixedPrice && !hasBid)
         FilledButton(
-          onPressed: _busy ? null : () => _bid(job),
+          onPressed: _busy || clash != null ? null : () => _bid(job),
           child: Text(tr('Send a bid')),
         ),
       if (assigned && job.status == JobStatus.accepted)
@@ -390,6 +426,12 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
         FilledButton(
           onPressed: _busy ? null : () => _review(job),
           child: Text(tr('Rate your provider')),
+        ),
+      if (canRateCustomer)
+        OutlinedButton.icon(
+          onPressed: _busy ? null : () => _rateCustomer(job),
+          icon: const Icon(Icons.person_search_outlined, size: 18),
+          label: Text(tr('Rate this customer')),
         ),
       // Once money has been released or refunded there is a receipt.
       if ((seeker || assigned) &&
@@ -553,6 +595,15 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
               Icons.event_outlined,
               scheduleLabel(job.preferredDate, job.preferredSlot),
             ),
+            if (job.repeatId != null)
+              fact(
+                Icons.event_repeat_rounded,
+                seeker
+                    ? tr('Posted by your regular booking')
+                    : tr(
+                        'A regular booking: this customer books it again and again',
+                      ),
+              ),
             if (seeker && job.canReschedule)
               Align(
                 alignment: Alignment.centerLeft,
@@ -600,6 +651,19 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
         tone: guidance.tone,
         icon: guidance.icon,
       ),
+      if (_clash(job, seeker: seeker) case final booked?) ...[
+        const SizedBox(height: AppTheme.gapMd),
+        InfoBanner(
+          title: tr('You are booked at this time'),
+          message: tr(
+            'You already have a job {0}. Choose jobs at other times, or '
+            'see your calendar.',
+            [scheduleLabel(booked.preferredDate, booked.preferredSlot)],
+          ),
+          tone: Tone.warning,
+          icon: Icons.event_busy_outlined,
+        ),
+      ],
       if (job.warrantyClaim != null) ...[
         const SizedBox(height: AppTheme.gapMd),
         InfoBanner(
@@ -682,6 +746,10 @@ class _BookAgain extends StatelessWidget {
             onPressed: () => context.push('/jobs/new?repeat=${job.id}'),
             child: Text(tr('Book again')),
           ),
+          if (provider != null) ...[
+            const SizedBox(height: AppTheme.gapMd),
+            RepeatJobRow(job: job),
+          ],
         ],
       ),
     );
@@ -795,10 +863,7 @@ class _AssignedProvider extends ConsumerWidget {
                         style: context.text.titleSmall,
                       ),
                     ),
-                    if (profile.verified) ...const [
-                      SizedBox(width: AppTheme.gapXs),
-                      VerifiedBadge(),
-                    ],
+                    ...trustBadges(profile),
                   ],
                 ),
                 RatingLabel(profile: profile),
@@ -1026,10 +1091,7 @@ class _BidCard extends StatelessWidget {
                                   style: context.text.titleSmall,
                                 ),
                               ),
-                              if (provider.verified) ...const [
-                                SizedBox(width: AppTheme.gapXs),
-                                VerifiedBadge(),
-                              ],
+                              ...trustBadges(provider),
                             ],
                           ),
                           RatingLabel(profile: provider),

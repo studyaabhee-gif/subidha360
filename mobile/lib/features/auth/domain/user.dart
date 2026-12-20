@@ -15,6 +15,9 @@ abstract class User with _$User {
 
     /// Texted if this person presses SOS during a job.
     EmergencyContact? emergencyContact,
+
+    /// Google and Apple accounts that also sign in to this one.
+    @Default(<SocialLogin>[]) List<SocialLogin> socialLogins,
   }) = _User;
 
   factory User.fromJson(Map<String, dynamic> json) => _$UserFromJson(json);
@@ -29,4 +32,16 @@ abstract class EmergencyContact with _$EmergencyContact {
 
   factory EmergencyContact.fromJson(Map<String, dynamic> json) =>
       _$EmergencyContactFromJson(json);
+}
+
+/// A Google or Apple account linked to the user.
+@freezed
+abstract class SocialLogin with _$SocialLogin {
+  const factory SocialLogin({
+    required String provider,
+    @Default('') String email,
+  }) = _SocialLogin;
+
+  factory SocialLogin.fromJson(Map<String, dynamic> json) =>
+      _$SocialLoginFromJson(json);
 }

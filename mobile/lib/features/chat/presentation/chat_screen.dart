@@ -168,12 +168,18 @@ class ChatScreen extends ConsumerWidget {
           child: _ContextBar(conversation: c, title: chatTitle(c, catalog)),
         ),
         actions: [
-          if (c.canSend)
+          if (c.canSend) ...[
+            IconButton(
+              tooltip: tr('Video call in the app'),
+              onPressed: () => startCall(context, ref, c, video: true),
+              icon: const Icon(Icons.videocam_outlined),
+            ),
             IconButton(
               tooltip: tr('Call in the app'),
               onPressed: () => startCall(context, ref, c),
               icon: const Icon(Icons.call_outlined),
             ),
+          ],
           _ChatMenu(conversation: c),
         ],
       ),
@@ -587,17 +593,23 @@ class _MessageListState extends ConsumerState<_MessageList> {
               fresh:
                   DateTime.now().toUtc().difference(message.createdAt) <
                   const Duration(seconds: 6),
-              child: _withAvatar(
-                mine: message.senderId == me,
-                show: lastInRun,
-                call: message.kind == MessageKind.call,
-                name: chatName(c),
-                bubble: _Bubble(
-                  message: message,
-                  lastInRun: lastInRun,
+              child: _SwipeToReply(
+                onReply: _canAnswer(c, message)
+                    ? () => controller.replyTo(message)
+                    : null,
+                child: _withAvatar(
                   mine: message.senderId == me,
-                  conversation: c,
-                  translation: chat.translations[message.id],
+                  show: lastInRun,
+                  call: message.kind == MessageKind.call,
+                  name: chatName(c),
+                  reacted: message.reactions.isNotEmpty && !message.deleted,
+                  bubble: _Bubble(
+                    message: message,
+                    lastInRun: lastInRun,
+                    mine: message.senderId == me,
+                    conversation: c,
+                    translation: chat.translations[message.id],
+                  ),
                 ),
               ),
             ),
@@ -645,10 +657,229 @@ class _MessageListState extends ConsumerState<_MessageList> {
     required bool show,
     required bool call,
     required String name,
+    required bool reacted,
     required Widget bubble,
   }) {
     if (mine || call) return bubble;
-    return _Incoming(name: name, showAvatar: show, child: bubble);
+    return _Incoming(
+      name: name,
+      showAvatar: show,
+      // The avatar lines up with the bubble, not the reactions under it.
+      lift: reacted ? _chipHeight : 0,
+      child: bubble,
+    );
+  }
+}
+
+/// Whether a message can be replied to or reacted to.
+bool _canAnswer(Conversation c, ChatMessage m) =>
+    c.canSend &&
+    m.state == SendState.sent &&
+    !m.deleted &&
+    m.kind != MessageKind.call;
+
+/// Dragging a message to the right starts a reply to it.
+class _SwipeToReply extends StatefulWidget {
+  const _SwipeToReply({required this.child, this.onReply});
+
+  final Widget child;
+  final VoidCallback? onReply;
+
+  @override
+  State<_SwipeToReply> createState() => _SwipeToReplyState();
+}
+
+class _SwipeToReplyState extends State<_SwipeToReply> {
+  static const _reach = 56.0;
+  var _dx = 0.0;
+  var _dragging = false;
+
+  bool get _armed => _dx >= _reach;
+
+  void _release() {
+    if (_armed) widget.onReply?.call();
+    setState(() {
+      _dx = 0;
+      _dragging = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.onReply == null) return widget.child;
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onHorizontalDragStart: (_) => setState(() => _dragging = true),
+      onHorizontalDragUpdate: (d) {
+        final wasArmed = _armed;
+        setState(() => _dx = (_dx + d.delta.dx).clamp(0, _reach + 24));
+        if (_armed && !wasArmed) HapticFeedback.selectionClick();
+      },
+      onHorizontalDragEnd: (_) => _release(),
+      onHorizontalDragCancel: _release,
+      child: Stack(
+        children: [
+          Positioned(
+            left: 0,
+            top: 0,
+            bottom: 0,
+            child: Center(
+              child: Opacity(
+                opacity: (_dx / _reach).clamp(0, 1),
+                child: Icon(
+                  Icons.reply_rounded,
+                  color: _armed
+                      ? context.colors.primary
+                      : context.palette.muted,
+                ),
+              ),
+            ),
+          ),
+          AnimatedContainer(
+            duration: _dragging
+                ? Duration.zero
+                : const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            transform: Matrix4.translationValues(_dx, 0, 0),
+            child: widget.child,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The message a reply answers, shown in the reply and above the message box.
+class _QuoteBlock extends StatelessWidget {
+  const _QuoteBlock({
+    required this.quote,
+    required this.author,
+    this.onMyBubble = false,
+  });
+
+  final ChatQuote quote;
+  final String author;
+
+  /// Inside one of this person's own coloured bubbles.
+  final bool onMyBubble;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final accent = onMyBubble ? colors.onPrimary : colors.primary;
+    final foreground = onMyBubble
+        ? colors.onPrimary.withValues(alpha: 0.85)
+        : context.palette.muted;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(10),
+      child: ColoredBox(
+        color: onMyBubble
+            ? Colors.white.withValues(alpha: 0.16)
+            : context.palette.page,
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(width: 3, color: accent),
+              Flexible(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 5, 10, 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        author,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.text.labelMedium!.copyWith(
+                          color: accent,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (quote.kind != MessageKind.text &&
+                              !quote.deleted) ...[
+                            Icon(
+                              kindIcon(quote.kind),
+                              size: 14,
+                              color: foreground,
+                            ),
+                            const SizedBox(width: 4),
+                          ],
+                          Flexible(
+                            child: Text(
+                              summaryLine(
+                                quote.kind,
+                                quote.text,
+                                deleted: quote.deleted,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: context.text.bodySmall!.copyWith(
+                                color: foreground,
+                                fontStyle: quote.deleted
+                                    ? FontStyle.italic
+                                    : null,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Room taken under a bubble by its reactions.
+const _chipHeight = 24.0;
+
+/// Reactions under a message, such as "👍 ❤️".
+class _ReactionChip extends StatelessWidget {
+  const _ReactionChip({required this.reactions, required this.onTap});
+
+  final Map<String, String> reactions;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final counts = <String, int>{};
+    for (final e in reactions.values) {
+      counts[e] = (counts[e] ?? 0) + 1;
+    }
+    final label = [
+      for (final e in counts.entries)
+        e.value > 1 ? '${e.key} ${e.value}' : e.key,
+    ].join(' ');
+    return Semantics(
+      button: true,
+      label: tr('Reactions: {0}', [label]),
+      child: Material(
+        color: context.colors.surface,
+        shape: StadiumBorder(side: BorderSide(color: context.palette.line)),
+        elevation: 1,
+        shadowColor: Colors.black26,
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+            child: ExcludeSemantics(
+              child: Text(label, style: const TextStyle(fontSize: 14)),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -658,11 +889,13 @@ class _Incoming extends StatelessWidget {
     required this.name,
     required this.child,
     this.showAvatar = true,
+    this.lift = 0,
   });
 
   final String name;
   final Widget child;
   final bool showAvatar;
+  final double lift;
 
   @override
   Widget build(BuildContext context) {
@@ -670,7 +903,7 @@ class _Incoming extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         Padding(
-          padding: const EdgeInsets.only(bottom: AppTheme.gapMd),
+          padding: EdgeInsets.only(bottom: AppTheme.gapMd + lift),
           child: SizedBox(
             width: 28,
             child: showAvatar ? PersonAvatar(name: name, size: 28) : null,
@@ -931,6 +1164,8 @@ class _Bubble extends ConsumerWidget {
       return _CallRow(message: m, mine: mine);
     }
 
+    final me = ref.watch(authControllerProvider).value?.id;
+    final reacted = m.reactions.isNotEmpty && !m.deleted;
     final seen =
         conversation.otherReadAt != null &&
         !conversation.otherReadAt!.isBefore(m.createdAt);
@@ -952,6 +1187,17 @@ class _Bubble extends ConsumerWidget {
         : Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (m.replyTo != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: _QuoteBlock(
+                    quote: m.replyTo!,
+                    author: m.replyTo!.senderId == me
+                        ? tr('You')
+                        : chatName(conversation),
+                    onMyBubble: mine,
+                  ),
+                ),
               if (m.kind == MessageKind.photo) ...[
                 ChatPhoto(message: m),
                 if (m.body.isNotEmpty) const SizedBox(height: AppTheme.gapXs),
@@ -993,95 +1239,121 @@ class _Bubble extends ConsumerWidget {
             ],
           );
 
-    return Align(
-      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-      child: GestureDetector(
-        onLongPress: () => _showActions(context, ref),
-        onTap: m.state == SendState.failed
-            ? () => _showActions(context, ref)
-            : null,
-        child: Container(
-          constraints: BoxConstraints(
-            maxWidth: (MediaQuery.sizeOf(context).width * 0.76).clamp(0, 480),
-          ),
-          margin: EdgeInsets.only(bottom: lastInRun ? AppTheme.gapMd : 3),
-          padding: media
-              ? const EdgeInsets.all(4)
-              : const EdgeInsets.fromLTRB(14, 9, 12, 7),
-          decoration: BoxDecoration(
-            color: mine ? colors.primary : colors.surface,
-            // A gentle top-to-bottom shade gives sent messages some depth.
-            gradient: mine
-                ? LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      context.palette.bubbleStart,
-                      context.palette.bubbleEnd,
-                    ],
-                  )
-                : null,
-            boxShadow: mine ? null : _bubbleShadow(context),
-            borderRadius: _bubbleRadius(mine: mine, tail: lastInRun),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              body,
-              const SizedBox(height: 2),
-              Padding(
-                padding: media
-                    ? const EdgeInsets.fromLTRB(8, 0, 8, 4)
-                    : EdgeInsets.zero,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (m.masked && !m.deleted) ...[
-                      Tooltip(
-                        message: tr('Phone numbers and emails are hidden'),
-                        child: Icon(
-                          Icons.shield_outlined,
-                          size: 13,
-                          color: faint,
-                        ),
-                      ),
-                      const SizedBox(width: AppTheme.gapXs),
-                    ],
-                    if (m.editedAt != null && !m.deleted) ...[
-                      Text(
-                        tr('Edited'),
-                        style: context.text.labelSmall!.copyWith(color: faint),
-                      ),
-                      const SizedBox(width: AppTheme.gapXs),
-                    ],
-                    Text(
-                      _clock(m.createdAt),
-                      style: context.text.labelSmall!.copyWith(
+    final gapBelow = lastInRun ? AppTheme.gapMd : 3.0;
+    final bubble = GestureDetector(
+      onLongPress: () => _showActions(context, ref),
+      onTap: m.state == SendState.failed
+          ? () => _showActions(context, ref)
+          : null,
+      child: Container(
+        constraints: BoxConstraints(
+          maxWidth: (MediaQuery.sizeOf(context).width * 0.76).clamp(0, 480),
+        ),
+        margin: EdgeInsets.only(bottom: reacted ? 0 : gapBelow),
+        padding: media
+            ? const EdgeInsets.all(4)
+            : const EdgeInsets.fromLTRB(14, 9, 12, 7),
+        decoration: BoxDecoration(
+          color: mine ? colors.primary : colors.surface,
+          // A gentle top-to-bottom shade gives sent messages some depth.
+          gradient: mine
+              ? LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    context.palette.bubbleStart,
+                    context.palette.bubbleEnd,
+                  ],
+                )
+              : null,
+          boxShadow: mine ? null : _bubbleShadow(context),
+          borderRadius: _bubbleRadius(mine: mine, tail: lastInRun),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            body,
+            const SizedBox(height: 2),
+            Padding(
+              padding: media
+                  ? const EdgeInsets.fromLTRB(8, 0, 8, 4)
+                  : EdgeInsets.zero,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (m.masked && !m.deleted) ...[
+                    Tooltip(
+                      message: tr('Phone numbers and emails are hidden'),
+                      child: Icon(
+                        Icons.shield_outlined,
+                        size: 13,
                         color: faint,
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w500,
                       ),
                     ),
-                    if (mine) ...[
-                      const SizedBox(width: 3),
-                      _Tick(state: m.state, seen: seen, color: faint),
-                    ],
+                    const SizedBox(width: AppTheme.gapXs),
                   ],
+                  if (m.editedAt != null && !m.deleted) ...[
+                    Text(
+                      tr('Edited'),
+                      style: context.text.labelSmall!.copyWith(color: faint),
+                    ),
+                    const SizedBox(width: AppTheme.gapXs),
+                  ],
+                  Text(
+                    _clock(m.createdAt),
+                    style: context.text.labelSmall!.copyWith(
+                      color: faint,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  if (mine) ...[
+                    const SizedBox(width: 3),
+                    _Tick(state: m.state, seen: seen, color: faint),
+                  ],
+                ],
+              ),
+            ),
+            if (m.state == SendState.failed)
+              Text(
+                tr('Not sent. Tap to try again.'),
+                style: context.text.labelSmall!.copyWith(
+                  color: mine ? colors.onPrimary : colors.error,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-              if (m.state == SendState.failed)
-                Text(
-                  tr('Not sent. Tap to try again.'),
-                  style: context.text.labelSmall!.copyWith(
-                    color: mine ? colors.onPrimary : colors.error,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-            ],
-          ),
+          ],
         ),
       ),
+    );
+
+    return Align(
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: !reacted
+          ? bubble
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: mine
+                  ? CrossAxisAlignment.end
+                  : CrossAxisAlignment.start,
+              children: [
+                bubble,
+                // The chip tucks up under the bubble's lower edge.
+                Container(
+                  height: _chipHeight,
+                  margin: EdgeInsets.only(bottom: gapBelow),
+                  alignment: mine ? Alignment.topRight : Alignment.topLeft,
+                  child: Transform.translate(
+                    offset: Offset(mine ? -10 : 10, -6),
+                    child: _ReactionChip(
+                      reactions: m.reactions,
+                      onTap: () => _showActions(context, ref),
+                    ),
+                  ),
+                ),
+              ],
+            ),
     );
   }
 
@@ -1099,8 +1371,13 @@ class _Bubble extends ConsumerWidget {
         DateTime.now().toUtc().difference(m.createdAt) < window;
     final hasText = m.body.isNotEmpty && !m.deleted;
     final target = appLanguage == AppLanguage.nepali ? 'ne' : 'en';
+    final canAnswer = _canAnswer(conversation, m);
+    final me = ref.read(authControllerProvider).value?.id;
+    final myReaction = m.reactions[me];
 
     final actions = <(IconData, String, Future<void> Function())>[
+      if (canAnswer)
+        (Icons.reply_rounded, tr('Reply'), () async => controller.replyTo(m)),
       if (m.state == SendState.failed) ...[
         (
           Icons.refresh_rounded,
@@ -1177,14 +1454,61 @@ class _Bubble extends ConsumerWidget {
         ),
     ];
     if (actions.isEmpty) return;
+    final reactions =
+        ref.read(chatSettingsProvider).value?.reactions ?? defaultReactions;
 
-    final chosen = await showGlassSheet<int>(
+    // An int picks an action; a string picks a reaction.
+    final chosen = await showGlassSheet<Object>(
       context: context,
       showDragHandle: true,
       builder: (sheet) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (canAnswer)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppTheme.gapMd,
+                  0,
+                  AppTheme.gapMd,
+                  AppTheme.gapSm,
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    for (final emoji in reactions)
+                      Semantics(
+                        button: true,
+                        selected: emoji == myReaction,
+                        label: tr('React with {0}', [emoji]),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: () => Navigator.pop(sheet, emoji),
+                          child: Ink(
+                            width: 46,
+                            height: 46,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: emoji == myReaction
+                                  ? context.colors.primary.withValues(
+                                      alpha: 0.14,
+                                    )
+                                  : null,
+                            ),
+                            child: Center(
+                              child: ExcludeSemantics(
+                                child: Text(
+                                  emoji,
+                                  style: const TextStyle(fontSize: 26),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             for (var i = 0; i < actions.length; i++)
               ListTile(
                 leading: Icon(actions[i].$1),
@@ -1195,9 +1519,14 @@ class _Bubble extends ConsumerWidget {
         ),
       ),
     );
-    if (chosen == null) return;
     try {
-      await actions[chosen].$3();
+      switch (chosen) {
+        case final String emoji:
+          // Picking the same reaction again takes it away.
+          await controller.react(m, emoji == myReaction ? null : emoji);
+        case final int index:
+          await actions[index].$3();
+      }
     } catch (error) {
       if (context.mounted) context.showError(error);
     }
@@ -1266,7 +1595,11 @@ class _CallRow extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                missed ? Icons.call_missed_rounded : Icons.call_rounded,
+                missed
+                    ? Icons.call_missed_rounded
+                    : call.video
+                    ? Icons.videocam_rounded
+                    : Icons.call_rounded,
                 size: 14,
                 color: missed && !mine
                     ? context.colors.error
@@ -1523,6 +1856,17 @@ class _ComposerState extends ConsumerState<_Composer> {
   Widget build(BuildContext context) {
     final c = widget.conversation;
     final recording = _recorder;
+    final replying = ref.watch(
+      chatControllerProvider(c.id).select((s) => s.value?.replyingTo),
+    );
+    // Choosing to reply puts the cursor in the message box.
+    ref.listen(
+      chatControllerProvider(c.id).select((s) => s.value?.replyingTo),
+      (before, now) {
+        if (now != null && now.id != before?.id) _focus.requestFocus();
+      },
+    );
+    final me = ref.watch(authControllerProvider).value?.id;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: context.colors.surface,
@@ -1535,6 +1879,33 @@ class _ComposerState extends ConsumerState<_Composer> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (replying != null && recording == null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 0, 6),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.reply_rounded,
+                        size: 20,
+                        color: context.colors.primary,
+                      ),
+                      const SizedBox(width: AppTheme.gapSm),
+                      Expanded(
+                        child: _QuoteBlock(
+                          quote: replying.quote,
+                          author: replying.senderId == me
+                              ? tr('Replying to yourself')
+                              : tr('Replying to {0}', [chatName(c)]),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: tr('Cancel reply'),
+                        onPressed: _chat.cancelReply,
+                        icon: const Icon(Icons.close_rounded, size: 20),
+                      ),
+                    ],
+                  ),
+                ),
               if (_showReplies)
                 SizedBox(
                   height: 48,

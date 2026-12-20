@@ -33,15 +33,20 @@ IconData kindIcon(String kind) => switch (kind) {
 
 /// A line for the chats list.
 String previewLine(ChatPreview p, {required bool mine}) {
-  if (p.deleted) return tr('Message deleted');
-  final text = switch (p.kind) {
-    MessageKind.photo => p.text.isEmpty ? tr('Photo') : p.text,
+  final text = summaryLine(p.kind, p.text, deleted: p.deleted);
+  return mine && !p.deleted ? tr('You: {0}', [text]) : text;
+}
+
+/// A message in a few words: its text, or what kind of thing it is.
+String summaryLine(String kind, String text, {bool deleted = false}) {
+  if (deleted) return tr('Message deleted');
+  return switch (kind) {
+    MessageKind.photo => text.isEmpty ? tr('Photo') : text,
     MessageKind.voice => tr('Voice message'),
     MessageKind.location => tr('Location'),
     MessageKind.call => tr('Call'),
-    _ => p.text,
+    _ => text,
   };
-  return mine ? tr('You: {0}', [text]) : text;
 }
 
 /// Why nothing can be sent, shown where the message box would be.
@@ -103,7 +108,9 @@ String callLine(ChatCall call, {required bool mine}) {
   }
   final minutes = call.durationS ~/ 60;
   final seconds = (call.durationS % 60).toString().padLeft(2, '0');
-  return tr('Voice call · {0}', ['$minutes:$seconds']);
+  return call.video
+      ? tr('Video call · {0}', ['$minutes:$seconds'])
+      : tr('Voice call · {0}', ['$minutes:$seconds']);
 }
 
 String durationLabel(int millis) {

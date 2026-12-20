@@ -63,12 +63,19 @@ Send `Authorization: Bearer <access_token>` on everything except the first three
 | `POST /v1/auth/otp/request` | Send a login code |
 | `POST /v1/auth/otp/verify` | Log in, creating the user on first use |
 | `POST /v1/auth/refresh` | Swap a refresh token for a new pair (each works once) |
+| `GET /v1/auth/social` | Whether Google and Apple sign-in are on, and the Google client ID the apps use |
+| `POST /v1/auth/social` | Sign in with a Google or Apple `id_token`; the first time, returns a `link_token` instead |
+| `DELETE /v1/me/social/{provider}` | Stop a Google or Apple account signing in |
 | `POST /v1/auth/logout` | Revoke the access and refresh tokens |
 | `GET /v1/me` | Current user |
 | `PUT /v1/me/provider-profile` | Set categories and a `radius` or `polygon` service area |
 | `PUT /v1/me/online` | Toggle receiving broadcasts |
 | `GET /v1/wallet` | Balance and recent transactions |
 | `POST /v1/dev/wallet/top-up` | Add test funds (development only) |
+| `GET /v1/wallet/top-ups/methods` | Payment services that can add money, and the limits on one top-up |
+| `POST /v1/wallet/top-ups` | Start adding `amount_paisa` through `esewa` or `khalti`; returns the `pay_url` to open |
+| `GET /v1/wallet/top-ups/{id}` | One of your top-ups: `pending`, `paid` or `failed` |
+| `GET /v1/pay/{id}` | Browser page that sends the payer on to eSewa or Khalti |
 | `POST /v1/jobs` | Create a job and broadcast it. With `book_now: true` and a `service_id` that has a fixed price, the price is paid into escrow at once and the job takes no bids |
 | `POST /v1/jobs/{id}/take` | A verified provider the job was sent to takes a Book now job; the first one wins |
 | `GET /v1/jobs` | Jobs you created |
@@ -86,13 +93,15 @@ Send `Authorization: Bearer <access_token>` on everything except the first three
 | `PUT /v1/me` | Set `display_name` |
 | `GET /v1/jobs/assigned` | Jobs you won as a provider |
 | `POST /v1/jobs/{id}/review` | Rate a completed job, once |
+| `GET`, `POST /v1/jobs/{id}/customer-rating` | The job's provider privately rates the customer once the job has ended: `rating` 1 to 5, problem `tags`, an optional `note` |
 | `POST /v1/jobs/{id}/warranty-claim` | Claim on the guarantee within 30 days |
 | `POST /v1/jobs/{id}/chat` | Open the chat about a job. A customer sends `provider_id` (empty means the hired provider); a provider talks for themselves |
 | `GET /v1/chats`, `GET /v1/chats/unread` | Your chats, latest first; unread counts in total and per job |
 | `GET /v1/chats/{id}/messages?before=` | 50 messages, oldest first, with `has_more`; pass the oldest ID to load earlier ones |
-| `POST /v1/chats/{id}/messages` | Send `kind` `text`, `photo`, `voice`, `location` or `call`, with a `client_id` so retries are stored once |
+| `POST /v1/chats/{id}/messages` | Send `kind` `text`, `photo`, `voice`, `location` or `call`, with a `client_id` so retries are stored once, and `reply_to` (a message ID) to answer an earlier message |
 | `POST /v1/chats/{id}/files?kind=photo` or `?kind=voice&duration_ms=` | Upload a photo or voice note (raw body, 5 MB) before sending it |
 | `PATCH` and `DELETE /v1/chats/{id}/messages/{mid}` | Edit or delete your own message within 5 minutes |
+| `PUT` and `DELETE /v1/chats/{id}/messages/{mid}/reaction` | React with `{"emoji": "👍"}` (one of the six in `GET /v1/chats/settings`), or take your reaction away |
 | `POST /v1/chats/{id}/read` | Mark the chat read; the other side sees a second tick |
 | `POST /v1/chats/{id}/messages/{mid}/report` and `/translate` | Report a message you received; translate one to `en` or `ne` |
 | `PUT` and `DELETE /v1/chats/{id}/block`, `/mute` | Block or unblock the other person; turn the chat's notifications off or on |
@@ -105,6 +114,13 @@ Send `Authorization: Bearer <access_token>` on everything except the first three
 | `PUT` and `DELETE /v1/me/favorites/{id}` | Save a provider, or remove them |
 | `POST /v1/me/favorites/{id}/chat` | Open your direct chat with a saved provider |
 | `GET /v1/me/past-work` | Per provider: your finished jobs with them and the latest one, for booking again |
+| `GET /v1/me/favorites/status` | Per saved provider: `state` (`free`, `busy` or `away`) and whether you are `watching` |
+| `PUT` and `DELETE /v1/me/favorites/{id}/watch` | Ask to be told once when a saved provider is free, or stop asking |
+| `POST /v1/jobs/{id}/repeat` | Make a completed job a regular booking: `every` (`weekly`, `fortnightly`, `monthly`), `first_date`, `slot` |
+| `GET /v1/jobs/{id}/repeat` | The regular booking started from a job, if any |
+| `GET /v1/me/repeats` | Your regular bookings, soonest visit first |
+| `PATCH /v1/me/repeats/{id}` | Pause or restart with `paused` |
+| `POST /v1/me/repeats/{id}/skip`, `DELETE /v1/me/repeats/{id}` | Skip the next visit; stop the booking |
 | `GET /v1/providers/{id}` | A provider's public profile and reviews |
 | `PUT /v1/me/devices` | Register a push `token` and `platform` (`android` or `ios`) |
 | `DELETE /v1/me/devices` | Remove a push `token`; call before logout |
@@ -134,7 +150,7 @@ Admins cannot be suspended; remove admin access first.
 | Endpoint (all admin only) | Purpose |
 | --- | --- |
 | `GET /v1/admin/overview` | Counts, money, what needs attention, last 14 days |
-| `GET /v1/admin/users?q=&filter=&page=` | Search people. Filters: `providers`, `unverified`, `seekers`, `suspended`, `admins` |
+| `GET /v1/admin/users?q=&filter=&page=` | Search people. Filters: `providers`, `unverified`, `seekers`, `suspended`, `admins`, `police`, `selfies` |
 | `GET /v1/admin/users/{id}` | One person: profile, wallet, jobs, reviews, admin history |
 | `POST /v1/admin/users/{id}/suspend` and `/unsuspend` | Lock or unlock an account, with a `reason` |
 | `PUT /v1/admin/providers/{id}/verified` | Set the verified badge, with an optional `note` |
@@ -147,10 +163,80 @@ Admins cannot be suspended; remove admin access first.
 | `GET /v1/admin/money` | Where the money sits, and a check that the books balance |
 | `GET /v1/admin/reports?from=&to=` | Daily activity, services and top providers (Nepal days, up to a year) |
 | `GET /v1/admin/reports.csv?from=&to=` | The daily report as a spreadsheet |
+| `GET /v1/admin/demand?days=&category=` | Requests on a map in squares of about 2 km, and where nobody was found (1 to 365 days) |
+| `GET /v1/admin/storage` | Database size against `DB_LIMIT_GB`, and files still waiting to move to the file store |
 | `GET /v1/admin/actions?target=&page=` | The audit log |
 
 Admin pages show chat messages so staff can decide disputes. The privacy policy
 must say so before launch.
+
+**Fraud alerts.** Once an hour the server looks for three patterns and raises
+an automatic flag in the Safety queue, at most once per person per pattern
+and period:
+
+- 3 or more hired jobs cancelled by the same person in 30 days;
+- 3 or more disputes involving the same person in 60 days;
+- 3 or more accounts signed in on the same phone in 90 days, or any account
+  sharing a phone with a suspended one.
+
+The app sends a random install ID as `X-Device-ID` when logging in and
+refreshing; it is kept in `device_logins` for 180 days after the last sign-in
+and deleted with the account. A person's admin page lists the other accounts
+seen on their phones as `linked_accounts`.
+
+**Demand map.** Shows where people asked for help in the period, in squares of
+about 2 km named by their commonest address. Squares where requests reached no
+provider, or ended with nobody hired, come first: that is where to recruit.
+
+
+## File storage
+
+Photos, ID documents, chat photos and voice notes, and job videos are kept in
+the database unless a file store is set up. Set one up before the database
+nears its size limit (`DB_LIMIT_GB`, default 10; the admin overview shows how
+full it is).
+
+- **S3-compatible storage**, such as Cloudflare R2: set `FILES_S3_ENDPOINT`
+  (for R2, `<account id>.r2.cloudflarestorage.com`), `FILES_S3_BUCKET`,
+  `FILES_S3_ACCESS_KEY` and `FILES_S3_SECRET_KEY`. `FILES_S3_REGION` defaults
+  to `auto`. The server checks the bucket at start-up. Keep the bucket
+  private: files are only ever served through the API, which checks who may
+  see them.
+- **A folder on the server**: set `FILES_DIR`. Only for a single server whose
+  disk is backed up.
+
+New uploads then go to the store. Files already in the database move out in
+the background, a few at a time, and each is removed from the database only
+once the store has it. Once an hour the server also deletes stored files whose
+record is gone (deleted photos, unsent chat files, deleted accounts), once
+they are an hour old. Do not remove the store settings after files have moved:
+the database no longer has them. `cmd/backup` copies the database only, so
+back up the bucket as well.
+
+## Google and Apple sign-in
+
+Accounts belong to phone numbers. The first time someone signs in with Google
+or Apple, `POST /v1/auth/social` returns a `link_token`; the app then asks for
+their mobile number and sends the token with the code to
+`/v1/auth/otp/verify`. That links the Google or Apple account to the number
+(a new account or an existing one), and from then on the button alone signs
+them in. A number can have one Google and one Apple account; a Google or
+Apple account signs in to one number only.
+
+- **Google**: create OAuth client IDs for Web, Android (with the app's signing
+  certificate SHA-1) and iOS in Google Cloud. Set
+  `GOOGLE_CLIENT_IDS=<web>,<android>,<ios>`, web first: the apps ask Google
+  for tokens meant for the web client. For the iPhone app, add `GIDClientID`
+  (the iOS client ID) and its reversed form as a URL scheme to
+  `ios/Runner/Info.plist`.
+- **Apple** (iPhone, iPad and Mac only): turn on the Sign in with Apple
+  capability for the app in Xcode, and set `APPLE_CLIENT_IDS` to the bundle
+  ID.
+
+ID tokens are checked against Google's and Apple's published keys, issuer,
+audience and expiry. The buttons appear only when the server has the IDs.
+
+
 ## Provider tools
 
 **Identity check.** A provider uploads photos of both sides of their
@@ -159,6 +245,20 @@ then sends them for checking. An admin approves, which grants the Verified
 badge, or rejects with a reason the provider sees. Documents can only be read
 by their owner and admins. Changing a card photo after a decision clears the
 check and the badge, so a badge can't outlive the documents behind it.
+
+**Police badge.** A police clearance report (photo or PDF) is checked on its
+own. The admin enters the date printed on it, which can be at most a year old,
+and the "Police checked" badge on the public profile (`police_checked`) lasts a
+year from that date. The provider is reminded 30 days before it ends and told
+when it has. Sending a new report never touches the identity check; the old
+report keeps the badge on until the new one is decided.
+
+**Selfie re-check.** Every 90 to 120 days, at a random point, a verified
+provider is asked for a fresh selfie and has 7 days to send it, with a reminder
+2 days before. If it doesn't come, the Verified badge is paused and they can't
+bid or take jobs (`selfie_required`) until it is sent and approved. An admin
+compares it with the card and the first selfie; refusing also pauses the badge.
+The background check runs every 10 minutes.
 
 **Earnings and withdrawals.** Only verified providers can withdraw, at least
 Rs 100, with one request waiting at a time. The money leaves the wallet at once
@@ -170,20 +270,47 @@ reference, or refuses and the money returns to the wallet.
 booked for a set time are only offered to providers who work then; jobs wanted
 as soon as possible reach everyone online. No schedule means any time.
 
+**Calendar.** A provider can be booked for one job per date and time window.
+Bidding on a job at a time they are already booked for (`time_clash`), taking
+a Book now job then, a customer accepting their bid, or a customer moving a
+hired job onto it (`provider_booked`) are all refused. Booking writes to the
+provider's record inside the same transaction, so two bookings at once can't
+both win. Jobs wanted as soon as possible have no time, so they never clash.
+
+**Saved quotes.** Up to 20 prices with a name, a service (or any), whether
+parts are included and a note. The app offers the ones for the job's service
+when bidding, and fills the bid from one tap.
+
+**Monthly statement.** A PDF of the payments released to the provider in a
+month, Nepal time, with the platform fee on each, and the withdrawals sent to
+them. It is built from the same ledger entries as the earnings screen. A phone
+browser can't send the login token, so the app asks for a link signed with
+`JWT_SECRET` that works for 10 minutes. The fonts are Poppins (OFL), embedded
+in the binary. fpdf doesn't shape text, so the server moves each "ि" before
+its consonant itself; conjuncts in Devanagari names print with a visible virama.
+
 **Past work.** Up to 12 photos with captions, shown on the provider's profile.
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET`, `POST /v1/me/documents?kind=&label=` | List or upload a document (raw body, 5 MB). Kinds: `citizenship_front`, `citizenship_back`, `certificate` |
+| `GET`, `POST /v1/me/documents?kind=&label=` | List or upload a document (raw body, 5 MB). Kinds: `citizenship_front`, `citizenship_back`, `selfie_with_card`, `certificate`, `police_clearance` |
 | `GET`, `DELETE /v1/me/documents/{id}` | Read or remove your document |
 | `POST /v1/me/verification` | Send your documents for checking |
+| `POST /v1/me/selfie-check` | Send the fresh selfie that was asked for (raw image body) |
 | `GET /v1/me/earnings` | Balance, money on hold, monthly totals, paid jobs and withdrawals |
 | `POST /v1/me/withdrawals` | Ask to withdraw `amount_paisa` to a `destination` (`bank`, `esewa` or `khalti`) |
 | `PUT`, `DELETE /v1/me/availability` | Set `weekly` slots and `days_off`, or clear them |
+| `GET /v1/me/calendar` | Jobs you are booked for from today on, as-soon-as-possible jobs first |
+| `GET`, `POST /v1/me/quote-templates` | List or add a saved quote: `title`, `amount_paisa`, optional `category_id`, `parts_included`, `note` |
+| `PUT`, `DELETE /v1/me/quote-templates/{id}` | Change or delete a saved quote |
+| `GET /v1/me/earnings/statement-link?month=YYYY-MM` | A 10-minute `path` to the month's PDF statement (last 36 months) |
+| `GET /v1/statements/{month}?u=&exp=&sig=` | The PDF, for whoever has the signed link |
 | `POST /v1/me/gallery?caption=`, `DELETE /v1/me/gallery/{id}` | Add or remove a past-work photo |
 | `GET /v1/providers/{id}/gallery` and `/gallery/{photoID}` | A provider's photos |
 | `GET /v1/admin/users/{id}/documents`, `GET /v1/admin/documents/{docID}` | Admins read documents |
 | `POST /v1/admin/users/{id}/verification` | Admins `approve` a check, or reject it with a `reason` |
+| `POST /v1/admin/users/{id}/police-check` | Admins `approve` a police report with the `issued_on` date (YYYY-MM-DD), or refuse it with a `reason` |
+| `POST /v1/admin/users/{id}/selfie-check` | Admins `approve` a fresh selfie, or refuse it with a `reason` |
 | `GET /v1/admin/withdrawals?status=` | Withdrawal requests |
 | `POST /v1/admin/withdrawals/{id}/pay` and `/refuse` | Record as sent with the reference, or refuse with a reason, as `note` |
 
@@ -205,6 +332,12 @@ outside the app, raises an automatic flag once per sign, sender and job.
 Messages are never blocked. Admins review flags on the Safety page and record
 what they did. A person's admin page shows their flags, disputes and
 cancellations.
+
+**Private customer ratings.** After a job ends, the provider can rate the
+customer once, with problem tags (`no_show`, `different_job`, `rude`, `unsafe`,
+`off_platform`). The customer never sees these. A rating marked `unsafe`, or
+problems reported by 2 different providers within 180 days, raises a
+`customer_ratings` flag. Admins see the ratings on the person's page.
 
 **Catalogue and settings.** The service list lives in the `catalog` document,
 saved from the built-in list on first run. Admins can edit, hide or add
@@ -272,12 +405,42 @@ with the history kept. Blocking also removes the provider from the saved
 list. `GET /v1/me/past-work` gives, per provider, the last finished job, so
 the app can offer "Book again" with the same details.
 
+**Free now.** The saved list shows whether each provider is free (online,
+verified and not working on a job due today), busy or away. A customer can ask
+to be told when a busy or away provider is free: the check runs when the
+provider comes online and when their job ends, sends one notification, and
+the request lapses after 7 days. Location is not used, since providers only
+share it during a job.
+
+**Regular bookings.** A customer can turn a completed job into a weekly,
+fortnightly or monthly booking. Two days before each visit, at 9 am Nepal
+time, it is posted as an ordinary job for the chosen time, with the previous
+provider asked directly (or everyone nearby if they no longer can be). The
+customer still accepts a bid each time, so no money moves without them. A
+monthly booking on the 31st falls on the last day of shorter months. If a
+visit can't be posted, the booking pauses and the customer is told why.
+
+**Ranks.** Profiles and bids carry a `rank`: `new` below 5 finished jobs;
+`trusted` for verified providers with 5+ jobs, 3+ reviews and 4.3 or more;
+`top_rated` for 25+ jobs, 10+ reviews and 4.7 or more. Others get none.
+
 **Live connection.** The app asks for a one-minute ticket, then opens
 `/v1/realtime?ticket=…`, so its sign-in token never appears in a URL. The
 server sends `chat.message`, `chat.updated`, `chat.read`, `chat.typing`,
-`chat.changed`, `call` and `support.message` events. The app sends `ping`
+`chat.changed`, `presence`, `call` and `support.message` events. The app sends `ping`
 every 25 seconds, `view` with the chat on screen (no notifications are sent
-about it), `typing`, and `call` set-up messages. Events pass between server
+about it), `typing`, and `call` set-up messages. While a chat is on screen
+the app gets `presence` (`user_id`, `online`) for the other person: at once
+when they open or close the app, and again with every heartbeat. A closed or
+blocked chat gets none.
+
+**Replies and reactions.** A reply carries a copy of the message it answers
+(`reply_to`: its ID, sender, kind and shortened text), so it reads the same
+after older messages scroll away. Editing the original updates the copy and
+deleting it marks it deleted. Each person can put one of six reactions on a
+message. A reaction arrives as `chat.updated`, sends no notification, and
+goes when the message is deleted. Both follow the chat's rules: a closed or
+blocked chat takes neither. Events pass between server
 instances through Redis, so several API servers can run side by side. After
 reconnecting, the app reloads, so a missed event only costs a moment.
 
@@ -289,12 +452,16 @@ admin page for deciding disputes.
 customer's open jobs, and keeps them out of each other's future jobs. A job
 already under way carries on.
 
-**Calls** happen in the app over WebRTC. The phones connect directly; the
-server only passes on set-up messages, so it never hears the call and nobody
-sees a phone number. Public STUN servers work on most networks. For phones on
-strict mobile networks, set `TURN_URLS` (comma-separated), `TURN_USERNAME` and
-`TURN_PASSWORD` for a TURN relay. A call to someone without the app open sends
-them a push notification; the call only rings while the app is open.
+**Calls** happen in the app over WebRTC, by voice or with video. The phones
+connect directly; the server only passes on set-up messages, so it never hears
+or sees the call and nobody sees a phone number. Every call carries a video
+channel with both cameras off until someone turns theirs on; the `camera`
+message tells the other side. An offer with `video: true` is a video call, and
+the person called can answer by voice or with video. Public STUN servers work
+on most networks. For phones on strict mobile networks, set `TURN_URLS`
+(comma-separated), `TURN_USERNAME` and `TURN_PASSWORD` for a TURN relay. A new
+call also sends a data-only `call.ring` push (with `video: 1` for video calls),
+so a closed phone rings on its own call screen.
 
 **Translation** is off until `TRANSLATE_ENABLED=1`. It uses Google Cloud
 Translation with the Firebase service account, so enable the Cloud
@@ -307,7 +474,7 @@ live connection only if listed in `WEB_ORIGINS` (comma-separated hosts). The
 
 ## Notifications
 
-Messages are written to the `notifications` collection in the same transaction as the change they describe, then a worker delivers them every 5 seconds. Delivery is at-least-once, so the app should ignore a repeated `notification_id`.
+Messages are written to the `notifications` collection in the same transaction as the change they describe, then a worker delivers them every 5 seconds. Once that transaction is saved, the person's open apps also get a `notify` event (`type`, `job_id`) on the live connection, and reload the job, bids, inbox or wallet it is about. Delivery is at-least-once, so the app should ignore a repeated `notification_id`.
 
 - **Ordinary messages** (new bids, job broadcasts, work started) go by push. If that fails they stay in the inbox.
 - **Critical messages** (bid won, completion warning, auto-release reminder, disputes, cancellations of assigned jobs, escrow decisions) fall back to SMS when the user has no working device, or after 4 failed push attempts.
@@ -336,6 +503,34 @@ $env:SPARROW_LIVE_TEST = "1"
 go test ./internal/sms/ -run TestSparrowLive -v
 ```
 
+## Payments (eSewa and Khalti)
+
+The app starts a top-up, the server records it as pending and returns a link,
+and the payer pays on eSewa's or Khalti's own page. The gateway sends them back
+to `/v1/pay/{id}/return`. The server then asks the gateway itself whether the
+payment went through, and only then credits the wallet. Whatever the browser
+brings back is ignored. Marking the top-up paid and crediting happen in one
+transaction, so a top-up is never credited twice. A payer who never comes back
+is still credited: the app keeps asking, and the server checks with the gateway
+again every 15 seconds while the top-up is pending.
+
+Website payers land back on their wallet at `APP_URL`. App payers see a short
+page telling them to go back to the app, which checks when it comes to the
+front.
+
+| Setting | Meaning |
+| --- | --- |
+| `ESEWA_PRODUCT_CODE`, `ESEWA_SECRET_KEY` | eSewa merchant details. Unset in development means eSewa's public test merchant (`EPAYTEST`), which moves no money |
+| `ESEWA_LIVE=1` | Use the real eSewa instead of its test site |
+| `KHALTI_SECRET_KEY` | Khalti secret key. Khalti is offered only when this is set. Test keys come from test-admin.khalti.com |
+| `KHALTI_LIVE=1` | Use the real Khalti instead of its test site |
+| `API_URL` | This server's public address, for the links gateways send payers back to. Unset means the address each request came in on |
+| `APP_URL` | The web app, where website payers land after paying. Defaults to `SITE_URL`, or `http://localhost:5050` in development |
+
+eSewa's test payer is `9806800001` (password `Nepal@123`, MPIN `1122`, token
+`123456`). Khalti's test wallets are `9800000000` to `9800000005` (MPIN `1111`,
+code `987654`).
+
 ## Design notes
 
 - **MongoDB replaces the spec's PostGIS and relational schema.** Locations use `2dsphere` indexes, and foreign keys are enforced in code.
@@ -347,11 +542,8 @@ go test ./internal/sms/ -run TestSparrowLive -v
 
 ## Not built yet
 
-- eSewa and Khalti top-ups, and automatic payouts (admins send withdrawals by hand)
-- Live updates for bids and job status (chat and support are live; the rest refresh on screen)
-- Ringing for calls while the app is closed (it needs CallKit on iPhones and a phone-call service on Android)
+- Automatic payouts (admins send withdrawals by hand)
 - Free-text request parsing (clients send `category_id` directly)
-- Google and Apple sign-in
 - Tagging cancellations `VALID` or `INVALID`, the three-strike penalties and broadcast de-prioritization
 
 The server refuses to start unless `APP_ENV=development`, because the stubs above are unsafe in production.

@@ -246,3 +246,12 @@ void reloadOnLive(Ref ref, bool Function(RealtimeEvent event) when) {
     pending = Timer(const Duration(milliseconds: 400), ref.invalidateSelf);
   });
 }
+
+/// The server's "notify" event: a notification was just saved for this
+/// person. [jobId], when given, limits it to notifications about that job.
+bool isNotice(RealtimeEvent event, {String? jobId, bool aboutAJob = false}) {
+  if (event.type != 'notify') return false;
+  final about = event.data['job_id'] as String? ?? '';
+  if (jobId != null) return about == jobId;
+  return !aboutAJob || about.isNotEmpty;
+}

@@ -22,6 +22,7 @@ import (
 
 	"subidha360/backend/internal/apperr"
 	"subidha360/backend/internal/auth"
+	"subidha360/backend/internal/platform/filestore"
 	"subidha360/backend/internal/platform/httpx"
 	"subidha360/backend/internal/platform/mongodb"
 )
@@ -65,9 +66,8 @@ func (s *Service) AddVideo(ctx context.Context, seekerID, id string, data []byte
 	videoID := uuid.NewString()
 	// The file is too large for a transaction, so it is stored first and
 	// removed again if the job refuses it.
-	opts := options.GridFSUpload().SetMetadata(bson.M{"job_id": id, "type": kind})
-	if err := s.videos.UploadFromStreamWithID(ctx, videoID, videoID, bytes.NewReader(data), opts); err != nil {
-		return "", fmt.Errorf("store video: %w", err)
+	if err := s.storeVideo(ctx, id, videoID, kind, data); err != nil {
+		return "", err
 	}
 	err := mongodb.Tx(ctx, s.client, func(ctx context.Context) error {
 		if _, err := s.seekerJob(ctx, seekerID, id); err != nil {
@@ -87,7 +87,7 @@ func (s *Service) AddVideo(ctx context.Context, seekerID, id string, data []byte
 		return nil
 	})
 	if err != nil {
-		if delErr := s.videos.Delete(context.WithoutCancel(ctx), videoID); delErr != nil {
+		if delErr := s.removeVideo(context.WithoutCancel(ctx), videoID); delErr != nil {
 			return "", errors.Join(err, fmt.Errorf("remove refused video: %w", delErr))
 		}
 		return "", err
@@ -113,10 +113,68 @@ func (s *Service) DeleteVideo(ctx context.Context, seekerID, id, videoID string)
 	if err != nil {
 		return err
 	}
+	return s.removeVideo(ctx, videoID)
+}
+
+// storeVideo keeps a clip in the file store, or in GridFS when there is none.
+func (s *Service) storeVideo(ctx context.Context, jobID, videoID, kind string, data []byte) error {
+	if s.videoFiles.Store != nil {
+		return s.videoFiles.Store.Put(ctx, s.videoFiles.Key(videoID), kind, data)
+	}
+	opts := options.GridFSUpload().SetMetadata(bson.M{"job_id": jobID, "type": kind})
+	if err := s.videos.UploadFromStreamWithID(ctx, videoID, videoID, bytes.NewReader(data), opts); err != nil {
+		return fmt.Errorf("store video: %w", err)
+	}
+	return nil
+}
+
+// removeVideo deletes a clip from wherever it is kept.
+func (s *Service) removeVideo(ctx context.Context, videoID string) error {
+	if s.videoFiles.Store != nil {
+		if err := s.videoFiles.Store.Delete(ctx, s.videoFiles.Key(videoID)); err != nil {
+			return err
+		}
+	}
 	if err := s.videos.Delete(ctx, videoID); err != nil && !errors.Is(err, mongo.ErrFileNotFound) {
 		return fmt.Errorf("delete video: %w", err)
 	}
 	return nil
+}
+
+// openVideo finds a clip in the file store, then in GridFS, where clips
+// uploaded before the store was set up wait to be moved.
+func (s *Service) openVideo(ctx context.Context, videoID string) (kind string, modified time.Time, data io.ReadSeeker, closer io.Closer, err error) {
+	if s.videoFiles.Store != nil {
+		o, err := s.videoFiles.Store.Open(ctx, s.videoFiles.Key(videoID))
+		if err == nil {
+			head := make([]byte, 12)
+			n, _ := io.ReadFull(o, head)
+			if _, err := o.Seek(0, io.SeekStart); err != nil {
+				o.Close()
+				return "", time.Time{}, nil, nil, fmt.Errorf("read video: %w", err)
+			}
+			return videoType(head[:n]), o.Info().Modified, o, o, nil
+		}
+		if !errors.Is(err, filestore.ErrNotFound) {
+			return "", time.Time{}, nil, nil, fmt.Errorf("open video: %w", err)
+		}
+	}
+	stream, err := s.videos.OpenDownloadStream(ctx, videoID)
+	if errors.Is(err, mongo.ErrFileNotFound) {
+		return "", time.Time{}, nil, nil, errVideoNotFound
+	}
+	if err != nil {
+		return "", time.Time{}, nil, nil, fmt.Errorf("open video: %w", err)
+	}
+	defer stream.Close()
+	// Clips are small enough to hold in memory, which makes seeking simple.
+	all, err := io.ReadAll(stream)
+	if err != nil {
+		return "", time.Time{}, nil, nil, fmt.Errorf("read video: %w", err)
+	}
+	file := stream.GetFile()
+	kind, _ = file.Metadata.Lookup("type").StringValueOK()
+	return kind, file.UploadDate, bytes.NewReader(all), io.NopCloser(nil), nil
 }
 
 // VideoLink gives anyone who may see the job a short-lived link to play one
@@ -194,27 +252,15 @@ func (s *Service) handleStreamVideo(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, apperr.Forbidden("invalid_link", "this video link has expired; open the job again"))
 		return
 	}
-	stream, err := s.videos.OpenDownloadStream(r.Context(), videoID)
-	if errors.Is(err, mongo.ErrFileNotFound) {
-		httpx.Error(w, errVideoNotFound)
-		return
-	}
+	kind, modified, data, closer, err := s.openVideo(r.Context(), videoID)
 	if err != nil {
-		httpx.Error(w, fmt.Errorf("open video: %w", err))
+		httpx.Error(w, err)
 		return
 	}
-	defer stream.Close()
-	// Clips are small enough to hold in memory, which makes seeking simple.
-	data, err := io.ReadAll(stream)
-	if err != nil {
-		httpx.Error(w, fmt.Errorf("read video: %w", err))
-		return
-	}
-	file := stream.GetFile()
-	kind, _ := file.Metadata.Lookup("type").StringValueOK()
+	defer closer.Close()
 	h := w.Header()
 	h.Set("Content-Type", kind)
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Cache-Control", "private, max-age=900")
-	http.ServeContent(w, r, "", file.UploadDate, bytes.NewReader(data))
+	http.ServeContent(w, r, "", modified, data)
 }

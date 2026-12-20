@@ -9,7 +9,7 @@
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Record voice messages, sound in videos of a problem, and talk to your customer or provider in app calls.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Take photos and videos of a problem for providers to see, and photos to send in chat.</string>
+	<string>Take photos and videos of a problem for providers to see, send photos in chat, and show the problem on video calls.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

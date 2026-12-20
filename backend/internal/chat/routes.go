@@ -24,6 +24,8 @@ func (s *Service) Routes(mux *http.ServeMux, a *auth.Service) {
 	mux.Handle("POST /v1/chats/{id}/messages", a.Require(s.handleSend))
 	mux.Handle("PATCH /v1/chats/{id}/messages/{mid}", a.Require(s.handleEdit))
 	mux.Handle("DELETE /v1/chats/{id}/messages/{mid}", a.Require(s.handleDelete))
+	mux.Handle("PUT /v1/chats/{id}/messages/{mid}/reaction", a.Require(s.handleReact))
+	mux.Handle("DELETE /v1/chats/{id}/messages/{mid}/reaction", a.Require(s.handleReact))
 	mux.Handle("POST /v1/chats/{id}/messages/{mid}/report", a.Require(s.handleReport))
 	mux.Handle("POST /v1/chats/{id}/messages/{mid}/translate", a.Require(s.handleTranslate))
 	mux.Handle("POST /v1/chats/{id}/files", a.Require(s.handleUpload))
@@ -128,6 +130,30 @@ func (s *Service) handleEdit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	m, err := s.Edit(r.Context(), auth.UserID(r.Context()), r.PathValue("id"), r.PathValue("mid"), req.Body)
+	if err != nil {
+		httpx.Error(w, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, m)
+}
+
+// handleReact sets a reaction with PUT {"emoji": "👍"} and removes it with
+// DELETE.
+func (s *Service) handleReact(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Emoji string `json:"emoji"`
+	}
+	if r.Method == http.MethodPut {
+		if err := httpx.Decode(w, r, &req); err != nil {
+			httpx.Error(w, err)
+			return
+		}
+		if req.Emoji == "" {
+			httpx.Error(w, apperr.BadRequest("invalid_reaction", "pick one of the offered reactions"))
+			return
+		}
+	}
+	m, err := s.React(r.Context(), auth.UserID(r.Context()), r.PathValue("id"), r.PathValue("mid"), req.Emoji)
 	if err != nil {
 		httpx.Error(w, err)
 		return

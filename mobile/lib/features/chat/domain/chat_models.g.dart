@@ -33,12 +33,31 @@ Map<String, dynamic> _$ChatPointToJson(_ChatPoint instance) =>
 _ChatCall _$ChatCallFromJson(Map<String, dynamic> json) => _ChatCall(
   durationS: (json['duration_s'] as num?)?.toInt() ?? 0,
   outcome: json['outcome'] as String? ?? 'answered',
+  video: json['video'] as bool? ?? false,
 );
 
 Map<String, dynamic> _$ChatCallToJson(_ChatCall instance) => <String, dynamic>{
   'duration_s': instance.durationS,
   'outcome': instance.outcome,
+  'video': instance.video,
 };
+
+_ChatQuote _$ChatQuoteFromJson(Map<String, dynamic> json) => _ChatQuote(
+  id: json['id'] as String,
+  senderId: json['sender_id'] as String? ?? '',
+  kind: json['kind'] as String? ?? MessageKind.text,
+  text: json['text'] as String? ?? '',
+  deleted: json['deleted'] as bool? ?? false,
+);
+
+Map<String, dynamic> _$ChatQuoteToJson(_ChatQuote instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'sender_id': instance.senderId,
+      'kind': instance.kind,
+      'text': instance.text,
+      'deleted': instance.deleted,
+    };
 
 _ChatMessage _$ChatMessageFromJson(Map<String, dynamic> json) => _ChatMessage(
   id: json['id'] as String,
@@ -57,6 +76,14 @@ _ChatMessage _$ChatMessageFromJson(Map<String, dynamic> json) => _ChatMessage(
   callInfo: json['call'] == null
       ? null
       : ChatCall.fromJson(json['call'] as Map<String, dynamic>),
+  replyTo: json['reply_to'] == null
+      ? null
+      : ChatQuote.fromJson(json['reply_to'] as Map<String, dynamic>),
+  reactions:
+      (json['reactions'] as Map<String, dynamic>?)?.map(
+        (k, e) => MapEntry(k, e as String),
+      ) ??
+      const <String, String>{},
   clientId: json['client_id'] as String?,
   editedAt: json['edited_at'] == null
       ? null
@@ -79,6 +106,8 @@ Map<String, dynamic> _$ChatMessageToJson(_ChatMessage instance) =>
       'attachment': instance.attachment?.toJson(),
       'location': instance.location?.toJson(),
       'call': instance.callInfo?.toJson(),
+      'reply_to': instance.replyTo?.toJson(),
+      'reactions': instance.reactions,
       'client_id': instance.clientId,
       'edited_at': instance.editedAt?.toIso8601String(),
       'deleted_at': instance.deletedAt?.toIso8601String(),
@@ -214,6 +243,11 @@ _ChatSettings _$ChatSettingsFromJson(Map<String, dynamic> json) =>
           const <IceServer>[],
       editWindowSeconds: (json['edit_window_s'] as num?)?.toInt() ?? 300,
       maxVoiceSeconds: (json['max_voice_s'] as num?)?.toInt() ?? 120,
+      reactions:
+          (json['reactions'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+          defaultReactions,
     );
 
 Map<String, dynamic> _$ChatSettingsToJson(_ChatSettings instance) =>
@@ -222,4 +256,5 @@ Map<String, dynamic> _$ChatSettingsToJson(_ChatSettings instance) =>
       'ice_servers': instance.iceServers.map((e) => e.toJson()).toList(),
       'edit_window_s': instance.editWindowSeconds,
       'max_voice_s': instance.maxVoiceSeconds,
+      'reactions': instance.reactions,
     };

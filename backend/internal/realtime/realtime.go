@@ -1,6 +1,7 @@
 // Package realtime keeps one WebSocket open to each signed-in app, so chat
-// messages, seen ticks, typing and call set-up arrive at once instead of on
-// the next poll.
+// messages, seen ticks, typing, call set-up and notice of job changes (new
+// bids, new jobs nearby, work started) arrive at once instead of on the next
+// poll.
 //
 // Events go through Redis publish/subscribe, so a user connected to one server
 // instance still hears about a change made on another. Delivery is best
@@ -16,6 +17,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"sync"
 	"time"
 
@@ -65,6 +67,12 @@ type Incoming struct {
 // typing and call signals.
 type Handler interface {
 	HandleClient(ctx context.Context, userID string, in Incoming) error
+}
+
+// ViewHandler is told which conversation an app has on screen: when it opens,
+// and again with each heartbeat while it stays open.
+type ViewHandler interface {
+	Viewing(ctx context.Context, userID, conv string)
 }
 
 type envelope struct {
@@ -230,7 +238,13 @@ func (h *Hub) Online(ctx context.Context, userID string) bool {
 }
 
 func (h *Hub) markOnline(ctx context.Context, userID string) {
-	if err := h.rdb.Set(ctx, onlineKey(userID), 1, viewTTL).Err(); err != nil {
+	_, err := h.rdb.SetArgs(ctx, onlineKey(userID), 1, redis.SetArgs{TTL: viewTTL, Get: true}).Result()
+	if errors.Is(err, redis.Nil) {
+		// Nothing was there before: the user just came online.
+		h.announce(ctx, userID, true)
+		return
+	}
+	if err != nil {
 		slog.Warn("mark online", "err", err)
 	}
 }
@@ -241,7 +255,48 @@ func (h *Hub) markOffline(userID string) {
 	if h.Connected(userID) {
 		return
 	}
-	h.rdb.Del(context.Background(), onlineKey(userID))
+	ctx := context.Background()
+	if n, err := h.rdb.Del(ctx, onlineKey(userID)).Result(); err == nil && n > 0 {
+		h.announce(ctx, userID, false)
+	}
+}
+
+func (h *Hub) viewing(ctx context.Context, userID, conv string) {
+	if v, ok := h.handler.(ViewHandler); ok {
+		v.Viewing(ctx, userID, conv)
+	}
+}
+
+func watchKey(userID string) string { return "rt:watch:" + userID }
+
+// Watch asks for "presence" events about target to reach watcher for the
+// next minute or so. Apps renew it with each heartbeat while a chat is open.
+func (h *Hub) Watch(ctx context.Context, watcher, target string) {
+	key := watchKey(target)
+	until := time.Now().Add(viewTTL)
+	pipe := h.rdb.Pipeline()
+	pipe.ZAdd(ctx, key, redis.Z{Score: float64(until.UnixMilli()), Member: watcher})
+	pipe.Expire(ctx, key, viewTTL)
+	if _, err := pipe.Exec(ctx); err != nil {
+		slog.Warn("watch presence", "err", err)
+	}
+}
+
+// PresenceEvent tells an app whether someone is online.
+func PresenceEvent(userID string, online bool) Event {
+	return Event{Type: "presence", Data: map[string]any{"user_id": userID, "online": online}}
+}
+
+// announce tells everyone watching a user that they came online or left.
+func (h *Hub) announce(ctx context.Context, userID string, online bool) {
+	key := watchKey(userID)
+	now := strconv.FormatInt(time.Now().UnixMilli(), 10)
+	h.rdb.ZRemRangeByScore(ctx, key, "-inf", now)
+	watchers, err := h.rdb.ZRange(ctx, key, 0, -1).Result()
+	if err != nil || len(watchers) == 0 {
+		return
+	}
+	h.Publish(ctx, PresenceEvent(userID, online), watchers...)
 }
 
 func ticketKey(t string) string { return "rt:ticket:" + t }
@@ -385,9 +440,13 @@ func (h *Hub) readLoop(ctx context.Context, conn *websocket.Conn, c *client) {
 			h.markOnline(ctx, c.userID)
 			if in.Conv != "" {
 				h.setViewing(ctx, c.userID, in.Conv)
+				h.viewing(ctx, c.userID, in.Conv)
 			}
 		case "view":
 			h.setViewing(ctx, c.userID, in.Conv)
+			if in.Conv != "" {
+				h.viewing(ctx, c.userID, in.Conv)
+			}
 		default:
 			if h.handler == nil {
 				continue

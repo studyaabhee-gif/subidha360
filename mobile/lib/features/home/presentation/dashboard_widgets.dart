@@ -86,14 +86,14 @@ class DashboardLayout extends StatelessWidget {
   }
 }
 
-/// A titled card section of a dashboard.
+/// A titled section of a dashboard, set straight on the page. What is inside
+/// brings its own cards where it needs them, such as each live job.
 class DashSection extends StatelessWidget {
   const DashSection({
     required this.title,
     required this.child,
     this.action,
     this.onAction,
-    this.padded = true,
     super.key,
   });
 
@@ -101,53 +101,25 @@ class DashSection extends StatelessWidget {
   final Widget child;
   final String? action;
   final VoidCallback? onAction;
-  final bool padded;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppTheme.gapLg),
-      child: Material(
-        color: context.colors.surface,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-          side: BorderSide(color: context.palette.line),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppTheme.gapLg,
-                AppTheme.gapMd,
-                AppTheme.gapSm,
-                AppTheme.gapXs,
-              ),
-              child: Row(
-                children: [
-                  Expanded(child: Text(title, style: context.text.titleMedium)),
-                  if (action != null)
-                    TextButton(onPressed: onAction, child: Text(action!))
-                  else
-                    const SizedBox(height: 48),
-                ],
-              ),
-            ),
-            if (padded)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppTheme.gapLg,
-                  0,
-                  AppTheme.gapLg,
-                  AppTheme.gapLg,
-                ),
-                child: child,
-              )
-            else
-              child,
-          ],
-        ),
+      padding: const EdgeInsets.only(bottom: AppTheme.gapXl),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(title, style: context.text.titleLarge)),
+              if (action != null)
+                TextButton(onPressed: onAction, child: Text(action!))
+              else
+                const SizedBox(height: 48),
+            ],
+          ),
+          child,
+        ],
       ),
     );
   }
@@ -158,7 +130,6 @@ class StatBox extends StatelessWidget {
   const StatBox({
     required this.label,
     required this.value,
-    this.icon,
     this.tone = Tone.brand,
     this.onTap,
     super.key,
@@ -166,55 +137,40 @@ class StatBox extends StatelessWidget {
 
   final String label;
   final String value;
-  final IconData? icon;
   final Tone tone;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final muted = context.palette.muted;
     // Only a figure that needs attention gets a colour.
-    final accent = tone == Tone.brand
-        ? muted
+    final colour = tone == Tone.brand
+        ? context.colors.onSurface
         : context.palette.tone(tone).foreground;
     return InkWell(
       onTap: onTap,
+      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppTheme.gapLg,
-          AppTheme.gapMd + 2,
-          AppTheme.gapMd,
-          AppTheme.gapLg,
-        ),
+        padding: const EdgeInsets.symmetric(vertical: AppTheme.gapSm),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                if (icon != null) ...[
-                  Icon(icon, size: 16, color: accent),
-                  const SizedBox(width: 6),
-                ],
-                Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.text.labelMedium!.copyWith(color: muted),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppTheme.gapSm),
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
               child: Text(
                 value,
                 style: context.text.headlineSmall!.copyWith(
-                  fontWeight: FontWeight.w700,
+                  color: colour,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
+              ),
+            ),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.text.bodySmall!.copyWith(
+                color: context.palette.muted,
               ),
             ),
           ],
@@ -224,8 +180,8 @@ class StatBox extends StatelessWidget {
   }
 }
 
-/// Figures in one panel, divided by hairlines, rather than a grid of
-/// separate boxes. Two across on phones, all in a row when there is room.
+/// Figures set in a line on the page, with no box around them: all in one
+/// row when there is room, otherwise two across.
 class StatRow extends StatelessWidget {
   const StatRow({required this.children, super.key});
 
@@ -233,55 +189,24 @@ class StatRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final line = context.palette.line;
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppTheme.gapLg),
-      child: Material(
-        color: context.colors.surface,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-          side: BorderSide(color: line),
-        ),
-        child: LayoutBuilder(
-          builder: (context, box) {
-            final columns = box.maxWidth >= 150.0 * children.length
-                ? children.length
-                : 2;
-            final rows = <List<Widget>>[
-              for (var i = 0; i < children.length; i += columns)
-                children.sublist(i, (i + columns).clamp(0, children.length)),
-            ];
-            return Column(
-              children: [
-                for (final (r, row) in rows.indexed) ...[
-                  if (r > 0) Divider(height: 1, thickness: 1, color: line),
-                  IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (final (c, cell) in row.indexed) ...[
-                          if (c > 0)
-                            VerticalDivider(
-                              width: 1,
-                              thickness: 1,
-                              color: line,
-                            ),
-                          Expanded(child: cell),
-                        ],
-                        // Keeps cells the same width when the last row is short.
-                        for (var c = row.length; c < columns; c++) ...[
-                          VerticalDivider(width: 1, thickness: 1, color: line),
-                          const Expanded(child: SizedBox()),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            );
-          },
-        ),
+      padding: const EdgeInsets.only(bottom: AppTheme.gapXl),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final columns = box.maxWidth >= 110.0 * children.length
+              ? children.length
+              : 2;
+          const gap = AppTheme.gapLg;
+          final width = (box.maxWidth - gap * (columns - 1)) / columns;
+          return Wrap(
+            spacing: gap,
+            runSpacing: AppTheme.gapXs,
+            children: [
+              for (final child in children)
+                SizedBox(width: width, child: child),
+            ],
+          );
+        },
       ),
     );
   }
@@ -298,9 +223,10 @@ class ActionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final g = guidanceFor(job, seeker: seeker, hasBid: true);
     return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: AppTheme.gapLg),
+      // Lines up with the section title above it.
+      contentPadding: EdgeInsets.zero,
       onTap: () => context.push('/jobs/${job.id}'),
-      leading: IconTile(icon: g.icon, tone: g.tone, size: 42),
+      leading: Icon(g.icon, color: context.palette.tone(g.tone).foreground),
       title: Text(g.title, style: context.text.titleSmall),
       subtitle: Text(
         '${job.description}\n${g.message}',

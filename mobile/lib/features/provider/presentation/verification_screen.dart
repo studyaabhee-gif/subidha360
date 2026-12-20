@@ -10,6 +10,7 @@ import '../../auth/providers/auth_controller.dart';
 import '../data/provider_api.dart';
 import '../domain/provider_models.dart';
 import 'provider_widgets.dart';
+import 'selfie_card.dart';
 
 /// Lets a provider send their citizenship card, a selfie holding it, the card
 /// details and any certificates for an identity check. Customers let
@@ -104,6 +105,8 @@ class _VerificationScreenState extends ConsumerState<VerificationScreen> {
       title: tr('Remove this document?'),
       message: doc.kind == DocumentKind.certificate
           ? tr('It will no longer be shown to our team.')
+          : doc.kind == DocumentKind.police
+          ? tr('The Police checked badge is removed with it.')
           : tr(
               'If you were verified, the badge is removed until a new check passes.',
             ),
@@ -143,7 +146,17 @@ class _VerificationScreenState extends ConsumerState<VerificationScreen> {
         ToolAsync(
           value: state,
           onRetry: _refresh,
-          builder: (s) => _StatusBanner(state: s),
+          builder: (s) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (s.selfie.showing) ...[
+                SelfieCard(state: s),
+                const SizedBox(height: AppTheme.gapMd),
+              ],
+              // A paused badge is explained by the selfie card above.
+              if (!s.selfie.paused) _StatusBanner(state: s),
+            ],
+          ),
         ),
         const SizedBox(height: AppTheme.gapLg),
         ToolAsync(
@@ -287,27 +300,39 @@ class _VerificationScreenState extends ConsumerState<VerificationScreen> {
                 SectionTitle(tr('Police clearance report (optional)')),
                 Text(
                   tr(
-                    'A character certificate from Nepal Police builds extra '
-                    'trust with customers.',
+                    'A police report from Nepal Police less than a year old '
+                    'earns a Police checked badge on your profile and bids.',
                   ),
                   style: muted,
                 ),
                 const SizedBox(height: AppTheme.gapSm),
+                if (s != null && (police != null || s.police.status.isNotEmpty))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppTheme.gapSm),
+                    child: _PoliceBanner(police: s.police),
+                  ),
                 if (police != null)
                   _DocRow(
                     doc: police,
                     title: tr('Police clearance report'),
-                    onDelete: locked || _busy ? null : () => _delete(police),
-                  )
-                else if (!locked)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: _busy ? null : _addPolice,
-                      icon: const Icon(Icons.add_rounded),
-                      label: Text(tr('Add the report')),
+                    onDelete: _busy ? null : () => _delete(police),
+                  ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: _busy ? null : _addPolice,
+                    icon: Icon(
+                      police == null
+                          ? Icons.add_rounded
+                          : Icons.upload_file_rounded,
+                    ),
+                    label: Text(
+                      police == null
+                          ? tr('Add the report')
+                          : tr('Upload a new report'),
                     ),
                   ),
+                ),
                 const SizedBox(height: AppTheme.gapXl),
                 SectionTitle(
                   tr('Skill certificates (optional)'),
@@ -334,7 +359,7 @@ class _VerificationScreenState extends ConsumerState<VerificationScreen> {
                   title: tr('Who sees these'),
                   message: tr(
                     'Only Subidha360 staff, to check who you are. Customers '
-                    'only see the Verified badge, never your documents.',
+                    'only see your badges, never your documents.',
                   ),
                 ),
                 const SizedBox(height: AppTheme.gapXl),
@@ -528,5 +553,59 @@ class _CardSlot extends ConsumerWidget {
         ),
       ),
     );
+  }
+}
+
+/// Where the police report stands, and when the badge runs out.
+class _PoliceBanner extends StatelessWidget {
+  const _PoliceBanner({required this.police});
+
+  final PoliceStatus police;
+
+  @override
+  Widget build(BuildContext context) {
+    final until = police.validUntil?.shortDate ?? '';
+    final (tone, icon, title, message) = switch (police.status) {
+      'PENDING' => (
+        Tone.info,
+        Icons.hourglass_top_rounded,
+        tr('Being checked'),
+        police.valid
+            ? tr('Your current badge stays on until {0}.', [until])
+            : tr('We usually check reports within one working day.'),
+      ),
+      'REJECTED' => (
+        Tone.danger,
+        Icons.error_outline_rounded,
+        tr('Report not accepted'),
+        police.valid
+            ? '${tr(police.reason)} ${tr('Your current badge stays on until {0}.', [until])}'
+            : '${tr(police.reason)} ${tr('Upload a new report.')}',
+      ),
+      _ when police.endingSoon => (
+        Tone.warning,
+        Icons.schedule_rounded,
+        tr('Renew your police report'),
+        tr(
+          'Your badge runs out on {0}. Get a new report from Nepal Police and upload it here.',
+          [until],
+        ),
+      ),
+      _ when police.valid => (
+        Tone.success,
+        Icons.local_police_rounded,
+        tr('Police checked'),
+        tr('Customers see the badge until {0}.', [until]),
+      ),
+      _ => (
+        Tone.warning,
+        Icons.history_rounded,
+        tr('Report out of date'),
+        tr(
+          'Your police report is more than a year old. Upload a new one to get the badge back.',
+        ),
+      ),
+    };
+    return InfoBanner(tone: tone, icon: icon, title: title, message: message);
   }
 }

@@ -19,6 +19,7 @@ import (
 	"subidha360/backend/internal/catalog"
 	"subidha360/backend/internal/geo"
 	"subidha360/backend/internal/notify"
+	"subidha360/backend/internal/platform/filestore"
 	"subidha360/backend/internal/platform/mongodb"
 	"subidha360/backend/internal/user"
 	"subidha360/backend/internal/wallet"
@@ -101,6 +102,8 @@ type Job struct {
 	PhotoIDs []string `bson:"photo_ids,omitempty" json:"photo_ids,omitempty"`
 	// VideoIDs are short clips of the problem, kept in the job_videos file store.
 	VideoIDs []string `bson:"video_ids,omitempty" json:"video_ids,omitempty"`
+	// RepeatID is the regular booking that posted this job, if any.
+	RepeatID string `bson:"repeat_id,omitempty" json:"repeat_id,omitempty"`
 	// RescheduleCount counts how often the seeker has moved the time.
 	RescheduleCount int `bson:"reschedule_count,omitempty" json:"reschedule_count"`
 	// ProviderLocation has its own route, so it never appears in job lists.
@@ -173,15 +176,50 @@ type Service struct {
 	jobs   *mongo.Collection
 	photos *mongo.Collection
 	videos *mongo.GridFSBucket
-	users  *user.Repo
-	ledger *wallet.Ledger
-	notify *notify.Service
-	bids   BidCloser
-	opts   Options
+	// photoFiles and videoFiles hold contents in a file store, when one is
+	// set up. Videos from before then stay in GridFS until moved.
+	photoFiles filestore.Files
+	videoFiles filestore.Files
+	users      *user.Repo
+	ledger     *wallet.Ledger
+	notify     *notify.Service
+	bids       BidCloser
+	opts       Options
+	// closed tells providers a job they were sent is no longer open, so it
+	// leaves their feeds at once.
+	closed func(ctx context.Context, jobID string, providerIDs []string)
+	// freed hears that a provider's job has ended, so customers waiting
+	// for them can be told they are free.
+	freed func(ctx context.Context, providerID string)
 }
 
 func NewService(client *mongo.Client, db *mongo.Database, users *user.Repo, ledger *wallet.Ledger, n *notify.Service, o Options) *Service {
-	return &Service{client: client, jobs: db.Collection(mongodb.Jobs), photos: db.Collection(mongodb.JobPhotos), videos: db.GridFSBucket(options.GridFSBucket().SetName(mongodb.JobVideos)), users: users, ledger: ledger, notify: n, opts: o}
+	return &Service{
+		client: client, jobs: db.Collection(mongodb.Jobs), photos: db.Collection(mongodb.JobPhotos),
+		videos:     db.GridFSBucket(options.GridFSBucket().SetName(mongodb.JobVideos)),
+		photoFiles: filestore.Files{Prefix: filestore.PrefixJobPhotos},
+		videoFiles: filestore.Files{Prefix: filestore.PrefixJobVideos},
+		users:      users, ledger: ledger, notify: n, opts: o,
+	}
+}
+
+// SetFileStore keeps new job photos and videos in store instead of the
+// database.
+func (s *Service) SetFileStore(store filestore.Store) {
+	s.photoFiles.Store = store
+	s.videoFiles.Store = store
+}
+
+// SetClosedAnnouncer sets how providers hear that a job they were sent was
+// taken, cancelled or expired. It is called once that change is saved.
+func (s *Service) SetClosedAnnouncer(f func(ctx context.Context, jobID string, providerIDs []string)) {
+	s.closed = f
+}
+
+// SetProviderFreed sets what runs once a job a provider was hired for ends
+// or stops for a dispute.
+func (s *Service) SetProviderFreed(f func(ctx context.Context, providerID string)) {
+	s.freed = f
 }
 
 // SetBidCloser completes wiring once the bid service exists.
@@ -200,6 +238,8 @@ type CreateInput struct {
 	PreferredProviderID string
 	// BookNow books the service at its fixed price instead of asking for bids.
 	BookNow bool
+	// RepeatID marks a job posted by a regular booking.
+	RepeatID string
 }
 
 // validateSchedule accepts an empty schedule, meaning as soon as possible. The
@@ -272,6 +312,7 @@ func (s *Service) Create(ctx context.Context, seekerID string, in CreateInput) (
 		EligibleProviderIDs: providers,
 		WindowEndsAt:        now.Add(s.opts.BidWindow),
 		FixedPrice:          price,
+		RepeatID:            in.RepeatID,
 		EscrowAmount:        price,
 		CreatedAt:           now,
 		UpdatedAt:           now,
@@ -495,14 +536,49 @@ func (s *Service) transition(ctx context.Context, filter bson.M, from []Status, 
 	if to != StatusAccepted && to != StatusInProgress {
 		ops["$unset"] = bson.M{"provider_location": ""}
 	}
-	res, err := s.jobs.UpdateOne(ctx, filter, ops)
+	var before struct {
+		ID       string   `bson:"_id"`
+		Eligible []string `bson:"eligible_provider_ids"`
+		Provider string   `bson:"provider_id"`
+	}
+	err := s.jobs.FindOneAndUpdate(ctx, filter, ops,
+		options.FindOneAndUpdate().SetProjection(bson.M{"eligible_provider_ids": 1, "provider_id": 1})).Decode(&before)
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		return errConflict
+	}
 	if err != nil {
 		return fmt.Errorf("update job: %w", err)
 	}
-	if res.MatchedCount == 0 {
-		return errConflict
+	if s.closed != nil && len(before.Eligible) > 0 && leavesFeed(from, to) {
+		announceCtx := context.WithoutCancel(ctx)
+		mongodb.AfterCommit(announceCtx, func() { s.closed(announceCtx, before.ID, before.Eligible) })
+	}
+	if s.freed != nil && before.Provider != "" && endsWork(from, to) {
+		freedCtx := context.WithoutCancel(ctx)
+		mongodb.AfterCommit(freedCtx, func() { s.freed(freedCtx, before.Provider) })
 	}
 	return nil
+}
+
+// endsWork says whether a move takes a hired provider off the job.
+func endsWork(from []Status, to Status) bool {
+	if to != StatusCompleted && to != StatusCancelled && to != StatusDisputed {
+		return false
+	}
+	return slices.Contains(from, StatusAccepted) || slices.Contains(from, StatusInProgress)
+}
+
+// leavesFeed says whether a move takes a job out of providers' feeds.
+func leavesFeed(from []Status, to Status) bool {
+	if slices.Contains(OpenStatuses, to) {
+		return false
+	}
+	for _, f := range from {
+		if slices.Contains(OpenStatuses, f) {
+			return true
+		}
+	}
+	return false
 }
 
 // RecordBid counts a new bid. Updating the job document inside the bid's
@@ -532,12 +608,28 @@ func (s *Service) RecordBid(ctx context.Context, jobID, providerID string) error
 	if err != nil {
 		return fmt.Errorf("record bid: %w", err)
 	}
+	// A bid commits the provider to the time, so one they are already
+	// booked for is refused.
+	other, err := s.clash(ctx, providerID, j.PreferredDate, j.PreferredSlot, j.ID)
+	if err != nil {
+		return err
+	}
+	if other != nil {
+		return ErrTimeClash
+	}
 	return s.notify.Enqueue(ctx, note(j.SeekerID, &j, noteBidReceived, "New bid", "A provider sent a bid on your job."))
 }
 
 // Accept assigns a job to the winning bid. It must run inside the caller's transaction.
 func (s *Service) Accept(ctx context.Context, jobID, seekerID, bidID, providerID string, amount int64) error {
-	err := s.transition(ctx, bson.M{"_id": jobID, "seeker_id": seekerID}, OpenStatuses, StatusAccepted, bson.M{
+	j, err := s.load(ctx, jobID)
+	if err != nil {
+		return err
+	}
+	if err := s.book(ctx, providerID, j.PreferredDate, j.PreferredSlot, jobID, errProviderBooked); err != nil {
+		return err
+	}
+	err = s.transition(ctx, bson.M{"_id": jobID, "seeker_id": seekerID}, OpenStatuses, StatusAccepted, bson.M{
 		"accepted_bid_id": bidID,
 		"provider_id":     providerID,
 		"escrow_amount":   amount,
@@ -545,7 +637,6 @@ func (s *Service) Accept(ctx context.Context, jobID, seekerID, bidID, providerID
 	if err != nil {
 		return err
 	}
-	j := &Job{ID: jobID}
 	return s.notify.Enqueue(ctx, criticalNote(providerID, j, noteBidAccepted, "You won the job", "Your bid was accepted and the payment is secured. Open the app for details."))
 }
 
@@ -579,8 +670,14 @@ func (s *Service) Take(ctx context.Context, providerID, id string) (*Job, error)
 		if err != nil {
 			return err
 		}
+		if p.SelfiePaused() {
+			return ErrSelfieRequired
+		}
 		if !p.IsVerified {
 			return apperr.Forbidden("verification_required", "complete your identity check before taking jobs. Customers let providers into their homes, so we check everyone first")
+		}
+		if err := s.book(ctx, providerID, j.PreferredDate, j.PreferredSlot, j.ID, ErrTimeClash); err != nil {
+			return err
 		}
 		err = s.transition(ctx, bson.M{"_id": id, "eligible_provider_ids": providerID, "fixed_price": bson.M{"$gt": 0}},
 			OpenStatuses, StatusAccepted, bson.M{"provider_id": providerID})
@@ -1030,3 +1127,7 @@ func (s *Service) RunTimeouts(ctx context.Context, interval time.Duration) {
 		}
 	}
 }
+
+// ErrSelfieRequired stops a provider whose badge is paused for a selfie
+// check from taking new work until the selfie passes.
+var ErrSelfieRequired = apperr.Forbidden("selfie_required", "send the selfie we asked for in the app to start getting jobs again")

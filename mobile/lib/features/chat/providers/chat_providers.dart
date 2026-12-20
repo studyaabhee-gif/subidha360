@@ -53,6 +53,7 @@ class ChatState {
     this.loadingOlder = false,
     this.otherTyping = false,
     this.translations = const {},
+    this.replyingTo,
   });
 
   final Conversation conversation;
@@ -66,6 +67,11 @@ class ChatState {
   /// Translated text by message ID.
   final Map<String, String> translations;
 
+  /// The message the next one sent will answer.
+  final ChatMessage? replyingTo;
+
+  static const _same = Object();
+
   ChatState copyWith({
     Conversation? conversation,
     List<ChatMessage>? messages,
@@ -73,6 +79,7 @@ class ChatState {
     bool? loadingOlder,
     bool? otherTyping,
     Map<String, String>? translations,
+    Object? replyingTo = _same,
   }) => ChatState(
     conversation: conversation ?? this.conversation,
     messages: messages ?? this.messages,
@@ -80,6 +87,9 @@ class ChatState {
     loadingOlder: loadingOlder ?? this.loadingOlder,
     otherTyping: otherTyping ?? this.otherTyping,
     translations: translations ?? this.translations,
+    replyingTo: identical(replyingTo, _same)
+        ? this.replyingTo
+        : replyingTo as ChatMessage?,
   );
 }
 
@@ -140,6 +150,18 @@ class ChatController extends _$ChatController {
       _catchUp();
       return;
     }
+    if (event.type == 'presence') {
+      final online = event.data['online'] == true;
+      if (event.data['user_id'] == now.conversation.other.id &&
+          online != now.conversation.otherOnline) {
+        _set(
+          now.copyWith(
+            conversation: now.conversation.copyWith(otherOnline: online),
+          ),
+        );
+      }
+      return;
+    }
     if (event.data['conv_id'] != id) return;
     switch (event.type) {
       case 'chat.message' || 'chat.updated':
@@ -150,19 +172,20 @@ class ChatController extends _$ChatController {
         // Someone who sends a new message has seen everything before it, as
         // the server also records.
         final readAt = now.conversation.otherReadAt;
+        final fresh = fromOther && event.type == 'chat.message';
         final seenNow =
-            fromOther &&
-            event.type == 'chat.message' &&
-            (readAt == null || readAt.isBefore(message.createdAt));
+            fresh && (readAt == null || readAt.isBefore(message.createdAt));
+        var conversation = now.conversation;
+        if (seenNow) {
+          conversation = conversation.copyWith(otherReadAt: message.createdAt);
+        }
+        // Whoever just sent something has the app open.
+        if (fresh) conversation = conversation.copyWith(otherOnline: true);
         _set(
           now.copyWith(
             messages: _merge(now.messages, [message]),
-            otherTyping: fromOther && event.type == 'chat.message'
-                ? false
-                : now.otherTyping,
-            conversation: seenNow
-                ? now.conversation.copyWith(otherReadAt: message.createdAt)
-                : now.conversation,
+            otherTyping: fresh ? false : now.otherTyping,
+            conversation: conversation,
           ),
         );
         if (fromOther) _markReadSoon();
@@ -176,7 +199,12 @@ class ChatController extends _$ChatController {
         );
       case 'chat.typing':
         _typingOff?.cancel();
-        _set(now.copyWith(otherTyping: true));
+        _set(
+          now.copyWith(
+            otherTyping: true,
+            conversation: now.conversation.copyWith(otherOnline: true),
+          ),
+        );
         _typingOff = Timer(_typingShowsFor, () {
           final latest = _now;
           if (latest != null) _set(latest.copyWith(otherTyping: false));
@@ -203,6 +231,17 @@ class ChatController extends _$ChatController {
         rows[index] = message.copyWith(localBytes: rows[index].localBytes);
       } else {
         rows.add(message);
+      }
+      // Replies quoting a changed message show it as it is now.
+      for (var i = 0; i < rows.length; i++) {
+        final quote = rows[i].replyTo;
+        if (quote == null || quote.id != message.id) continue;
+        rows[i] = rows[i].copyWith(
+          replyTo: quote.copyWith(
+            text: message.deleted ? '' : message.body,
+            deleted: message.deleted,
+          ),
+        );
       }
     }
     rows.sort((a, b) => a.createdAt.compareTo(b.createdAt));
@@ -318,6 +357,56 @@ class ChatController extends _$ChatController {
     ),
   );
 
+  /// Makes the next message sent an answer to [message].
+  void replyTo(ChatMessage message) {
+    final now = _now;
+    if (now != null) _set(now.copyWith(replyingTo: message));
+  }
+
+  void cancelReply() {
+    final now = _now;
+    if (now != null && now.replyingTo != null) {
+      _set(now.copyWith(replyingTo: null));
+    }
+  }
+
+  /// Sets this person's reaction to [message], or takes it away when
+  /// [emoji] is null. Shows at once and goes back if the server refuses.
+  Future<void> react(ChatMessage message, String? emoji) async {
+    final me = _me;
+    ChatMessage withMine(ChatMessage m, String? e) => m.copyWith(
+      reactions: {
+        for (final r in m.reactions.entries)
+          if (r.key != me) r.key: r.value,
+        me: ?e,
+      },
+    );
+    void show(ChatMessage Function(ChatMessage) change) {
+      final now = _now;
+      if (now == null) return;
+      _set(
+        now.copyWith(
+          messages: [
+            for (final m in now.messages) m.id == message.id ? change(m) : m,
+          ],
+        ),
+      );
+    }
+
+    final before = message.reactions[me];
+    show((m) => withMine(m, emoji));
+    try {
+      final updated = await _repo.react(id, message.id, emoji);
+      final now = _now;
+      if (now != null) {
+        _set(now.copyWith(messages: _merge(now.messages, [updated])));
+      }
+    } catch (_) {
+      show((m) => withMine(m, before));
+      rethrow;
+    }
+  }
+
   /// Sends a message that failed before.
   Future<ChatMessage> retry(ChatMessage failed) => _send(failed);
 
@@ -325,10 +414,15 @@ class ChatController extends _$ChatController {
 
   Future<ChatMessage> _send(ChatMessage draft) async {
     final clientId = draft.clientId ?? newClientId();
+    // A new message answers whatever the person chose to reply to; a retry
+    // keeps the quote it had.
+    final answering = draft.clientId == null ? _now?.replyingTo : null;
+    if (answering != null) cancelReply();
     final pending = draft.copyWith(
       id: draft.id.isEmpty ? 'local-$clientId' : draft.id,
       clientId: clientId,
       state: SendState.sending,
+      replyTo: answering?.quote ?? draft.replyTo,
     );
     _replaceOrAdd(pending);
     try {
@@ -352,6 +446,7 @@ class ChatController extends _$ChatController {
         attachmentId: attachmentId,
         location: draft.location,
         call: draft.callInfo,
+        replyTo: pending.replyTo?.id,
         clientId: clientId,
       );
       final now = _now;

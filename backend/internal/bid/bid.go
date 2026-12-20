@@ -90,6 +90,9 @@ func (s *Service) Place(ctx context.Context, providerID, jobID string, in PlaceI
 		if err != nil {
 			return err
 		}
+		if p.SelfiePaused() {
+			return job.ErrSelfieRequired
+		}
 		if !p.IsVerified {
 			return apperr.Forbidden("verification_required", "complete your identity check before bidding. Customers let providers into their homes, so we check everyone first")
 		}

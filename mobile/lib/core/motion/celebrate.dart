@@ -347,12 +347,13 @@ class _Piece {
   final double size;
   final bool round;
 
+  // The logo kit's teal and blue, with a little gold for warmth.
   static const _colors = [
-    Color(0xFFFFB81C),
-    Color(0xFFD2559C),
-    Color(0xFF6D63E0),
-    Color(0xFF12A89C),
-    Color(0xFF2C8BD6),
+    Color(0xFF11938F),
+    Color(0xFF1C61A6),
+    Color(0xFF3CC8C0),
+    Color(0xFF5A9CEB),
+    Color(0xFFFFC857),
   ];
 
   static List<_Piece> burst(math.Random r, int count) => [

@@ -155,6 +155,12 @@ func run() error {
 	// Picks up catalogue edits made through another server instance.
 	go a.Catalog.Refresh(ctx, time.Minute)
 	go a.Realtime.Run(ctx)
+	// Police report renewals and occasional selfie checks. Several instances
+	// may run it: each step claims one provider at a time.
+	go a.Providers.RunChecks(ctx, 10*time.Minute)
+	go a.Repeats.Run(ctx, 10*time.Minute)
+	go a.Fraud.Run(ctx, time.Hour)
+	go a.Storage.Run(ctx, time.Hour)
 
 	server := &http.Server{
 		Addr:              cfg.HTTPAddr,

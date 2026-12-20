@@ -14,6 +14,7 @@ func (s *Service) Routes(mux *http.ServeMux, a *auth.Service) {
 	mux.Handle("POST /v1/me/withdrawals", a.Require(s.handleRequest))
 	mux.Handle("GET /v1/me/withdrawals", a.Require(s.handleMine))
 	mux.Handle("GET /v1/jobs/{id}/receipt", a.Require(s.handleReceipt))
+	s.statementRoutes(mux, a)
 }
 
 func (s *Service) handleEarnings(w http.ResponseWriter, r *http.Request) {

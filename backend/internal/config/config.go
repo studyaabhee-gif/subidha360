@@ -78,6 +78,43 @@ type Config struct {
 	// WebOrigins are extra web addresses, such as a Netlify preview, whose
 	// pages may open a live connection. The SITE_URL host is always allowed.
 	WebOrigins []string
+	// eSewa: the merchant product code and secret key. In development, when
+	// unset, eSewa's public test merchant is used. EsewaLive sends payers
+	// to the real eSewa instead of its test site.
+	EsewaProductCode string
+	EsewaSecretKey   string
+	EsewaLive        bool
+	// Khalti: the live or test secret key. Khalti is offered only when set.
+	KhaltiSecretKey string
+	KhaltiLive      bool
+	// APIURL is this server's public address, for links the payment
+	// gateways send payers back to. Empty means the address each request
+	// came in on.
+	APIURL string
+	// AppURL is the web app, where website payers land after paying.
+	// Defaults to SITE_URL, or the local web server in development.
+	AppURL string
+	// Files: where photos, ID documents, chat files and job videos are kept.
+	// With FILES_S3_ENDPOINT set they go to S3-compatible storage, such as
+	// Cloudflare R2; with FILES_DIR, to a folder on this server; with
+	// neither, in the database, as before. Files already in the database are
+	// moved out in the background once a store is set up.
+	FilesS3Endpoint  string
+	FilesS3Bucket    string
+	FilesS3AccessKey string
+	FilesS3SecretKey string
+	FilesS3Region    string
+	FilesDir         string
+	// GoogleClientIDs turns on signing in with Google. The first is the web
+	// client ID, which the apps also use to ask Google for an ID token; the
+	// rest are the Android and iPhone client IDs.
+	GoogleClientIDs []string
+	// AppleClientIDs turns on signing in with Apple: the iPhone app's
+	// bundle ID, and a services ID for the website.
+	AppleClientIDs []string
+	// DBLimitBytes is the database size the admin storage panel warns about
+	// as it gets near. DB_LIMIT_GB, default 10.
+	DBLimitBytes int64
 }
 
 // Load reads configuration. APP_ENV must be set explicitly because development
@@ -110,6 +147,19 @@ func Load() (Config, error) {
 		TranslateEnabled:   os.Getenv("TRANSLATE_ENABLED") == "1",
 		TurnUsername:       os.Getenv("TURN_USERNAME"),
 		TurnPassword:       os.Getenv("TURN_PASSWORD"),
+		EsewaProductCode:   os.Getenv("ESEWA_PRODUCT_CODE"),
+		EsewaSecretKey:     os.Getenv("ESEWA_SECRET_KEY"),
+		EsewaLive:          os.Getenv("ESEWA_LIVE") == "1",
+		KhaltiSecretKey:    os.Getenv("KHALTI_SECRET_KEY"),
+		KhaltiLive:         os.Getenv("KHALTI_LIVE") == "1",
+		APIURL:             os.Getenv("API_URL"),
+		AppURL:             os.Getenv("APP_URL"),
+		FilesS3Endpoint:    os.Getenv("FILES_S3_ENDPOINT"),
+		FilesS3Bucket:      os.Getenv("FILES_S3_BUCKET"),
+		FilesS3AccessKey:   os.Getenv("FILES_S3_ACCESS_KEY"),
+		FilesS3SecretKey:   os.Getenv("FILES_S3_SECRET_KEY"),
+		FilesS3Region:      get("FILES_S3_REGION", "auto"),
+		FilesDir:           os.Getenv("FILES_DIR"),
 	}
 
 	if (c.FCMProjectID == "") != (c.FCMCredentialsFile == "") {
@@ -120,14 +170,41 @@ func Load() (Config, error) {
 	}
 	c.WebOrigins = list(os.Getenv("WEB_ORIGINS"))
 	c.TurnURLs = list(os.Getenv("TURN_URLS"))
+	c.GoogleClientIDs = list(os.Getenv("GOOGLE_CLIENT_IDS"))
+	c.AppleClientIDs = list(os.Getenv("APPLE_CLIENT_IDS"))
 	if c.TranslateEnabled && c.FCMCredentialsFile == "" {
 		return c, errors.New("TRANSLATE_ENABLED needs FCM_PROJECT_ID and FCM_CREDENTIALS_FILE, whose service account it uses")
+	}
+	if (c.EsewaProductCode == "") != (c.EsewaSecretKey == "") {
+		return c, errors.New("ESEWA_PRODUCT_CODE and ESEWA_SECRET_KEY must be set together")
+	}
+	if c.EsewaLive && c.EsewaProductCode == "" {
+		return c, errors.New("ESEWA_LIVE needs ESEWA_PRODUCT_CODE and ESEWA_SECRET_KEY")
+	}
+	if c.KhaltiLive && c.KhaltiSecretKey == "" {
+		return c, errors.New("KHALTI_LIVE needs KHALTI_SECRET_KEY")
+	}
+	if c.FilesS3Endpoint != "" && (c.FilesS3Bucket == "" || c.FilesS3AccessKey == "" || c.FilesS3SecretKey == "") {
+		return c, errors.New("FILES_S3_ENDPOINT needs FILES_S3_BUCKET, FILES_S3_ACCESS_KEY and FILES_S3_SECRET_KEY")
+	}
+	if c.FilesS3Endpoint != "" && c.FilesDir != "" {
+		return c, errors.New("set FILES_S3_ENDPOINT or FILES_DIR, not both")
 	}
 	if c.Env == "" {
 		return c, errors.New("APP_ENV is required")
 	}
 	if c.Env != EnvDevelopment {
-		return c, fmt.Errorf("APP_ENV=%q is not supported yet: payment gateways are still development stubs", c.Env)
+		return c, fmt.Errorf("APP_ENV=%q is not supported yet: live payments have not been tried end to end", c.Env)
+	}
+	if c.EsewaProductCode == "" {
+		// Development uses eSewa's public test merchant, which moves no money.
+		c.EsewaProductCode, c.EsewaSecretKey = "EPAYTEST", "8gBm/:&EnhH.1/q"
+	}
+	if c.AppURL == "" {
+		c.AppURL = c.SiteURL
+	}
+	if c.AppURL == "" {
+		c.AppURL = "http://localhost:5050"
 	}
 	if len(c.JWTSecret) < 32 {
 		return c, errors.New("JWT_SECRET must be at least 32 characters")
@@ -168,6 +245,11 @@ func Load() (Config, error) {
 	if c.OTPPerDay, err = count("OTP_PER_DAY", 2000); err != nil {
 		return c, err
 	}
+	gb, err := count("DB_LIMIT_GB", 10)
+	if err != nil {
+		return c, err
+	}
+	c.DBLimitBytes = int64(gb) << 30
 	return c, nil
 }
 

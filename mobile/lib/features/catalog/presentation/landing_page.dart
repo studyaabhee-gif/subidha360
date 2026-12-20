@@ -27,23 +27,11 @@ class LandingPage extends ConsumerWidget {
       heroUnderHeader: true,
       children: [
         _Hero(catalog: catalog),
-        _Section(
-          eyebrow: tr('Services'),
-          title: tr('What do you need help with?'),
-          child: CardGrid(
-            // Wide enough for four across, so eight categories fill two rows.
-            minCardWidth: context.isWide ? 240 : 150,
-            children: [
-              for (final category in serviceCategories)
-                CategoryTile(category: category),
-            ],
-          ),
-        ),
+        _Section(title: tr("What's gone wrong?"), child: const _CategoryList()),
         const _HowItWorks(),
         if (catalog.isNotEmpty)
           _Section(
-            eyebrow: tr('Popular'),
-            title: tr('Jobs people often need done'),
+            title: tr('What people book most'),
             action: TextButton(
               onPressed: () => context.push('/services'),
               child: Text(tr('See all')),
@@ -68,16 +56,10 @@ class LandingPage extends ConsumerWidget {
 }
 
 class _Section extends StatelessWidget {
-  const _Section({
-    required this.title,
-    required this.child,
-    this.eyebrow,
-    this.action,
-  });
+  const _Section({required this.title, required this.child, this.action});
 
   final String title;
   final Widget child;
-  final String? eyebrow;
   final Widget? action;
 
   @override
@@ -92,7 +74,6 @@ class _Section extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (eyebrow != null) _Eyebrow(eyebrow!),
               Row(
                 children: [
                   Expanded(
@@ -111,21 +92,89 @@ class _Section extends StatelessWidget {
   }
 }
 
-class _Eyebrow extends StatelessWidget {
-  const _Eyebrow(this.text);
+/// The services as a plain list of what each one covers, in two columns on
+/// computers: easier to scan than a wall of photo cards.
+class _CategoryList extends StatelessWidget {
+  const _CategoryList();
 
-  final String text;
+  static const _covers = {
+    'plumbing': 'Leaking taps, blocked drains, water pumps and tank cleaning',
+    'electrical': 'Power cuts in one room, fans and lights, inverters, wiring',
+    'cleaning': 'Deep cleans before moving in or out, bathrooms, sofas',
+    'carpentry': 'Doors that stick, broken locks, furniture repair',
+    'painting': 'Single rooms or whole flats, damp and seepage',
+    'appliances': 'Washing machines, fridges, geysers, AC servicing',
+    'computer': 'Slow laptops, Wi-Fi that drops, printers',
+    'pest-control': 'Cockroaches, ants, termites, bed bugs',
+  };
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppTheme.gapXs),
-      child: Text(
-        text.toUpperCase(),
-        style: context.text.labelMedium!.copyWith(
-          color: context.colors.secondary,
-          letterSpacing: appLanguage == AppLanguage.english ? 1.2 : 0,
-          fontWeight: FontWeight.w700,
+    final columns = context.isWide ? 2 : 1;
+    return LayoutBuilder(
+      builder: (context, box) {
+        const gap = 48.0;
+        final width = (box.maxWidth - gap * (columns - 1)) / columns;
+        return Wrap(
+          spacing: gap,
+          children: [
+            for (final category in serviceCategories)
+              SizedBox(
+                width: width,
+                child: _CategoryRow(
+                  category: category,
+                  covers: tr(_covers[category.slug] ?? ''),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _CategoryRow extends StatelessWidget {
+  const _CategoryRow({required this.category, required this.covers});
+
+  final ServiceCategory category;
+  final String covers;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: context.palette.line)),
+      ),
+      child: InkWell(
+        onTap: () => context.push('/services/${category.slug}'),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppTheme.gapLg),
+          child: Row(
+            children: [
+              Icon(category.icon, size: 22, color: context.colors.secondary),
+              const SizedBox(width: AppTheme.gapLg),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(category.name, style: context.text.titleMedium),
+                    const SizedBox(height: 2),
+                    Text(
+                      covers,
+                      style: context.text.bodyMedium!.copyWith(
+                        color: context.palette.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.arrow_forward_rounded,
+                size: 18,
+                color: context.palette.muted,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -149,20 +198,17 @@ class _Hero extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       // Each line rises in just after the one before it.
       children: [
-        Reveal(child: _HeroEyebrow(onBrand: wide)),
-        const SizedBox(height: AppTheme.gapLg),
         Reveal(
-          index: 1,
           offset: 30,
           child: Text(
-            tr('Fair quotes from local experts.'),
+            tr('Get a price before anyone picks up a tool.'),
             style:
                 (wide ? context.text.displaySmall : context.text.headlineLarge)!
                     .copyWith(
-                      fontSize: wide ? 54 : null,
-                      height: 1.04,
+                      fontSize: wide ? 48 : null,
+                      height: 1.1,
                       letterSpacing: appLanguage == AppLanguage.english
-                          ? -1.2
+                          ? -0.8
                           : 0,
                       color: ink,
                     ),
@@ -170,11 +216,12 @@ class _Hero extends StatelessWidget {
         ),
         const SizedBox(height: AppTheme.gapMd + 2),
         Reveal(
-          index: 2,
+          index: 1,
           child: Text(
             tr(
-              'Tell us the problem. Nearby providers compete for the job, and '
-              'your payment stays on hold until the work is done.',
+              'Describe the problem and plumbers, electricians and cleaners '
+              'near you reply with what they would charge. You pick one, and '
+              'they are paid once you say the job is done.',
             ),
             style: context.text.bodyLarge!.copyWith(
               color: ink?.withValues(alpha: 0.86) ?? context.palette.muted,
@@ -184,11 +231,9 @@ class _Hero extends StatelessWidget {
         ),
         const SizedBox(height: AppTheme.gapXl),
         Reveal(
-          index: 3,
+          index: 2,
           child: _HeroSearch(catalog: catalog, onBrand: wide),
         ),
-        const SizedBox(height: AppTheme.gapXl),
-        Reveal(index: 4, child: _Promises(onBrand: wide)),
       ],
     );
 
@@ -635,82 +680,6 @@ class _QuietLinkState extends State<_QuietLink> {
   }
 }
 
-/// The small line above the headline: a marigold rule and a short label,
-/// in place of a badge.
-class _HeroEyebrow extends StatelessWidget {
-  const _HeroEyebrow({required this.onBrand});
-
-  final bool onBrand;
-
-  @override
-  Widget build(BuildContext context) {
-    final colour = onBrand
-        ? Colors.white.withValues(alpha: 0.86)
-        : context.colors.secondary;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 22,
-          height: 2,
-          decoration: BoxDecoration(
-            color: AppTheme.marigold,
-            borderRadius: BorderRadius.circular(2),
-          ),
-        ),
-        const SizedBox(width: AppTheme.gapSm + 2),
-        Text(
-          appLanguage == AppLanguage.english
-              ? tr('Built for homes in Nepal').toUpperCase()
-              : tr('Built for homes in Nepal'),
-          style: context.text.labelMedium!.copyWith(
-            color: colour,
-            fontWeight: FontWeight.w700,
-            letterSpacing: appLanguage == AppLanguage.english ? 1.4 : 0,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Three things the service actually does, set as a quiet row of facts
-/// rather than marketing badges.
-class _Promises extends StatelessWidget {
-  const _Promises({required this.onBrand});
-
-  final bool onBrand;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = onBrand ? Colors.white : context.colors.onSurface;
-    final icon = onBrand ? AppTheme.marigold : context.colors.secondary;
-    Widget item(IconData glyph, String label) => Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(glyph, size: 18, color: icon),
-        const SizedBox(width: AppTheme.gapSm),
-        Text(
-          label,
-          style: context.text.labelLarge!.copyWith(
-            color: text,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ],
-    );
-    return Wrap(
-      spacing: AppTheme.gapXl,
-      runSpacing: AppTheme.gapMd,
-      children: [
-        item(Icons.verified_user_outlined, tr('ID-checked providers')),
-        item(Icons.lock_outline_rounded, tr('Pay only when it is done')),
-        item(Icons.replay_rounded, tr('30-day guarantee')),
-      ],
-    );
-  }
-}
-
 /// Shows what comparing bids looks like. Labelled as an example because these
 /// are not real providers.
 class _BidPreview extends StatelessWidget {
@@ -807,55 +776,63 @@ class _HowItWorks extends StatelessWidget {
   const _HowItWorks();
 
   static const _steps = [
-    ('Describe the job', 'Pick a service, choose a time, and tell us where.'),
     (
-      'Compare bids',
-      'Nearby providers send prices. See ratings and what is included.',
+      'Say what is wrong.',
+      'Pick a service, add a photo if it helps, and choose when someone can '
+          'come round.',
     ),
     (
-      'Pay safely',
-      'Accept one bid. Your payment stays on hold, not with the provider.',
+      'Look at the prices.',
+      'Providers nearby reply with what they would charge, and whether parts '
+          'are included.',
     ),
     (
-      'Confirm and rate',
-      'Once you confirm the work is done, the payment is released.',
+      'Accept one.',
+      'You pay when you accept, and we keep the money while the work is done.',
+    ),
+    (
+      'Say it is fixed.',
+      'The provider is paid as soon as you confirm. Then you can leave a '
+          'review.',
     ),
   ];
 
   @override
   Widget build(BuildContext context) {
     final wide = context.isWide;
-    final steps = [
-      for (var i = 0; i < _steps.length; i++)
-        _Step(
-          number: i + 1,
-          title: tr(_steps[i].$1),
-          body: tr(_steps[i].$2),
-          last: i == _steps.length - 1,
-          horizontal: wide,
-        ),
-    ];
     return Container(
       margin: EdgeInsets.only(top: wide ? 72 : AppTheme.gapXxl + 8),
-      padding: EdgeInsets.symmetric(vertical: wide ? 64 : AppTheme.gapXxl + 8),
+      padding: EdgeInsets.symmetric(vertical: wide ? 56 : AppTheme.gapXxl),
       color: context.colors.surface,
       child: PageWidth(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _Eyebrow(tr('How it works')),
-            Text(
-              tr('From problem to fixed, in four steps'),
-              style: context.text.headlineMedium,
+            Text(tr('How a job works'), style: context.text.headlineMedium),
+            const SizedBox(height: AppTheme.gapXl),
+            LayoutBuilder(
+              builder: (context, box) {
+                // Two columns on computers, read across then down.
+                final columns = wide ? 2 : 1;
+                const gap = 48.0;
+                final width = (box.maxWidth - gap * (columns - 1)) / columns;
+                return Wrap(
+                  spacing: gap,
+                  runSpacing: AppTheme.gapXl,
+                  children: [
+                    for (final (i, (title, body)) in _steps.indexed)
+                      SizedBox(
+                        width: width,
+                        child: _Step(
+                          number: i + 1,
+                          title: tr(title),
+                          body: tr(body),
+                        ),
+                      ),
+                  ],
+                );
+              },
             ),
-            const SizedBox(height: AppTheme.gapXxl),
-            if (wide)
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [for (final step in steps) Expanded(child: step)],
-              )
-            else
-              ...steps,
           ],
         ),
       ),
@@ -863,87 +840,53 @@ class _HowItWorks extends StatelessWidget {
   }
 }
 
-/// One numbered stop on the line that joins the steps together.
+/// One step, as a numbered paragraph with its first words in bold.
 class _Step extends StatelessWidget {
-  const _Step({
-    required this.number,
-    required this.title,
-    required this.body,
-    required this.last,
-    required this.horizontal,
-  });
+  const _Step({required this.number, required this.title, required this.body});
 
   final int number;
   final String title;
   final String body;
-  final bool last;
-  final bool horizontal;
 
   @override
   Widget build(BuildContext context) {
-    final accent = context.colors.secondary;
-    // A set numeral and a rule, as in print, rather than icon badges.
-    final numeral = Text(
-      number.toString().padLeft(2, '0'),
-      style: context.text.displaySmall!.copyWith(
-        color: accent,
-        fontWeight: FontWeight.w300,
-        fontSize: horizontal ? 44 : 34,
-        height: 1,
-        letterSpacing: -1,
-        fontFeatures: const [FontFeature.tabularFigures()],
-      ),
-    );
-    final text = Column(
+    final style = context.text.bodyLarge!;
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: context.text.titleMedium),
-        const SizedBox(height: AppTheme.gapXs + 2),
-        Text(
-          body,
-          style: context.text.bodyMedium!.copyWith(
-            color: context.palette.muted,
+        SizedBox(
+          width: 28,
+          child: Text(
+            '$number',
+            style: style.copyWith(
+              color: context.colors.secondary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        Expanded(
+          child: Text.rich(
+            TextSpan(
+              style: style.copyWith(color: context.palette.muted),
+              children: [
+                TextSpan(
+                  text: '$title ',
+                  style: TextStyle(
+                    color: context.colors.onSurface,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                TextSpan(text: body),
+              ],
+            ),
           ),
         ),
       ],
     );
-    if (horizontal) {
-      return Padding(
-        padding: const EdgeInsets.only(right: AppTheme.gapXl),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            numeral,
-            const SizedBox(height: AppTheme.gapMd),
-            // The rule runs on towards the next step.
-            Row(
-              children: [
-                Container(width: 28, height: 2, color: accent),
-                Expanded(
-                  child: Container(height: 1, color: context.palette.line),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppTheme.gapMd + 2),
-            text,
-          ],
-        ),
-      );
-    }
-    return Padding(
-      padding: EdgeInsets.only(bottom: last ? 0 : AppTheme.gapXl),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(width: 56, child: numeral),
-          Expanded(child: text),
-        ],
-      ),
-    );
   }
 }
 
-/// A photo beside a diagram of how the money moves.
+/// A photo beside where the money goes.
 class _SafePayment extends StatelessWidget {
   const _SafePayment();
 
@@ -963,42 +906,30 @@ class _SafePayment extends StatelessWidget {
     final copy = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _Eyebrow(tr('Peace of mind')),
         Text(
-          tr('Pay when the work is done, not before'),
+          tr('We hold your payment until the job is done'),
           style: context.text.headlineMedium,
         ),
         const SizedBox(height: AppTheme.gapSm),
         Text(
           tr(
-            'Your money never goes straight to the provider. We hold it safely '
-            'and release it once you confirm the job is finished.',
+            'When you accept a bid, the money comes to us first. We pass it on '
+            'to the provider once you confirm the work is finished.',
           ),
-          style: context.text.bodyMedium!.copyWith(
-            color: context.palette.muted,
-          ),
+          style: context.text.bodyLarge!.copyWith(color: context.palette.muted),
         ),
-        const SizedBox(height: AppTheme.gapLg),
+        const SizedBox(height: AppTheme.gapXl),
         const _MoneyFlow(),
-        const SizedBox(height: AppTheme.gapLg),
-        Wrap(
-          spacing: AppTheme.gapSm,
-          runSpacing: AppTheme.gapSm,
-          children: [
-            Pill(
-              label: tr('Every bid states parts'),
-              tone: Tone.brand,
-              icon: Icons.inventory_2_outlined,
-            ),
-            GestureDetector(
-              onTap: () => context.push('/guarantee'),
-              child: Pill(
-                label: tr('30-day guarantee'),
-                tone: Tone.success,
-                icon: Icons.verified_user_outlined,
-              ),
-            ),
-          ],
+        const SizedBox(height: AppTheme.gapXl),
+        TextButton.icon(
+          style: TextButton.styleFrom(
+            padding: EdgeInsets.zero,
+            minimumSize: const Size(0, 40),
+          ),
+          onPressed: () => context.push('/guarantee'),
+          iconAlignment: IconAlignment.end,
+          icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+          label: Text(tr('What the 30-day guarantee covers')),
         ),
       ],
     );
@@ -1027,47 +958,53 @@ class _SafePayment extends StatelessWidget {
   }
 }
 
+/// The three places the money is, as stops along one line.
 class _MoneyFlow extends StatelessWidget {
   const _MoneyFlow();
 
   @override
   Widget build(BuildContext context) {
-    Widget stage(IconData icon, String label, Tone tone) => Expanded(
-      child: Column(
-        children: [
-          IconTile(icon: icon, tone: tone, size: 52),
-          const SizedBox(height: AppTheme.gapXs),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            style: context.text.labelMedium,
-          ),
-        ],
-      ),
-    );
-    final arrow = Padding(
-      padding: const EdgeInsets.only(bottom: AppTheme.gapLg),
-      child: Icon(
-        Icons.arrow_forward_rounded,
-        color: context.palette.muted,
-        size: 20,
-      ),
-    );
+    final stops = [
+      tr('You accept a bid and pay'),
+      tr('Subidha 360 holds it'),
+      tr('You confirm, the provider is paid'),
+    ];
+    final accent = context.colors.secondary;
     return Semantics(
       label: tr('You pay, the money is held safely, then the provider is paid'),
       child: ExcludeSemantics(
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            stage(
-              Icons.account_balance_wallet_rounded,
-              tr('You pay'),
-              Tone.neutral,
-            ),
-            arrow,
-            stage(Icons.lock_rounded, tr('Held safely'), Tone.warning),
-            arrow,
-            stage(Icons.handshake_rounded, tr('Provider paid'), Tone.success),
+            for (final (i, stop) in stops.indexed)
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 10,
+                          height: 10,
+                          decoration: BoxDecoration(
+                            color: accent,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        if (i < stops.length - 1)
+                          Expanded(child: Container(height: 2, color: accent))
+                        else
+                          const Spacer(),
+                      ],
+                    ),
+                    const SizedBox(height: AppTheme.gapSm),
+                    Padding(
+                      padding: const EdgeInsets.only(right: AppTheme.gapMd),
+                      child: Text(stop, style: context.text.labelLarge),
+                    ),
+                  ],
+                ),
+              ),
           ],
         ),
       ),
@@ -1087,8 +1024,7 @@ class _Places extends StatelessWidget {
       (Photos.pokhara, tr('Pokhara'), tr('Phewa Lake')),
     ];
     return _Section(
-      eyebrow: tr('Close to home'),
-      title: tr('Help from your own neighbourhood'),
+      title: tr('Working in the Kathmandu Valley and Pokhara'),
       child: CardGrid(
         minCardWidth: context.isWide ? 250 : 150,
         children: [
@@ -1133,15 +1069,15 @@ class _ProviderBand extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        tr('Skilled with your hands?'),
+                        tr('Do you fix things for a living?'),
                         style: context.text.headlineLarge,
                       ),
                       const SizedBox(height: AppTheme.gapSm),
                       Text(
                         tr(
-                          'Choose the jobs you want, set your own price, and '
-                          'get paid safely. Free to join, and you keep 90% '
-                          'of every job.',
+                          'Pick jobs near you and quote your own price. '
+                          'Joining is free, and you keep 90% of what each job '
+                          'pays.',
                         ),
                         style: context.text.bodyLarge!.copyWith(
                           color: context.palette.muted,
@@ -1150,9 +1086,7 @@ class _ProviderBand extends StatelessWidget {
                       const SizedBox(height: AppTheme.gapLg + 4),
                       FilledButton(
                         style: FilledButton.styleFrom(
-                          backgroundColor: AppTheme.marigold,
-                          foregroundColor: AppTheme.onMarigold,
-                          minimumSize: const Size(220, 54),
+                          minimumSize: const Size(220, 52),
                         ),
                         onPressed: () => context.push('/become-provider'),
                         child: Text(tr('Become a provider')),
@@ -1196,39 +1130,38 @@ class _Faq extends StatelessWidget {
         ),
       ),
     ];
+    // The answers are short, so they are shown open rather than folded away.
     return _Section(
-      eyebrow: tr('Questions'),
-      title: tr('Good to know'),
-      child: AppCard(
-        padding: EdgeInsets.zero,
-        child: Theme(
-          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-          child: Column(
+      title: tr('Questions people ask us'),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final columns = context.isWide ? 3 : 1;
+          const gap = 40.0;
+          final width = (box.maxWidth - gap * (columns - 1)) / columns;
+          return Wrap(
+            spacing: gap,
+            runSpacing: AppTheme.gapXl,
             children: [
-              for (var i = 0; i < items.length; i++) ...[
-                if (i > 0) const Divider(),
-                ExpansionTile(
-                  title: Text(items[i].$1, style: context.text.titleSmall),
-                  childrenPadding: const EdgeInsets.fromLTRB(
-                    AppTheme.gapLg,
-                    0,
-                    AppTheme.gapLg,
-                    AppTheme.gapLg,
-                  ),
-                  expandedAlignment: Alignment.centerLeft,
-                  children: [
-                    Text(
-                      items[i].$2,
-                      style: context.text.bodyMedium!.copyWith(
-                        color: context.palette.muted,
+              for (final (question, answer) in items)
+                SizedBox(
+                  width: width,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(question, style: context.text.titleMedium),
+                      const SizedBox(height: AppTheme.gapXs + 2),
+                      Text(
+                        answer,
+                        style: context.text.bodyMedium!.copyWith(
+                          color: context.palette.muted,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ],
             ],
-          ),
-        ),
+          );
+        },
       ),
     );
   }
@@ -1256,13 +1189,13 @@ class _MountainCta extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                tr('Got a job that needs doing?'),
+                tr('Post your job. It is free.'),
                 textAlign: TextAlign.center,
                 style: context.text.headlineLarge,
               ),
               const SizedBox(height: AppTheme.gapSm),
               Text(
-                tr("It's free to post, and bids come to you."),
+                tr('You only pay when you accept a price you are happy with.'),
                 textAlign: TextAlign.center,
                 style: context.text.bodyLarge!.copyWith(
                   color: context.palette.muted,
@@ -1270,11 +1203,7 @@ class _MountainCta extends StatelessWidget {
               ),
               const SizedBox(height: AppTheme.gapLg + 4),
               FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppTheme.marigold,
-                  foregroundColor: AppTheme.onMarigold,
-                  minimumSize: const Size(200, 54),
-                ),
+                style: FilledButton.styleFrom(minimumSize: const Size(200, 52)),
                 onPressed: () => context.push('/jobs/new'),
                 child: Text(tr('Post a job')),
               ),
