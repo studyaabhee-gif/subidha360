@@ -3,6 +3,7 @@ package httpx
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -16,8 +17,11 @@ func TestDevCORSAnswersPreflightWithoutCallingTheHandler(t *testing.T) {
 	if rec.Code != http.StatusNoContent || called {
 		t.Fatalf("status = %d, called = %v", rec.Code, called)
 	}
-	if rec.Header().Get("Access-Control-Allow-Headers") == "" {
-		t.Fatal("missing allow headers")
+	allowed := rec.Header().Get("Access-Control-Allow-Headers")
+	for _, want := range []string{"Authorization", "Content-Type", "X-Device-ID"} {
+		if !strings.Contains(allowed, want) {
+			t.Fatalf("allow headers %q miss %s", allowed, want)
+		}
 	}
 }
 
