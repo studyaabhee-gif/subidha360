@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../widgets/glass_sheet.dart';
+import '../widgets/app_sheet.dart';
 import '../network/api_exception.dart';
 import '../theme/app_theme.dart';
 import '../widgets/sheets.dart';
@@ -20,7 +20,7 @@ extension ContextHelpers on BuildContext {
     final (icon, accent) = switch (tone) {
       Tone.success => (Icons.check_circle_rounded, const Color(0xFF3DDC84)),
       Tone.danger => (Icons.error_rounded, const Color(0xFFFF6B7D)),
-      Tone.warning => (Icons.warning_amber_rounded, AppTheme.marigold),
+      Tone.warning => (Icons.warning_amber_rounded, const Color(0xFFFFD27A)),
       _ => (Icons.info_rounded, const Color(0xFFAEC3FF)),
     };
     ScaffoldMessenger.of(this)
@@ -56,7 +56,7 @@ extension ContextHelpers on BuildContext {
     required String action,
     bool destructive = false,
     String initial = '',
-  }) => showGlassSheet<String>(
+  }) => showAppSheet<String>(
     context: this,
     isScrollControlled: true,
     builder: (_) => TextSheet(
@@ -76,7 +76,7 @@ extension ContextHelpers on BuildContext {
     required String action,
     bool destructive = false,
   }) async {
-    final result = await showGlassSheet<bool>(
+    final result = await showAppSheet<bool>(
       context: this,
       builder: (_) => ConfirmSheet(
         title: title,

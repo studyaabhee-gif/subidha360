@@ -4,24 +4,21 @@ import '../../../core/extensions/context_extensions.dart';
 import '../../../core/l10n/tr.dart';
 import '../../../core/motion/motion.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/nepal_graphics.dart';
 import '../../../core/widgets/service_icons.dart';
 import '../domain/provider_profile.dart';
 
-/// A coloured band across the top of a provider's profile, in the colour of
-/// their main service, with the mountains along its foot.
+/// A band across the top of a provider's profile: their best work photo,
+/// or a plain dark block, with their service icons drawn over it.
 class ProviderCover extends StatelessWidget {
   const ProviderCover({required this.profile, this.photo, super.key});
 
   final PublicProfile profile;
 
-  /// Their best work photo. Without one, the cover is their service colour.
+  /// Their best work photo. Without one, the cover is a plain dark block.
   final Widget? photo;
 
   @override
   Widget build(BuildContext context) {
-    final main = profile.categoryIds.firstOrNull ?? 0;
-    final accent = serviceAccent(main);
     return ExcludeSemantics(
       child: ClipRRect(
         borderRadius: BorderRadius.circular(AppTheme.radiusLg),
@@ -33,36 +30,9 @@ class ProviderCover extends StatelessWidget {
               if (photo case final photo?) ...[
                 photo,
                 // Darkens the photo's foot, so the icons stay clear on it.
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.black.withValues(alpha: 0.05),
-                        accent.withValues(alpha: 0.55),
-                      ],
-                    ),
-                  ),
-                ),
+                ColoredBox(color: Colors.black.withValues(alpha: 0.35)),
               ] else ...[
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [accent, Color.lerp(accent, Colors.black, 0.35)!],
-                    ),
-                  ),
-                ),
-                Align(
-                  alignment: Alignment.bottomCenter,
-                  child: HimalayaSkyline(
-                    height: 44,
-                    color: Colors.white.withValues(alpha: 0.22),
-                    farColor: Colors.white.withValues(alpha: 0.12),
-                  ),
-                ),
+                ColoredBox(color: context.palette.slab),
               ],
               // Their services, drawn faintly along the right.
               Positioned(

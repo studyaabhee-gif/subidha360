@@ -9,10 +9,11 @@ import '../../features/jobs/domain/categories.dart';
 import '../../features/legal/legal_pages.dart';
 import '../extensions/context_extensions.dart';
 import '../extensions/layout_extensions.dart';
+import '../motion/effects.dart';
 import '../theme/app_theme.dart';
 import '../theme/theme_mode.dart';
 import 'festival.dart';
-import 'nepal_graphics.dart';
+import 'photo.dart';
 import 'ui.dart';
 
 const maxPageWidth = 1160.0;
@@ -44,6 +45,208 @@ class PageWidth extends StatelessWidget {
   }
 }
 
+/// The top of an inner page: its title and controls on the page colour, with
+/// a framed photo beside them on computers and below them on phones. The
+/// photo illustrates the page; it is never a backdrop for the words.
+class PageHeader extends StatelessWidget {
+  const PageHeader({
+    required this.photo,
+    required this.child,
+    this.points = const [],
+    this.alignment = Alignment.center,
+    this.maxWidth = maxPageWidth,
+    super.key,
+  });
+
+  final String photo;
+  final Widget child;
+
+  /// Short facts shown as ticked chips under [child].
+  final List<String> points;
+  final Alignment alignment;
+  final double maxWidth;
+
+  /// The page title: larger on computers, where there is room for it.
+  static TextStyle titleStyle(BuildContext context) => context.isWide
+      ? context.text.displaySmall!.copyWith(fontSize: 40)
+      : context.text.headlineLarge!;
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = context.isWide;
+    final copy = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        child,
+        if (points.isNotEmpty) ...[
+          const SizedBox(height: AppTheme.gapLg),
+          Wrap(
+            spacing: AppTheme.gapSm,
+            runSpacing: AppTheme.gapSm,
+            children: [for (final point in points) _PointChip(point)],
+          ),
+        ],
+      ],
+    );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: context.palette.line)),
+      ),
+      child: Padding(
+        padding: EdgeInsets.symmetric(vertical: wide ? 40 : AppTheme.gapXl),
+        child: PageWidth(
+          maxWidth: maxWidth,
+          child: wide
+              ? Row(
+                  children: [
+                    Expanded(flex: 6, child: copy),
+                    const SizedBox(width: 48),
+                    Expanded(
+                      flex: 5,
+                      child: _FramedPhoto(photo, alignment, large: true),
+                    ),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    copy,
+                    const SizedBox(height: AppTheme.gapLg),
+                    _FramedPhoto(photo, alignment, large: false),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A ticked, outlined chip for one short fact.
+class _PointChip extends StatelessWidget {
+  const _PointChip(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: context.colors.surface,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: context.palette.line),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.check_rounded, size: 15, color: context.colors.primary),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              label,
+              overflow: TextOverflow.ellipsis,
+              style: context.text.labelMedium,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A photo with two generous opposite corners, set on a few quiet shapes
+/// that peek out from behind it: a warm block, a tinted block and an outline.
+class _FramedPhoto extends StatelessWidget {
+  const _FramedPhoto(this.photo, this.alignment, {required this.large});
+
+  final String photo;
+  final Alignment alignment;
+  final bool large;
+
+  @override
+  Widget build(BuildContext context) {
+    final big = Radius.circular(large ? 64 : 40);
+    const small = Radius.circular(AppTheme.radiusLg + 4);
+    final warm = context.palette.tone(Tone.warning).background;
+    final tint = context.palette.tone(Tone.brand).background;
+    final edge = large ? 20.0 : 12.0;
+    return ExcludeSemantics(
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: Align(
+              alignment: Alignment.topRight,
+              child: FractionallySizedBox(
+                widthFactor: 0.4,
+                heightFactor: 0.62,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: warm,
+                    borderRadius: BorderRadius.only(
+                      topLeft: big,
+                      topRight: small,
+                      bottomRight: big,
+                      bottomLeft: small,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            left: 0,
+            bottom: 0,
+            width: large ? 120 : 72,
+            height: large ? 92 : 56,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: tint,
+                borderRadius: const BorderRadius.all(small),
+              ),
+            ),
+          ),
+          Positioned(
+            right: 0,
+            bottom: 0,
+            width: large ? 104 : 64,
+            height: large ? 96 : 58,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border.all(color: warm, width: 1.5),
+                borderRadius: const BorderRadius.all(small),
+              ),
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(edge, edge, edge * 1.9, edge),
+            child: ClipRRect(
+              borderRadius: BorderRadius.only(
+                topLeft: big,
+                topRight: small,
+                bottomRight: big,
+                bottomLeft: small,
+              ),
+              child: AspectRatio(
+                aspectRatio: large ? 16 / 9 : 2,
+                // A very slow zoom keeps the photo alive.
+                child: KenBurns(
+                  zoom: 0.06,
+                  child: AppPhoto(
+                    photo,
+                    alignment: alignment,
+                    cacheWidth: 1200,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// The public website frame: header, scrolling page and footer.
 class SiteScaffold extends StatelessWidget {
   const SiteScaffold({
@@ -58,22 +261,14 @@ class SiteScaffold extends StatelessWidget {
   /// Set when the page ends in a full-width photo that meets the footer.
   final bool flushFooter;
 
-  /// Set when the first child is a brand-sweep hero that runs up behind the
-  /// header itself, leaving room for it with [headerInset]. Other pages get
-  /// a band of the sweep behind the header.
+  /// Set when the first child is the page's hero, so the festival greeting
+  /// goes below it rather than above.
   final bool heroUnderHeader;
-
-  /// How far down the floating header reaches, status bar included. Read it
-  /// inside the page, below the scaffold.
-  static double headerInset(BuildContext context) =>
-      MediaQuery.paddingOf(context).top;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: const _SiteHeader(),
-      // The page scrolls under the floating header.
-      extendBodyBehindAppBar: true,
       endDrawer: context.isWide ? null : const _SiteDrawer(),
       body: Builder(
         builder: (context) => ListView(
@@ -84,10 +279,6 @@ class SiteScaffold extends StatelessWidget {
               const FestivalStrip(),
               ...children.skip(1),
             ] else ...[
-              Container(
-                height: headerInset(context),
-                decoration: BoxDecoration(gradient: context.palette.hero),
-              ),
               const FestivalStrip(),
               ...children,
             ],
@@ -99,7 +290,7 @@ class SiteScaffold extends StatelessWidget {
   }
 }
 
-/// A floating bar over the brand sweep: page links on the left, the mark in
+/// A flat bar with a hairline under it: page links on the left, the mark in
 /// the middle and account actions on the right. It follows the theme, white
 /// with the light logo by day and dark with the dark logo by night, as the
 /// brand guide asks.
@@ -107,10 +298,9 @@ class _SiteHeader extends ConsumerWidget implements PreferredSizeWidget {
   const _SiteHeader();
 
   static const _barHeight = 60.0;
-  static const _margin = 12.0;
 
   @override
-  Size get preferredSize => const Size.fromHeight(_barHeight + _margin * 2);
+  Size get preferredSize => const Size.fromHeight(_barHeight + 1);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -120,10 +310,13 @@ class _SiteHeader extends ConsumerWidget implements PreferredSizeWidget {
         GoRouter.maybeOf(context)?.routeInformationProvider.value.uri.path ??
         '';
     final wide = context.isWide;
-    return SafeArea(
-      bottom: false,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: _margin),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: context.colors.surface,
+        border: Border(bottom: BorderSide(color: context.palette.line)),
+      ),
+      child: SafeArea(
+        bottom: false,
         child: PageWidth(
           child: Builder(
             builder: (context) {
@@ -149,20 +342,8 @@ class _SiteHeader extends ConsumerWidget implements PreferredSizeWidget {
               final account = signedIn ? tr('My account') : tr('Log in');
               void openAccount() => context.go(signedIn ? '/home' : '/login');
 
-              return Container(
+              return SizedBox(
                 height: _barHeight,
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                decoration: BoxDecoration(
-                  color: context.colors.surface,
-                  borderRadius: BorderRadius.circular(18),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF111220).withValues(alpha: 0.22),
-                      blurRadius: 28,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
-                ),
                 child: wide
                     ? Row(
                         children: [
@@ -197,7 +378,6 @@ class _SiteHeader extends ConsumerWidget implements PreferredSizeWidget {
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: AppTheme.gapLg,
                                     ),
-                                    shape: const StadiumBorder(),
                                   ),
                                   onPressed: openAccount,
                                   icon: const Icon(
@@ -229,7 +409,6 @@ class _SiteHeader extends ConsumerWidget implements PreferredSizeWidget {
                           TextButton(
                             style: TextButton.styleFrom(
                               minimumSize: const Size(48, 40),
-                              shape: const StadiumBorder(),
                             ),
                             onPressed: openAccount,
                             child: Text(
@@ -285,8 +464,8 @@ class _HeaderLink extends StatefulWidget {
   State<_HeaderLink> createState() => _HeaderLinkState();
 }
 
-/// The page you are on sits in a soft pill; under a mouse the others get a
-/// fainter one.
+/// The page you are on is underlined in the accent; under a mouse the others
+/// get a fainter line.
 class _HeaderLinkState extends State<_HeaderLink> {
   var _hover = false;
 
@@ -308,19 +487,24 @@ class _HeaderLinkState extends State<_HeaderLink> {
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 180),
               curve: Curves.easeOut,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+              margin: const EdgeInsets.symmetric(horizontal: 12),
+              padding: const EdgeInsets.symmetric(vertical: 6),
               decoration: BoxDecoration(
-                color: widget.active
-                    ? colors.primaryContainer
-                    : _hover
-                    ? colors.primaryContainer.withValues(alpha: 0.55)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(10),
+                border: Border(
+                  bottom: BorderSide(
+                    width: 2,
+                    color: widget.active
+                        ? colors.primary
+                        : _hover
+                        ? context.palette.line
+                        : Colors.transparent,
+                  ),
+                ),
               ),
               child: Text(
                 widget.label,
                 style: context.text.titleSmall!.copyWith(
-                  color: on ? colors.onPrimaryContainer : colors.onSurface,
+                  color: on ? colors.onSurface : context.palette.muted,
                 ),
               ),
             ),
@@ -371,7 +555,7 @@ class _SiteDrawer extends StatelessWidget {
 class _SiteFooter extends StatelessWidget {
   const _SiteFooter({required this.flush});
 
-  /// True when the page ends in a full-width photo, so no gap or skyline.
+  /// True when the page ends in a full-width photo, so no gap above.
   final bool flush;
 
   @override
@@ -395,14 +579,11 @@ class _SiteFooter extends StatelessWidget {
       padding: EdgeInsets.only(top: flush ? 0 : AppTheme.gapXxl + 16),
       child: Column(
         children: [
-          if (!flush)
-            HimalayaSkyline(
-              color: context.colors.surface,
-              farColor: context.palette.line,
-              height: 90,
-            ),
           Container(
-            color: context.colors.surface,
+            decoration: BoxDecoration(
+              color: context.colors.surface,
+              border: Border(top: BorderSide(color: context.palette.line)),
+            ),
             padding: const EdgeInsets.symmetric(vertical: AppTheme.gapXxl + 8),
             child: PageWidth(
               child: Wrap(

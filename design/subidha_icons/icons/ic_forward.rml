@@ -1,0 +1,218 @@
+<Rive version="1" kind="fragment">
+    <!-- Forward: an arrow that nudges right; the shaft is the accent. -->
+    <Artboard defaultStateMachineId="28:10" viewModelId="0:100" viewModelInstanceId="0:110" styleId="28:3" width="24" height="24" x="1296" y="0" name="ic_forward" id="28:1">
+        <LayoutComponentStyle name="Artboard Style" id="28:3"/>
+
+        <!-- The whole arrow nudges right. -->
+        <Node x="0" y="0" name="Arrow" id="28:20">
+            <Shape name="Shaft">
+                <PointsPath name="Path">
+                    <StraightVertex x="14.25" y="12"/>
+                    <StraightVertex x="5" y="12"/>
+                </PointsPath>
+                <Stroke thickness="1.75" cap="round" join="round" name="Stroke">
+                    <SolidColor colorValue="FF0B6B66" name="Accent">
+                        <DataBindContext sourcePathIds="0:100-0:102" propertyKey="37"/>
+                    </SolidColor>
+                </Stroke>
+            </Shape>
+            <!-- The head stands clear of the shaft. -->
+            <Shape name="Head">
+                <PointsPath name="Path">
+                    <StraightVertex x="13" y="6.5"/>
+                    <StraightVertex x="18.5" y="12" radius="0.5"/>
+                    <StraightVertex x="13" y="17.5"/>
+                </PointsPath>
+                <Stroke thickness="1.75" cap="round" join="round" name="Stroke">
+                    <SolidColor colorValue="FF16181B" name="Color">
+                        <DataBindContext sourcePathIds="0:100-0:101" propertyKey="37"/>
+                    </SolidColor>
+                </Stroke>
+            </Shape>
+        </Node>
+        <Shape x="12" y="12" opacity="0" scaleX="0.4" scaleY="0.4" name="Active Fill" id="28:22">
+            <Ellipse width="17" height="17" originX="0.5" originY="0.5" name="Path"/>
+            <Fill name="Fill">
+                <SolidColor colorValue="FF0B6B66" name="Accent">
+                    <DataBindContext sourcePathIds="0:100-0:102" propertyKey="37"/>
+                </SolidColor>
+            </Fill>
+        </Shape>
+
+        <!-- Invisible, and covers the artboard, so the whole icon takes the pointer. -->
+        <Shape name="Hit" id="28:5">
+            <Rectangle width="24" height="24" originX="0" originY="0" name="Path"/>
+            <Fill name="Fill">
+                <SolidColor colorValue="00000000" name="Clear"/>
+            </Fill>
+        </Shape>
+
+        <StateMachine name="icon" id="28:10">
+            <StateMachineListenerSingle targetId="28:5" listenerTypeValue="enter" name="Pointer Enter">
+                <ListenerViewModelChange>
+                    <BindablePropertyBoolean propertyValue="true">
+                        <DataBindContext sourcePathIds="0:100-0:104" propertyKey="634" direction="true"/>
+                    </BindablePropertyBoolean>
+                </ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="28:5" listenerTypeValue="exit" name="Pointer Exit">
+                <ListenerViewModelChange>
+                    <BindablePropertyBoolean propertyValue="false">
+                        <DataBindContext sourcePathIds="0:100-0:104" propertyKey="634" direction="true"/>
+                    </BindablePropertyBoolean>
+                </ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="28:5" listenerTypeValue="down" name="Pointer Down">
+                <ListenerViewModelChange>
+                    <BindablePropertyTrigger propertyValue="1">
+                        <DataBindContext sourcePathIds="0:100-0:105" propertyKey="686" direction="true"/>
+                    </BindablePropertyTrigger>
+                </ListenerViewModelChange>
+            </StateMachineListenerSingle>
+
+            <!-- Plays the icon's motion once for a hover or a tap, then waits. -->
+            <StateMachineLayer name="Motion" id="28:11">
+                <AnyState x="160" y="-120"/>
+                <ExitState x="560" y="-120"/>
+                <EntryState x="0" y="0">
+                    <StateTransition stateToId="28:30"/>
+                </EntryState>
+                <!-- Idle -->
+                <AnimationState x="160" y="0" animationId="28:40" id="28:30">
+                    <StateTransition stateToId="28:31">
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyBoolean>
+                                    <DataBindContext sourcePathIds="0:100-0:104" propertyKey="634"/>
+                                </BindablePropertyBoolean>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueBooleanComparator value="true"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                    <StateTransition stateToId="28:31">
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyTrigger>
+                                    <DataBindContext sourcePathIds="0:100-0:105" propertyKey="686"/>
+                                </BindablePropertyTrigger>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueTriggerComparator/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                </AnimationState>
+                <!-- Play: the motion, once -->
+                <AnimationState x="360" y="0" animationId="28:41" reset="true" id="28:31">
+                    <StateTransition stateToId="28:32" enableExitTime="true" exitTimeIsPercetange="true" exitTime="100"/>
+                </AnimationState>
+                <!-- Rest: played, and still hovered, so it does not play again -->
+                <AnimationState x="360" y="160" animationId="28:40" id="28:32">
+                    <StateTransition stateToId="28:30">
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyBoolean>
+                                    <DataBindContext sourcePathIds="0:100-0:104" propertyKey="634"/>
+                                </BindablePropertyBoolean>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueBooleanComparator value="false"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                    <StateTransition stateToId="28:31">
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyTrigger>
+                                    <DataBindContext sourcePathIds="0:100-0:105" propertyKey="686"/>
+                                </BindablePropertyTrigger>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueTriggerComparator/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                </AnimationState>
+            </StateMachineLayer>
+
+            <!-- Grows the accent fill while active is true. -->
+            <StateMachineLayer name="Active" id="28:12">
+                <AnyState x="160" y="-120"/>
+                <ExitState x="560" y="-120"/>
+                <EntryState x="0" y="0">
+                    <StateTransition stateToId="28:33"/>
+                </EntryState>
+                <!-- Off -->
+                <AnimationState x="160" y="0" animationId="28:42" id="28:33">
+                    <StateTransition stateToId="28:34" duration="220" interpolationType="cubic" enableEarlyExit="true">
+                        <CubicEaseInterpolator x1="0" y1="0" x2="0.58" y2="1"/>
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyBoolean>
+                                    <DataBindContext sourcePathIds="0:100-0:103" propertyKey="634"/>
+                                </BindablePropertyBoolean>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueBooleanComparator value="true"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                </AnimationState>
+                <!-- On -->
+                <AnimationState x="360" y="0" animationId="28:43" id="28:34">
+                    <StateTransition stateToId="28:33" duration="220" interpolationType="cubic" enableEarlyExit="true">
+                        <CubicEaseInterpolator x1="0" y1="0" x2="0.58" y2="1"/>
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyBoolean>
+                                    <DataBindContext sourcePathIds="0:100-0:103" propertyKey="634"/>
+                                </BindablePropertyBoolean>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueBooleanComparator value="false"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                </AnimationState>
+            </StateMachineLayer>
+        </StateMachine>
+
+        <LinearAnimation duration="1" name="idle" id="28:40"/>
+
+        <!-- 367 ms: right, a little past rest, home. -->
+        <LinearAnimation duration="22" name="play" id="28:41">
+            <KeyedObject objectId="28:20">
+                <KeyedProperty property="x">
+                    <KeyFrameDouble value="0" frame="0" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0" y1="0" x2="0.58" y2="1"/>
+                    </KeyFrameDouble>
+                    <KeyFrameDouble value="2.25" frame="7" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0" y1="0" x2="0.58" y2="1"/>
+                    </KeyFrameDouble>
+                    <KeyFrameDouble value="-0.6" frame="15" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0" y1="0" x2="0.58" y2="1"/>
+                    </KeyFrameDouble>
+                    <KeyFrameDouble value="0" frame="22"/>
+                </KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+
+        <LinearAnimation duration="1" name="active_off" id="28:42">
+            <KeyedObject objectId="28:22">
+                <KeyedProperty property="opacity">
+                    <KeyFrameDouble value="0" frame="0"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleX">
+                    <KeyFrameDouble value="0.4" frame="0"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble value="0.4" frame="0"/>
+                </KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+
+        <LinearAnimation duration="1" name="active_on" id="28:43">
+            <KeyedObject objectId="28:22">
+                <KeyedProperty property="opacity">
+                    <KeyFrameDouble value="0.32" frame="0"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleX">
+                    <KeyFrameDouble value="1" frame="0"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble value="1" frame="0"/>
+                </KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+    </Artboard>
+</Rive>

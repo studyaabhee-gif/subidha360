@@ -33,9 +33,15 @@ class LandingPage extends ConsumerWidget {
           child: CardGrid(
             // Wide enough for four across, so eight categories fill two rows.
             minCardWidth: context.isWide ? 240 : 150,
+            gap: context.isWide ? AppTheme.gapLg : AppTheme.gapMd,
             children: [
               for (final category in serviceCategories)
-                CategoryTile(category: category),
+                CategoryTile(
+                  category: category,
+                  description: catalog
+                      .categoryBySlug(category.slug)
+                      ?.displayTagline,
+                ),
             ],
           ),
         ),
@@ -48,12 +54,8 @@ class LandingPage extends ConsumerWidget {
               onPressed: () => context.push('/services'),
               child: Text(tr('See all')),
             ),
-            child: CardGrid(
-              minCardWidth: 260,
-              children: [
-                for (final service in catalog.popularVariety.take(4))
-                  ServiceCard(service: service),
-              ],
+            child: _PopularRows(
+              services: catalog.popularVariety.take(6).toList(),
             ),
           ),
         const _SafePayment(),
@@ -140,16 +142,11 @@ class _Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final wide = context.isWide;
-    // The sweep runs up behind the floating header, so leave room for it.
-    final inset = SiteScaffold.headerInset(context);
-    // On computers the words sit right on the brand sweep, so they are white.
-    // On phones they sit on a white panel below the photo.
-    final Color? ink = wide ? Colors.white : null;
     final copy = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       // Each line rises in just after the one before it.
       children: [
-        Reveal(child: _HeroEyebrow(onBrand: wide)),
+        const Reveal(child: _HeroEyebrow()),
         const SizedBox(height: AppTheme.gapLg),
         Reveal(
           index: 1,
@@ -164,7 +161,6 @@ class _Hero extends StatelessWidget {
                       letterSpacing: appLanguage == AppLanguage.english
                           ? -1.2
                           : 0,
-                      color: ink,
                     ),
           ),
         ),
@@ -177,105 +173,98 @@ class _Hero extends StatelessWidget {
               'your payment stays on hold until the work is done.',
             ),
             style: context.text.bodyLarge!.copyWith(
-              color: ink?.withValues(alpha: 0.86) ?? context.palette.muted,
+              color: context.palette.muted,
               fontSize: wide ? 18 : null,
             ),
           ),
         ),
         const SizedBox(height: AppTheme.gapXl),
-        Reveal(
-          index: 3,
-          child: _HeroSearch(catalog: catalog, onBrand: wide),
-        ),
+        Reveal(index: 3, child: _HeroSearch(catalog: catalog)),
         const SizedBox(height: AppTheme.gapXl),
-        Reveal(index: 4, child: _Promises(onBrand: wide)),
+        const Reveal(index: 4, child: _Promises()),
       ],
     );
 
     final photoAlt = tr(
       'A Subidha360 provider welcomed at a carved door in Lalitpur',
     );
+    final frame = BoxDecoration(
+      color: context.colors.surface,
+      border: Border(bottom: BorderSide(color: context.palette.line)),
+    );
     if (wide) {
       // On computers the photo has its own frame, so no card covers the
       // people in it, however wide the window is.
       return DecoratedBox(
-        decoration: BoxDecoration(gradient: context.palette.hero),
-        child: Column(
-          children: [
-            Padding(
-              padding: EdgeInsets.only(top: inset + 48, bottom: AppTheme.gapXl),
-              child: PageWidth(
-                child: Row(
-                  // The headline starts level with the photo, not floating
-                  // halfway down the hanging card.
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      flex: 11,
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: AppTheme.gapXl),
-                        child: copy,
-                      ),
-                    ),
-                    const SizedBox(width: 56),
-                    Expanded(
-                      flex: 10,
-                      child: Padding(
-                        // Room for the bids card to hang off the frame's corner.
-                        padding: const EdgeInsets.only(bottom: 150),
-                        child: Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(28),
-                              child: AspectRatio(
-                                aspectRatio: 1.4,
-                                child: KenBurns(
-                                  zoom: 0.06,
-                                  child: AppPhoto(
-                                    Photos.homeVisit,
-                                    alt: photoAlt,
-                                    // Keeps both the customer and the provider.
-                                    alignment: const Alignment(-0.1, -0.2),
-                                  ),
-                                ),
+        decoration: frame,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 56, bottom: 64),
+          child: PageWidth(
+            child: Row(
+              // The headline starts level with the photo, not floating
+              // halfway down the hanging card.
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  flex: 11,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: AppTheme.gapXl),
+                    child: copy,
+                  ),
+                ),
+                const SizedBox(width: 56),
+                Expanded(
+                  flex: 10,
+                  child: Padding(
+                    // Room for the bids card to hang off the frame's corner.
+                    padding: const EdgeInsets.only(bottom: 150),
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(
+                            AppTheme.radiusLg,
+                          ),
+                          child: AspectRatio(
+                            aspectRatio: 1.4,
+                            child: KenBurns(
+                              zoom: 0.06,
+                              child: AppPhoto(
+                                Photos.homeVisit,
+                                alt: photoAlt,
+                                // Keeps both the customer and the provider.
+                                alignment: const Alignment(-0.1, -0.2),
                               ),
                             ),
-                            // Inside the frame's left edge, so it keeps clear of
-                            // the search box.
-                            const Positioned(
-                              left: AppTheme.gapXl,
-                              bottom: -150,
-                              width: 360,
-                              child: _BidPreview(),
-                            ),
-                          ],
+                          ),
                         ),
-                      ),
+                        // Inside the frame's left edge, so it keeps clear of
+                        // the search box.
+                        const Positioned(
+                          left: AppTheme.gapXl,
+                          bottom: -150,
+                          width: 360,
+                          child: _BidPreview(),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
-            const SizedBox(height: AppTheme.gapSm),
-            const _HeroSkyline(height: 110),
-          ],
+          ),
         ),
       );
     }
-    return Container(
-      constraints: BoxConstraints(minHeight: 520 + inset),
-      // The brand sweep shows around the white panel under the photo.
-      decoration: BoxDecoration(gradient: context.palette.hero),
-      child: Stack(
+    // On phones the photo is its own block above the words, so nothing
+    // covers the people in it.
+    return DecoratedBox(
+      decoration: frame,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Positioned(
-            top: inset,
-            left: 0,
-            right: 0,
-            // On phones the photo is its own block, so the panel below
-            // doesn't hide the people in it.
-            height: 300,
+          SizedBox(
+            height: 220,
             child: KenBurns(
               zoom: 0.06,
               child: AppPhoto(
@@ -286,14 +275,8 @@ class _Hero extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: EdgeInsets.only(top: inset + 244, bottom: 80),
-            child: PageWidth(child: PhotoPanel(child: copy)),
-          ),
-          const Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: _HeroSkyline(height: 70),
+            padding: const EdgeInsets.symmetric(vertical: AppTheme.gapXl),
+            child: PageWidth(child: copy),
           ),
         ],
       ),
@@ -301,140 +284,11 @@ class _Hero extends StatelessWidget {
   }
 }
 
-/// The hero ends in the Himalaya, in the colour of the page below, so the
-/// brand sweep gives way to the page instead of stopping in a straight line.
-class _HeroSkyline extends StatelessWidget {
-  const _HeroSkyline({required this.height});
-
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    return ExcludeSemantics(
-      // Overlaps the page by a pixel, so no seam shows where they meet.
-      child: Transform.translate(
-        offset: const Offset(0, 1),
-        child: SizedBox(
-          height: height,
-          width: double.infinity,
-          child: CustomPaint(painter: _RangePainter(context.palette.page)),
-        ),
-      ),
-    );
-  }
-}
-
-/// Three ranges for depth: a faint far one catching the light, a middle one
-/// half dissolved into the page, and the near one in the page colour.
-class _RangePainter extends CustomPainter {
-  const _RangePainter(this.page);
-
-  final Color page;
-
-  // Peaks as (x, height) fractions, drawn from the Annapurna and Langtang
-  // outlines and simplified, so they read as real mountains, not a zigzag.
-  static const _far = [
-    (0.0, 0.50),
-    (0.04, 0.58),
-    (0.07, 0.54),
-    (0.11, 0.70),
-    (0.13, 0.66),
-    (0.17, 0.82),
-    (0.20, 0.74),
-    (0.23, 0.78),
-    (0.27, 0.62),
-    (0.31, 0.68),
-    (0.35, 0.60),
-    (0.40, 0.76),
-    (0.43, 0.88),
-    (0.45, 1.00),
-    (0.48, 0.86),
-    (0.52, 0.80),
-    (0.55, 0.70),
-    (0.60, 0.64),
-    (0.64, 0.72),
-    (0.68, 0.84),
-    (0.71, 0.78),
-    (0.75, 0.66),
-    (0.80, 0.70),
-    (0.84, 0.62),
-    (0.89, 0.74),
-    (0.93, 0.66),
-    (0.97, 0.58),
-    (1.0, 0.54),
-  ];
-  static const _mid = [
-    (0.0, 0.34),
-    (0.05, 0.42),
-    (0.09, 0.36),
-    (0.14, 0.50),
-    (0.18, 0.44),
-    (0.24, 0.36),
-    (0.29, 0.46),
-    (0.33, 0.40),
-    (0.38, 0.30),
-    (0.44, 0.38),
-    (0.50, 0.48),
-    (0.55, 0.40),
-    (0.61, 0.34),
-    (0.66, 0.44),
-    (0.72, 0.52),
-    (0.77, 0.42),
-    (0.82, 0.36),
-    (0.88, 0.46),
-    (0.94, 0.38),
-    (1.0, 0.42),
-  ];
-  static const _near = [
-    (0.0, 0.18),
-    (0.08, 0.24),
-    (0.16, 0.16),
-    (0.26, 0.22),
-    (0.36, 0.14),
-    (0.47, 0.20),
-    (0.58, 0.12),
-    (0.69, 0.21),
-    (0.80, 0.15),
-    (0.91, 0.22),
-    (1.0, 0.16),
-  ];
-
-  Path _ridge(Size size, List<(double, double)> points) {
-    final path = Path()..moveTo(0, size.height);
-    for (final (x, y) in points) {
-      path.lineTo(x * size.width, size.height * (1 - y));
-    }
-    return path
-      ..lineTo(size.width, size.height)
-      ..close();
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas
-      ..drawPath(
-        _ridge(size, _far),
-        Paint()..color = Colors.white.withValues(alpha: 0.07),
-      )
-      ..drawPath(
-        _ridge(size, _mid),
-        Paint()..color = page.withValues(alpha: 0.28),
-      )
-      ..drawPath(_ridge(size, _near), Paint()..color = page);
-  }
-
-  @override
-  bool shouldRepaint(_RangePainter old) => old.page != page;
-}
-
 /// Search that takes the person's own words, not a category name.
 class _HeroSearch extends StatefulWidget {
-  const _HeroSearch({required this.catalog, this.onBrand = false});
+  const _HeroSearch({required this.catalog});
 
   final List<CatalogCategory> catalog;
-
-  /// Sits on the brand sweep, so the example chips are frosted white.
-  final bool onBrand;
 
   @override
   State<_HeroSearch> createState() => _HeroSearchState();
@@ -541,12 +395,8 @@ class _HeroSearchState extends State<_HeroSearch> {
         // competes with the search box.
         Builder(
           builder: (context) {
-            final base = widget.onBrand
-                ? Colors.white
-                : context.colors.onSurface;
-            final soft = widget.onBrand
-                ? Colors.white.withValues(alpha: 0.72)
-                : context.palette.muted;
+            final base = context.colors.onSurface;
+            final soft = context.palette.muted;
             final style = context.text.bodySmall!.copyWith(fontSize: 13.5);
             return Wrap(
               crossAxisAlignment: WrapCrossAlignment.center,
@@ -635,38 +485,29 @@ class _QuietLinkState extends State<_QuietLink> {
   }
 }
 
-/// The small line above the headline: a marigold rule and a short label,
-/// in place of a badge.
+/// The small line above the headline: a short rule and a label, in place of
+/// a badge.
 class _HeroEyebrow extends StatelessWidget {
-  const _HeroEyebrow({required this.onBrand});
-
-  final bool onBrand;
+  const _HeroEyebrow();
 
   @override
   Widget build(BuildContext context) {
-    final colour = onBrand
-        ? Colors.white.withValues(alpha: 0.86)
-        : context.colors.secondary;
+    final colour = context.colors.primary;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: 22,
-          height: 2,
-          decoration: BoxDecoration(
-            color: AppTheme.marigold,
-            borderRadius: BorderRadius.circular(2),
-          ),
-        ),
+        Container(width: 22, height: 2, color: colour),
         const SizedBox(width: AppTheme.gapSm + 2),
-        Text(
-          appLanguage == AppLanguage.english
-              ? tr('Built for homes in Nepal').toUpperCase()
-              : tr('Built for homes in Nepal'),
-          style: context.text.labelMedium!.copyWith(
-            color: colour,
-            fontWeight: FontWeight.w700,
-            letterSpacing: appLanguage == AppLanguage.english ? 1.4 : 0,
+        Flexible(
+          child: Text(
+            appLanguage == AppLanguage.english
+                ? tr('Built for homes in Nepal').toUpperCase()
+                : tr('Built for homes in Nepal'),
+            style: context.text.labelMedium!.copyWith(
+              color: colour,
+              fontWeight: FontWeight.w700,
+              letterSpacing: appLanguage == AppLanguage.english ? 1.4 : 0,
+            ),
           ),
         ),
       ],
@@ -677,14 +518,12 @@ class _HeroEyebrow extends StatelessWidget {
 /// Three things the service actually does, set as a quiet row of facts
 /// rather than marketing badges.
 class _Promises extends StatelessWidget {
-  const _Promises({required this.onBrand});
-
-  final bool onBrand;
+  const _Promises();
 
   @override
   Widget build(BuildContext context) {
-    final text = onBrand ? Colors.white : context.colors.onSurface;
-    final icon = onBrand ? AppTheme.marigold : context.colors.secondary;
+    final text = context.colors.onSurface;
+    final icon = context.colors.primary;
     Widget item(IconData glyph, String label) => Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -752,11 +591,7 @@ class _BidPreview extends StatelessWidget {
     );
 
     return ExcludeSemantics(
-      child: Material(
-        elevation: 10,
-        shadowColor: Colors.black38,
-        color: context.colors.surface,
-        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+      child: Glass(
         child: Padding(
           padding: const EdgeInsets.all(AppTheme.gapLg + 4),
           child: Column(
@@ -838,7 +673,12 @@ class _HowItWorks extends StatelessWidget {
     return Container(
       margin: EdgeInsets.only(top: wide ? 72 : AppTheme.gapXxl + 8),
       padding: EdgeInsets.symmetric(vertical: wide ? 64 : AppTheme.gapXxl + 8),
-      color: context.colors.surface,
+      decoration: BoxDecoration(
+        color: context.colors.surface,
+        border: Border.symmetric(
+          horizontal: BorderSide(color: context.palette.line),
+        ),
+      ),
       child: PageWidth(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1093,11 +933,11 @@ class _Places extends StatelessWidget {
         minCardWidth: context.isWide ? 250 : 150,
         children: [
           for (final (photo, name, landmark) in places)
-            PhotoTile(
+            PosterTile(
               photo: photo,
               title: name,
               subtitle: landmark,
-              aspectRatio: 0.82,
+              action: tr('View services'),
               onTap: () => context.push('/services'),
             ),
         ],
@@ -1150,9 +990,7 @@ class _ProviderBand extends StatelessWidget {
                       const SizedBox(height: AppTheme.gapLg + 4),
                       FilledButton(
                         style: FilledButton.styleFrom(
-                          backgroundColor: AppTheme.marigold,
-                          foregroundColor: AppTheme.onMarigold,
-                          minimumSize: const Size(220, 54),
+                          minimumSize: const Size(220, 48),
                         ),
                         onPressed: () => context.push('/become-provider'),
                         child: Text(tr('Become a provider')),
@@ -1199,34 +1037,180 @@ class _Faq extends StatelessWidget {
     return _Section(
       eyebrow: tr('Questions'),
       title: tr('Good to know'),
-      child: AppCard(
-        padding: EdgeInsets.zero,
-        child: Theme(
-          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-          child: Column(
-            children: [
-              for (var i = 0; i < items.length; i++) ...[
-                if (i > 0) const Divider(),
-                ExpansionTile(
-                  title: Text(items[i].$1, style: context.text.titleSmall),
-                  childrenPadding: const EdgeInsets.fromLTRB(
-                    AppTheme.gapLg,
-                    0,
-                    AppTheme.gapLg,
-                    AppTheme.gapLg,
-                  ),
-                  expandedAlignment: Alignment.centerLeft,
+      child: _FaqList(items: items),
+    );
+  }
+}
+
+/// Questions as plain rows between hairlines. One answer is open at a time:
+/// opening another closes the last.
+class _FaqList extends StatefulWidget {
+  const _FaqList({required this.items});
+
+  final List<(String, String)> items;
+
+  @override
+  State<_FaqList> createState() => _FaqListState();
+}
+
+class _FaqListState extends State<_FaqList> {
+  int? _open;
+
+  @override
+  Widget build(BuildContext context) {
+    final line = Divider(height: 1, color: context.palette.line);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        line,
+        for (final (i, (question, answer)) in widget.items.indexed) ...[
+          _FaqRow(
+            question: question,
+            answer: answer,
+            open: _open == i,
+            onTap: () => setState(() => _open = _open == i ? null : i),
+          ),
+          line,
+        ],
+      ],
+    );
+  }
+}
+
+class _FaqRow extends StatefulWidget {
+  const _FaqRow({
+    required this.question,
+    required this.answer,
+    required this.open,
+    required this.onTap,
+  });
+
+  final String question;
+  final String answer;
+  final bool open;
+  final VoidCallback onTap;
+
+  @override
+  State<_FaqRow> createState() => _FaqRowState();
+}
+
+class _FaqRowState extends State<_FaqRow> {
+  var _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = context.isWide;
+    final open = widget.open;
+    final calm = Motion.reduced(context);
+
+    final answer = Align(
+      alignment: Alignment.centerLeft,
+      child: ConstrainedBox(
+        // A readable line length, however wide the page is.
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: Padding(
+          padding: const EdgeInsets.only(top: AppTheme.gapMd, right: 56),
+          child: Text(
+            widget.answer,
+            style: context.text.bodyLarge!.copyWith(
+              color: context.palette.muted,
+            ),
+          ),
+        ),
+      ),
+    );
+    final body = open ? answer : const SizedBox(width: double.infinity);
+
+    return Semantics(
+      button: true,
+      expanded: open,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: wide ? 28 : AppTheme.gapLg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
                   children: [
-                    Text(
-                      items[i].$2,
-                      style: context.text.bodyMedium!.copyWith(
-                        color: context.palette.muted,
+                    Expanded(
+                      // The question nudges right under a mouse.
+                      child: AnimatedPadding(
+                        duration: Motion.fast,
+                        curve: Motion.curve,
+                        padding: EdgeInsets.only(left: _hover && !calm ? 6 : 0),
+                        child: Text(
+                          widget.question,
+                          style:
+                              (wide
+                                      ? context.text.headlineSmall
+                                      : context.text.titleMedium)!
+                                  .copyWith(fontWeight: FontWeight.w500),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppTheme.gapLg),
+                    // A filled disc with a plus; open, it empties to an
+                    // outline and the plus turns into a minus.
+                    AnimatedContainer(
+                      duration: Motion.medium,
+                      curve: Motion.curve,
+                      width: wide ? 40 : 34,
+                      height: wide ? 40 : 34,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        // The same teal as the buttons, in both themes.
+                        color: open
+                            ? context.colors.primary.withValues(alpha: 0)
+                            : context.colors.primary,
+                        border: Border.all(
+                          color: context.colors.primary,
+                          width: 1.5,
+                        ),
+                      ),
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          for (final upright in [false, true])
+                            AnimatedRotation(
+                              turns: upright && !open ? 0.25 : 0,
+                              duration: Motion.medium,
+                              curve: Motion.curve,
+                              child: AnimatedContainer(
+                                duration: Motion.medium,
+                                width: 13,
+                                height: 1.6,
+                                color: open
+                                    ? context.colors.primary
+                                    : context.colors.onPrimary,
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   ],
                 ),
+                // The answer opens downwards and fades in. With reduced
+                // motion it simply appears.
+                if (calm)
+                  body
+                else
+                  AnimatedSize(
+                    duration: Motion.medium,
+                    curve: Motion.curve,
+                    alignment: Alignment.topCenter,
+                    child: AnimatedSwitcher(
+                      duration: Motion.medium,
+                      child: KeyedSubtree(key: ValueKey(open), child: body),
+                    ),
+                  ),
               ],
-            ],
+            ),
           ),
         ),
       ),
@@ -1270,11 +1254,7 @@ class _MountainCta extends StatelessWidget {
               ),
               const SizedBox(height: AppTheme.gapLg + 4),
               FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppTheme.marigold,
-                  foregroundColor: AppTheme.onMarigold,
-                  minimumSize: const Size(200, 54),
-                ),
+                style: FilledButton.styleFrom(minimumSize: const Size(200, 48)),
                 onPressed: () => context.push('/jobs/new'),
                 child: Text(tr('Post a job')),
               ),
@@ -1282,6 +1262,36 @@ class _MountainCta extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The popular services as the same plain rows the services page uses, in
+/// two columns where there is room.
+class _PopularRows extends StatelessWidget {
+  const _PopularRows({required this.services});
+
+  final List<CatalogService> services;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!context.isWide || services.length < 2) {
+      return ServiceRows(services: services, glyphs: true);
+    }
+    // An even number, so the two columns end level.
+    final even = services.sublist(0, services.length & ~1);
+    final half = even.length ~/ 2;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: ServiceRows(services: even.sublist(0, half), glyphs: true),
+        ),
+        const SizedBox(width: AppTheme.gapXxl),
+        Expanded(
+          child: ServiceRows(services: even.sublist(half), glyphs: true),
+        ),
+      ],
     );
   }
 }

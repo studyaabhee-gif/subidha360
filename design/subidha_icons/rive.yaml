@@ -1,0 +1,5 @@
+name: subidha_icons
+main: ic_home
+logs:
+  file: build/rive.log
+  problems: build/problems.log

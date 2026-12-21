@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -98,9 +99,12 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
                     TextFormField(
                       controller: _phone,
                       keyboardType: TextInputType.phone,
-                      autofillHints: const [
-                        AutofillHints.telephoneNumberNational,
-                      ],
+                      // In a browser, autofill makes the browser draw the
+                      // hint as well, on top of ours, once the field is
+                      // clicked. Phones keep autofill.
+                      autofillHints: kIsWeb
+                          ? null
+                          : const [AutofillHints.telephoneNumberNational],
                       style: context.text.titleMedium,
                       inputFormatters: [
                         FilteringTextInputFormatter.digitsOnly,

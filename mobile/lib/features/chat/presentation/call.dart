@@ -601,17 +601,9 @@ class _CallScreenState extends State<CallScreen> {
     return PopScope(
       canPop: s.phase == CallPhase.ended,
       child: Scaffold(
-        backgroundColor: const Color(0xFF120E1D),
-        // A plum glow behind the photo, bleeding into indigo, then into night.
-        body: DecoratedBox(
-          decoration: const BoxDecoration(
-            gradient: RadialGradient(
-              center: Alignment(0, -0.35),
-              radius: 1.1,
-              colors: [Color(0xFF7C285B), Color(0xFF3A326A), Color(0xFF0D0B12)],
-              stops: [0, 0.45, 1],
-            ),
-          ),
+        // A call is always a plain dark screen, in either theme.
+        backgroundColor: const Color(0xFF0F1011),
+        body: SizedBox.expand(
           child: SafeArea(
             child: Padding(
               padding: const EdgeInsets.all(AppTheme.gapXl),

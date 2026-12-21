@@ -1,0 +1,18 @@
+<Rive version="1" kind="fragment">
+    <!-- One view model for every icon. The app sets these by name. -->
+    <ViewModel defaultInstanceId="0:110" name="IconVM" id="0:100">
+        <ViewModelPropertyColor name="color" id="0:101"/>
+        <ViewModelPropertyColor name="accent" id="0:102"/>
+        <ViewModelPropertyBoolean name="active" id="0:103"/>
+        <ViewModelPropertyBoolean name="hover" id="0:104"/>
+        <ViewModelPropertyTrigger name="tap" id="0:105"/>
+
+        <ViewModelInstance exports="true" name="Default" id="0:110">
+            <ViewModelInstanceColor propertyValue="FF16181B" viewModelPropertyId="0:101"/>
+            <ViewModelInstanceColor propertyValue="FF0B6B66" viewModelPropertyId="0:102"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:103"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:104"/>
+            <ViewModelInstanceTrigger viewModelPropertyId="0:105"/>
+        </ViewModelInstance>
+    </ViewModel>
+</Rive>

@@ -3,7 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/l10n/tr.dart';
 import '../../../core/extensions/context_extensions.dart';
-import '../../../core/extensions/money_extensions.dart';
+import '../../../core/motion/motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/service_icons.dart';
@@ -44,65 +44,119 @@ class CardGrid extends StatelessWidget {
   }
 }
 
-/// A service with its category photo across the top.
-class ServiceCard extends StatelessWidget {
-  const ServiceCard({required this.service, super.key});
+/// Services as rows between hairlines.
+class ServiceRows extends StatelessWidget {
+  const ServiceRows({required this.services, this.glyphs = false, super.key});
 
-  final CatalogService service;
+  final List<CatalogService> services;
+
+  /// Whether each row starts with its category's mark, for a list that
+  /// mixes categories.
+  final bool glyphs;
 
   @override
   Widget build(BuildContext context) {
-    final category = categoryOf(service.categoryId);
-    return HoverLift(
-      child: AppCard(
-        padding: EdgeInsets.zero,
-        onTap: () => context.push('/service/${service.id}'),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AspectRatio(
-              aspectRatio: 16 / 9,
-              child: AppPhoto(category.photo, cacheWidth: 640),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(AppTheme.gapMd + 2),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    category.name.toUpperCase(),
-                    style: context.text.labelSmall!.copyWith(
-                      color: context.colors.primary,
-                      letterSpacing: appLanguage == AppLanguage.english
-                          ? 0.6
-                          : 0,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    service.displayName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.text.titleMedium,
-                  ),
-                  const SizedBox(height: AppTheme.gapXs),
-                  SizedBox(
-                    height: 38 * MediaQuery.textScalerOf(context).scale(1),
-                    child: Text(
-                      service.displaySummary,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.text.bodySmall!.copyWith(
-                        color: context.palette.muted,
+    final line = Divider(height: 1, color: context.palette.line);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        line,
+        for (final service in services) ...[
+          ServiceRow(service: service, glyph: glyphs),
+          line,
+        ],
+      ],
+    );
+  }
+}
+
+/// A service's name and summary, how it is priced, and an arrow. The whole
+/// row opens the service.
+class ServiceRow extends StatefulWidget {
+  const ServiceRow({required this.service, this.glyph = false, super.key});
+
+  final CatalogService service;
+  final bool glyph;
+
+  @override
+  State<ServiceRow> createState() => _ServiceRowState();
+}
+
+class _ServiceRowState extends State<ServiceRow> {
+  var _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final service = widget.service;
+    // Moves only for people who have not asked for less motion.
+    final lively = _hover && !Motion.reduced(context);
+    // A fixed price can be booked at once; anything else is priced by bids.
+    final fixed = service.fixedPricePaisa > 0;
+    return InkWell(
+      onTap: () => context.push('/service/${service.id}'),
+      onHover: (hover) => setState(() => _hover = hover),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 64),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            vertical: AppTheme.gapMd + 2,
+            horizontal: AppTheme.gapXs,
+          ),
+          child: Row(
+            children: [
+              if (widget.glyph) ...[
+                ServiceGlyph(categoryId: service.categoryId, size: 38),
+                const SizedBox(width: AppTheme.gapMd),
+              ],
+              Expanded(
+                // The words nudge right under a mouse.
+                child: AnimatedPadding(
+                  duration: Motion.fast,
+                  curve: Motion.curve,
+                  padding: EdgeInsets.only(left: lively ? 6 : 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        service.displayName,
+                        style: context.text.titleMedium,
                       ),
-                    ),
+                      const SizedBox(height: 2),
+                      Text(
+                        service.displaySummary,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.text.bodySmall!.copyWith(
+                          color: context.palette.muted,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: AppTheme.gapXs),
-                  GuidePrice(service: service),
-                ],
+                ),
               ),
-            ),
-          ],
+              const SizedBox(width: AppTheme.gapMd),
+              Pill(
+                label: fixed ? tr('Fixed price') : tr('Get bids'),
+                tone: fixed ? Tone.brand : Tone.neutral,
+                icon: fixed ? Icons.bolt_rounded : null,
+              ),
+              const SizedBox(width: AppTheme.gapMd),
+              // The arrow leans towards where a click goes.
+              AnimatedSlide(
+                duration: Motion.fast,
+                curve: Motion.curve,
+                offset: lively ? const Offset(0.3, 0) : Offset.zero,
+                child: Icon(
+                  Icons.arrow_forward_rounded,
+                  size: 18,
+                  color: _hover
+                      ? context.colors.primary
+                      : context.palette.muted,
+                ),
+              ),
+              const SizedBox(width: AppTheme.gapXs),
+            ],
+          ),
         ),
       ),
     );
@@ -149,7 +203,7 @@ class CompactServiceCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: AppTheme.gapXs),
-                  GuidePrice(service: service),
+                  const BookNowLabel(),
                 ],
               ),
             ),
@@ -160,49 +214,51 @@ class CompactServiceCard extends StatelessWidget {
   }
 }
 
-class GuidePrice extends StatelessWidget {
-  const GuidePrice({required this.service, super.key});
-
-  final CatalogService service;
+/// The line at the foot of a service card that says what a click starts. It
+/// shows on every service and never states a price: the service's own page
+/// gives the fixed price, or asks for bids.
+class BookNowLabel extends StatelessWidget {
+  const BookNowLabel({super.key});
 
   @override
   Widget build(BuildContext context) {
-    if (service.fixedPricePaisa > 0) {
-      final brand = context.colors.primary;
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.bolt_rounded, size: 16, color: brand),
-          const SizedBox(width: 2),
-          Flexible(
-            child: Text(
-              tr('Book now · {0}', [service.fixedPricePaisa.asRupeesShort]),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: context.text.labelMedium!.copyWith(color: brand),
-            ),
+    final brand = context.colors.primary;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.bolt_rounded, size: 16, color: brand),
+        const SizedBox(width: 2),
+        Flexible(
+          child: Text(
+            tr('Book now'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: context.text.labelMedium!.copyWith(color: brand),
           ),
-        ],
-      );
-    }
-    // Services priced by bids show no price here: providers set it.
-    return const SizedBox.shrink();
+        ),
+      ],
+    );
   }
 }
 
 class CategoryTile extends StatelessWidget {
-  const CategoryTile({required this.category, super.key});
+  const CategoryTile({required this.category, this.description, super.key});
 
   final ServiceCategory category;
+
+  /// A sentence about the category, shown over the photo under a mouse.
+  final String? description;
 
   @override
   Widget build(BuildContext context) {
     return GlyphHover(
-      child: PhotoTile(
+      child: PosterTile(
         photo: category.photo,
+        alignment: category.focus,
         title: category.name,
-        leading: ServiceGlyph(categoryId: category.id, size: 22, tile: false),
-        accent: serviceAccent(category.id),
+        badge: ServiceGlyph(categoryId: category.id, size: 22, tile: false),
+        detail: description,
+        action: tr('View services'),
         onTap: () => context.push('/services/${category.slug}'),
       ),
     );

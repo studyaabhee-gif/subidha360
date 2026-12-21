@@ -78,13 +78,7 @@ class _BrandRefreshState extends State<BrandRefresh>
                       decoration: BoxDecoration(
                         color: context.colors.surface,
                         shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.18),
-                            blurRadius: 10,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
+                        border: Border.all(color: context.palette.line),
                       ),
                       child: RotationTransition(
                         turns: _spin,
