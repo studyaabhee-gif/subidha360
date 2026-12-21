@@ -118,14 +118,6 @@ class _HoverLiftState extends State<HoverLift> {
           borderRadius: BorderRadius.circular(
             widget.radius ?? AppTheme.radiusLg,
           ),
-          boxShadow: [
-            if (_hovering)
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.18),
-                blurRadius: 24,
-                offset: const Offset(0, 12),
-              ),
-          ],
         ),
         child: widget.child,
       ),
@@ -144,13 +136,13 @@ class PhotoTile extends StatelessWidget {
     this.alignment = Alignment.center,
     this.icon,
     this.leading,
-    this.accent,
     this.oneLineTitle = false,
     super.key,
   });
 
   final String photo;
   final String title;
+
   final String? subtitle;
   final VoidCallback? onTap;
   final double aspectRatio;
@@ -159,9 +151,6 @@ class PhotoTile extends StatelessWidget {
 
   /// Drawn before the title in place of [icon], such as a service glyph.
   final Widget? leading;
-
-  /// A thin line in this colour between the photo and the title.
-  final Color? accent;
 
   /// Shrinks a long title to one line, so tiles in a grid keep equal photos.
   final bool oneLineTitle;
@@ -193,13 +182,13 @@ class PhotoTile extends StatelessWidget {
                         cacheWidth: 800,
                       ),
                     ),
-                    if (accent != null)
-                      ColoredBox(
-                        color: accent!,
-                        child: const SizedBox(height: 3),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: context.colors.surface,
+                        border: Border(
+                          top: BorderSide(color: context.palette.line),
+                        ),
                       ),
-                    ColoredBox(
-                      color: context.colors.surface,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
                           horizontal: AppTheme.gapMd,
@@ -256,12 +245,219 @@ class PhotoTile extends StatelessWidget {
                     ),
                   ],
                 ),
+                // A hairline frames the tile, in place of a shadow.
+                IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: radius,
+                      border: Border.all(color: context.palette.line),
+                    ),
+                  ),
+                ),
                 if (onTap != null)
                   Material(
                     color: Colors.transparent,
                     child: InkWell(onTap: onTap),
                   ),
               ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A tall photo with its words set on the photo itself: a badge at the top
+/// left and the title at the bottom left. Under a mouse the photo dims and [detail] and [action] open up
+/// beneath the title.
+class PosterTile extends StatefulWidget {
+  const PosterTile({
+    required this.photo,
+    required this.title,
+    required this.action,
+    this.subtitle,
+    this.detail,
+    this.badge,
+    this.onTap,
+    this.aspectRatio = 0.8,
+    this.alignment = Alignment.center,
+    super.key,
+  });
+
+  final String photo;
+  final String title;
+
+  /// What a click does, such as "View services". Shown under a mouse.
+  final String action;
+
+  /// A short second line that always shows, such as a landmark.
+  final String? subtitle;
+
+  /// A sentence about the tile, shown under a mouse.
+  final String? detail;
+
+  /// Drawn in a white square at the top left, such as a service glyph.
+  final Widget? badge;
+  final VoidCallback? onTap;
+  final double aspectRatio;
+  final Alignment alignment;
+
+  @override
+  State<PosterTile> createState() => _PosterTileState();
+}
+
+class _PosterTileState extends State<PosterTile> {
+  var _hovering = false;
+
+  @override
+  Widget build(BuildContext context) {
+    const ink = Colors.white;
+    final soft = ink.withValues(alpha: 0.84);
+    final radius = BorderRadius.circular(AppTheme.radiusSm);
+    final calm = Motion.reduced(context);
+    final duration = calm ? Duration.zero : Motion.medium;
+
+    // What opens under the title when a mouse is over the tile.
+    final more = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (widget.detail case final detail?) ...[
+          const SizedBox(height: AppTheme.gapXs),
+          Text(
+            detail,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: context.text.bodySmall!.copyWith(color: soft),
+          ),
+        ],
+        const SizedBox(height: AppTheme.gapSm),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                widget.action,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.text.labelLarge!.copyWith(color: ink),
+              ),
+            ),
+            const SizedBox(width: 6),
+            const Icon(Icons.arrow_forward_rounded, size: 18, color: ink),
+          ],
+        ),
+      ],
+    );
+
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          widget.title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: context.text.titleLarge!.copyWith(color: ink),
+        ),
+        if (widget.subtitle case final subtitle?)
+          Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: context.text.bodySmall!.copyWith(color: soft),
+          ),
+        // The title rises as the rest opens beneath it. With reduced motion
+        // it simply appears: a zero-length size animation is not allowed.
+        if (calm)
+          _hovering ? more : const SizedBox.shrink()
+        else
+          AnimatedSize(
+            duration: Motion.medium,
+            curve: Motion.curve,
+            alignment: Alignment.topLeft,
+            child: AnimatedOpacity(
+              opacity: _hovering ? 1 : 0,
+              duration: Motion.medium,
+              child: _hovering ? more : const SizedBox(width: double.infinity),
+            ),
+          ),
+      ],
+    );
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovering = true),
+      onExit: (_) => setState(() => _hovering = false),
+      child: HoverLift(
+        radius: AppTheme.radiusSm,
+        child: Semantics(
+          button: widget.onTap != null,
+          label: widget.subtitle == null
+              ? widget.title
+              : '${widget.title}, ${widget.subtitle}',
+          excludeSemantics: true,
+          child: ClipRRect(
+            borderRadius: radius,
+            child: AspectRatio(
+              aspectRatio: widget.aspectRatio,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  AppPhoto(
+                    widget.photo,
+                    alignment: widget.alignment,
+                    cacheWidth: 800,
+                  ),
+                  // Darkens the foot of the photo, so the title reads on any
+                  // picture.
+                  const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        stops: [0.45, 1],
+                        colors: [Color(0x00000000), Color(0xCC000000)],
+                      ),
+                    ),
+                  ),
+                  // Under a mouse the whole photo dims.
+                  AnimatedOpacity(
+                    opacity: _hovering ? 1 : 0,
+                    duration: duration,
+                    curve: Motion.curve,
+                    child: const ColoredBox(color: Color(0x8C000000)),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(AppTheme.gapLg),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (widget.badge case final badge?)
+                          Container(
+                            width: 36,
+                            height: 36,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: ink,
+                              borderRadius: BorderRadius.circular(
+                                AppTheme.radiusSm,
+                              ),
+                            ),
+                            child: badge,
+                          ),
+                        const Spacer(),
+                        words,
+                      ],
+                    ),
+                  ),
+                  if (widget.onTap != null)
+                    Material(
+                      color: Colors.transparent,
+                      child: InkWell(onTap: widget.onTap),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -286,7 +482,7 @@ class PhotoThumb extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(size * 0.26),
+      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
       child: SizedBox.square(
         dimension: size,
         child: AppPhoto(photo, alignment: alignment, cacheWidth: 400),
@@ -311,11 +507,6 @@ class PhotoBanner extends StatelessWidget {
   final Alignment alignment;
   final double minHeight;
 
-  /// Leaves the photo showing above the panel on phones.
-  static EdgeInsets insets(BuildContext context) => context.isWide
-      ? const EdgeInsets.symmetric(vertical: 56)
-      : const EdgeInsets.only(top: 132, bottom: AppTheme.gapLg);
-
   @override
   Widget build(BuildContext context) {
     // Grows with the window, so a very wide screen never crops the photo to
@@ -336,17 +527,6 @@ class PhotoBanner extends StatelessWidget {
               child: KenBurns(child: AppPhoto(photo, alignment: alignment)),
             ),
           ),
-          // A light wash of the brand sweep ties every banner to the brand.
-          Positioned.fill(
-            child: IgnorePointer(
-              child: Opacity(
-                opacity: 0.42,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(gradient: context.palette.hero),
-                ),
-              ),
-            ),
-          ),
           child,
         ],
       ),
@@ -354,7 +534,37 @@ class PhotoBanner extends StatelessWidget {
   }
 }
 
-/// A bright white card for text that sits on a photo.
+/// Frosted glass for a card that sits on a photo: the photo shows softly
+/// through it, blurred enough that text on the card stays readable.
+class Glass extends StatelessWidget {
+  const Glass({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(AppTheme.radiusLg);
+    return ClipRRect(
+      borderRadius: radius,
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: context.colors.surface.withValues(alpha: 0.72),
+            borderRadius: radius,
+            // A hairline edge, so the card keeps its shape off the photo.
+            border: Border.all(
+              color: context.palette.line.withValues(alpha: 0.8),
+            ),
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+/// A frosted glass card for text that sits on a photo.
 class PhotoPanel extends StatelessWidget {
   const PhotoPanel({
     required this.child,
@@ -373,18 +583,7 @@ class PhotoPanel extends StatelessWidget {
       alignment: alignment,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: maxWidth),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: context.colors.surface,
-            borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.14),
-                blurRadius: 28,
-                offset: const Offset(0, 10),
-              ),
-            ],
-          ),
+        child: Glass(
           child: Padding(
             padding: EdgeInsets.all(
               context.isWide ? AppTheme.gapXxl : AppTheme.gapLg + 4,

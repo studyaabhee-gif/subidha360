@@ -4,7 +4,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/l10n/tr.dart';
 import '../../../core/extensions/context_extensions.dart';
-import '../../../core/extensions/layout_extensions.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/site_scaffold.dart';
@@ -19,7 +18,6 @@ class _Article extends StatelessWidget {
     required this.photo,
     required this.children,
     this.alignment = Alignment.center,
-    this.panelLow = false,
   });
 
   static const maxWidth = 820.0;
@@ -30,41 +28,26 @@ class _Article extends StatelessWidget {
   final List<Widget> children;
   final Alignment alignment;
 
-  /// Sets the panel low on wide screens, for photos whose people are near
-  /// the top, so their faces stay in view.
-  final bool panelLow;
-
   @override
   Widget build(BuildContext context) {
-    final low = panelLow && context.isWide;
     return SiteScaffold(
       children: [
-        PhotoBanner(
+        PageHeader(
           photo: photo,
-          minHeight: low ? 460 : 300,
           alignment: alignment,
-          child: Padding(
-            padding: low
-                ? const EdgeInsets.only(top: 250, bottom: 40)
-                : PhotoBanner.insets(context),
-            child: PageWidth(
-              maxWidth: maxWidth,
-              child: PhotoPanel(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: context.text.headlineLarge),
-                    const SizedBox(height: AppTheme.gapSm),
-                    Text(
-                      intro,
-                      style: context.text.bodyLarge!.copyWith(
-                        color: context.palette.muted,
-                      ),
-                    ),
-                  ],
+          maxWidth: maxWidth,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: PageHeader.titleStyle(context)),
+              const SizedBox(height: AppTheme.gapSm),
+              Text(
+                intro,
+                style: context.text.bodyLarge!.copyWith(
+                  color: context.palette.muted,
                 ),
               ),
-            ),
+            ],
           ),
         ),
         const SizedBox(height: AppTheme.gapXl),
@@ -203,7 +186,6 @@ class BecomeProviderPage extends StatelessWidget {
       ),
       photo: Photos.team,
       alignment: const Alignment(0, -0.6),
-      panelLow: true,
       children: [
         CardGrid(
           minCardWidth: 300,

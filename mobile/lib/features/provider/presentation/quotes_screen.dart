@@ -6,7 +6,7 @@ import '../../../core/extensions/context_extensions.dart';
 import '../../../core/extensions/money_extensions.dart';
 import '../../../core/l10n/tr.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/glass_sheet.dart';
+import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/ui.dart';
 import '../../jobs/domain/categories.dart';
 import '../data/provider_api.dart';
@@ -24,7 +24,7 @@ class QuotesScreen extends ConsumerWidget {
   const QuotesScreen({super.key});
 
   Future<void> _edit(BuildContext context, [QuoteTemplate? quote]) =>
-      showGlassSheet<void>(
+      showAppSheet<void>(
         context: context,
         isScrollControlled: true,
         constraints: const BoxConstraints(maxWidth: 560),

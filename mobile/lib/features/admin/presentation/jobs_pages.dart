@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/widgets/glass_sheet.dart';
+import '../../../core/widgets/app_sheet.dart';
 import '../../../core/extensions/context_extensions.dart';
 import '../../../core/extensions/money_extensions.dart';
 import '../../../core/extensions/phone_extensions.dart';
@@ -113,7 +113,7 @@ class AdminJobPage extends ConsumerWidget {
   final String id;
 
   Future<void> _decide(BuildContext context, WidgetRef ref, JobDetail d) async {
-    final result = await showGlassSheet<(int, String)>(
+    final result = await showAppSheet<(int, String)>(
       context: context,
       isScrollControlled: true,
       builder: (_) => _DecideSheet(detail: d),

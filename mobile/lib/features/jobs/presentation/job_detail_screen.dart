@@ -1,4 +1,4 @@
-import '../../../core/widgets/glass_sheet.dart';
+import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/brand_refresh.dart';
 
 import 'package:flutter/material.dart';
@@ -119,7 +119,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
   }
 
   Future<void> _bid(Job job) async {
-    final draft = await showGlassSheet<BidDraft>(
+    final draft = await showAppSheet<BidDraft>(
       context: context,
       isScrollControlled: true,
       constraints: const BoxConstraints(maxWidth: 560),
@@ -218,7 +218,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
   }
 
   Future<void> _reschedule(Job job) async {
-    final time = await showGlassSheet<NewTime>(
+    final time = await showAppSheet<NewTime>(
       context: context,
       isScrollControlled: true,
       constraints: const BoxConstraints(maxWidth: 560),
@@ -237,7 +237,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
   }
 
   Future<void> _review(Job job) async {
-    final draft = await showGlassSheet<ReviewDraft>(
+    final draft = await showAppSheet<ReviewDraft>(
       context: context,
       isScrollControlled: true,
       constraints: const BoxConstraints(maxWidth: 560),
@@ -258,7 +258,7 @@ class _JobDetailScreenState extends ConsumerState<JobDetailScreen> {
 
   /// A private rating of the customer, which only the team sees.
   Future<void> _rateCustomer(Job job) async {
-    final rating = await showGlassSheet<CustomerRating>(
+    final rating = await showAppSheet<CustomerRating>(
       context: context,
       isScrollControlled: true,
       constraints: const BoxConstraints(maxWidth: 560),

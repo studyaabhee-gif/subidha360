@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../../core/widgets/glass_sheet.dart';
+import '../../../core/widgets/app_sheet.dart';
 import '../../../core/extensions/context_extensions.dart';
 import '../../../core/extensions/date_extensions.dart';
 import '../../../core/extensions/money_extensions.dart';
@@ -49,7 +49,7 @@ class EarningsScreen extends ConsumerWidget {
     WidgetRef ref,
     Earnings e,
   ) async {
-    final sent = await showGlassSheet<bool>(
+    final sent = await showAppSheet<bool>(
       context: context,
       isScrollControlled: true,
       constraints: const BoxConstraints(maxWidth: 560),
@@ -218,12 +218,12 @@ class _Balance extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const on = Colors.white;
+    final on = context.palette.onSlab;
     final soft = on.withValues(alpha: 0.85);
     return Container(
       padding: const EdgeInsets.all(AppTheme.gapXl),
       decoration: BoxDecoration(
-        gradient: context.palette.hero,
+        color: context.palette.slab,
         borderRadius: BorderRadius.circular(AppTheme.radiusLg),
       ),
       child: Column(
@@ -336,23 +336,13 @@ class MonthBars extends StatelessWidget {
                               heightFactor: h.clamp(0.0, 1.05),
                               child: DecoratedBox(
                                 decoration: BoxDecoration(
-                                  gradient: m.earnedPaisa == 0
+                                  // The latest month is solid; earlier ones sit back.
+                                  color: m.earnedPaisa == 0
                                       ? null
-                                      : LinearGradient(
-                                          begin: Alignment.topCenter,
-                                          end: Alignment.bottomCenter,
-                                          colors: [
-                                            context.colors.primary.withValues(
-                                              alpha: i == months.length - 1
-                                                  ? 1
-                                                  : 0.55,
-                                            ),
-                                            context.colors.primary.withValues(
-                                              alpha: i == months.length - 1
-                                                  ? 0.75
-                                                  : 0.35,
-                                            ),
-                                          ],
+                                      : context.colors.primary.withValues(
+                                          alpha: i == months.length - 1
+                                              ? 1
+                                              : 0.45,
                                         ),
                                   borderRadius: const BorderRadius.vertical(
                                     top: Radius.circular(6),

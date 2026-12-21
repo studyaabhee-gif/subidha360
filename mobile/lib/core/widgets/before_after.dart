@@ -88,12 +88,7 @@ class _BeforeAfterState extends State<BeforeAfter> {
                           decoration: BoxDecoration(
                             color: Colors.white,
                             shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.25),
-                                blurRadius: 8,
-                              ),
-                            ],
+                            border: Border.all(color: Colors.black26),
                           ),
                           child: const Icon(
                             Icons.compare_arrows_rounded,

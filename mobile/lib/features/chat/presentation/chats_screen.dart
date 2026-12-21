@@ -8,6 +8,7 @@ import '../../../core/extensions/date_extensions.dart';
 import '../../../core/l10n/tr.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/line_icon.dart';
 import '../../../core/widgets/ui.dart';
 import '../../catalog/data/catalog_repository.dart';
 import '../../jobs/domain/categories.dart';
@@ -355,7 +356,7 @@ class ChatsButton extends ConsumerWidget {
     final icon = Badge.count(
       count: unread,
       isLabelVisible: unread > 0,
-      child: const Icon(Icons.chat_bubble_outline_rounded),
+      child: const AppIcon(LineIcons.chat),
     );
     if (label) {
       return TextButton.icon(

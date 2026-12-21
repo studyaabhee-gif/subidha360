@@ -7,10 +7,12 @@ import '../../../core/extensions/money_extensions.dart';
 import '../../../core/l10n/tr.dart';
 import '../../../core/motion/effects.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/service_icons.dart';
 import '../../../core/widgets/ui.dart';
 import '../../auth/providers/auth_controller.dart';
+import '../../catalog/data/catalog_repository.dart';
+import '../../catalog/domain/catalog.dart';
+import '../../catalog/presentation/catalog_widgets.dart';
 import '../../chat/presentation/chat_widgets.dart';
 import '../../chat/presentation/chats_screen.dart';
 import '../../jobs/domain/categories.dart';
@@ -282,12 +284,14 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// Every service, so nothing is hidden off the edge of the screen.
-class _Services extends StatelessWidget {
+/// Every service, so nothing is hidden off the edge of the screen. The same
+/// poster tiles as the public home page.
+class _Services extends ConsumerWidget {
   const _Services();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final catalog = ref.watch(catalogProvider).value ?? const [];
     return DashSection(
       title: tr('Services'),
       action: tr('Browse all'),
@@ -295,21 +299,18 @@ class _Services extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, box) {
           final columns = box.maxWidth >= 560 ? 4 : 2;
-          final width =
-              (box.maxWidth - AppTheme.gapSm * (columns - 1)) / columns;
+          final gap = box.maxWidth >= 900 ? AppTheme.gapLg : AppTheme.gapMd;
+          final width = (box.maxWidth - gap * (columns - 1)) / columns;
           return Wrap(
-            spacing: AppTheme.gapSm,
-            runSpacing: AppTheme.gapSm,
+            spacing: gap,
+            runSpacing: gap,
             children: [
               for (final c in serviceCategories)
                 SizedBox(
                   width: width,
-                  child: PhotoTile(
-                    photo: c.photo,
-                    title: c.name,
-                    aspectRatio: 16 / 10,
-                    oneLineTitle: true,
-                    onTap: () => context.push('/services/${c.slug}'),
+                  child: CategoryTile(
+                    category: c,
+                    description: catalog.categoryBySlug(c.slug)?.displayTagline,
                   ),
                 ),
             ],
@@ -328,17 +329,17 @@ class _WalletCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final balance = ref.watch(walletProvider).value?.balancePaisa;
-    const on = Colors.white;
+    final on = context.palette.onSlab;
     return Padding(
       padding: const EdgeInsets.only(bottom: AppTheme.gapLg),
       child: Material(
+        color: context.palette.slab,
         borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onOpen,
           child: Ink(
             padding: const EdgeInsets.all(AppTheme.gapLg + 4),
-            decoration: BoxDecoration(gradient: context.palette.hero),
             child: Row(
               children: [
                 Expanded(

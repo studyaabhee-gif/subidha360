@@ -6,7 +6,7 @@ import '../../../core/extensions/context_extensions.dart';
 import '../../../core/l10n/tr.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/brand_refresh.dart';
-import '../../../core/widgets/glass_sheet.dart';
+import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/schedule_picker.dart';
 import '../../../core/widgets/ui.dart';
 import '../../catalog/data/catalog_repository.dart';
@@ -32,7 +32,7 @@ String repeatRhythm(RepeatPlan plan) =>
 
 /// Sets up a regular booking from a finished job.
 Future<void> showRepeatSheet(BuildContext context, Job job) async {
-  final plan = await showGlassSheet<RepeatPlan>(
+  final plan = await showAppSheet<RepeatPlan>(
     context: context,
     isScrollControlled: true,
     constraints: const BoxConstraints(maxWidth: 560),

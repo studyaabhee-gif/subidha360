@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/widgets/glass_sheet.dart';
+import '../../../core/widgets/app_sheet.dart';
 import '../../../core/extensions/context_extensions.dart';
 import '../../../core/extensions/money_extensions.dart';
 import '../../../core/theme/app_theme.dart';
@@ -470,7 +470,7 @@ class AdminServicesPage extends ConsumerWidget {
     CatalogAdminView catalog,
     EditableService? service,
   ) async {
-    final saved = await showGlassSheet<bool>(
+    final saved = await showAppSheet<bool>(
       context: context,
       isScrollControlled: true,
       constraints: const BoxConstraints(maxWidth: 640),
@@ -489,7 +489,7 @@ class AdminServicesPage extends ConsumerWidget {
     WidgetRef ref,
     EditableCategory c,
   ) async {
-    final saved = await showGlassSheet<bool>(
+    final saved = await showAppSheet<bool>(
       context: context,
       isScrollControlled: true,
       constraints: const BoxConstraints(maxWidth: 560),
@@ -503,7 +503,7 @@ class AdminServicesPage extends ConsumerWidget {
     WidgetRef ref,
     CatalogAdminView v,
   ) async {
-    final saved = await showGlassSheet<bool>(
+    final saved = await showAppSheet<bool>(
       context: context,
       isScrollControlled: true,
       constraints: const BoxConstraints(maxWidth: 560),

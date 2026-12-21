@@ -7,6 +7,7 @@ import '../../../core/extensions/context_extensions.dart';
 import '../../../core/extensions/date_extensions.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/async_list.dart';
+import '../../../core/widgets/line_icon.dart';
 import '../../../core/widgets/ui.dart';
 import '../../home/data/account_api.dart';
 import '../data/notification_repository.dart';
@@ -26,7 +27,7 @@ class InboxButton extends ConsumerWidget {
     final icon = Badge.count(
       count: unread,
       isLabelVisible: unread > 0,
-      child: const Icon(Icons.notifications_none_rounded),
+      child: const AppIcon(LineIcons.bell),
     );
     if (label) {
       return TextButton.icon(

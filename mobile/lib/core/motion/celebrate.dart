@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../extensions/context_extensions.dart';
+import '../theme/app_theme.dart';
 import 'motion.dart';
 
 /// What a success moment shows.
@@ -113,9 +115,10 @@ class _SuccessMomentState extends State<_SuccessMoment>
                 scale: scale,
                 child: Material(
                   color: colors.surface,
-                  elevation: 12,
-                  shadowColor: Colors.black38,
-                  borderRadius: BorderRadius.circular(24),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+                    side: BorderSide(color: context.palette.line),
+                  ),
                   child: Container(
                     width: 220,
                     padding: const EdgeInsets.fromLTRB(20, 26, 20, 22),

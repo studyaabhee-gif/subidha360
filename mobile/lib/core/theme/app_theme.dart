@@ -19,12 +19,9 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.line,
     required this.muted,
     required this.tones,
-    required this.heroStart,
-    required this.heroMid,
-    required this.heroEnd,
+    required this.slab,
+    required this.onSlab,
     required this.skeleton,
-    required this.bubbleStart,
-    required this.bubbleEnd,
     required this.snackbar,
     required this.photoTint,
   });
@@ -33,14 +30,13 @@ class AppPalette extends ThemeExtension<AppPalette> {
   final Color line;
   final Color muted;
   final Map<Tone, ToneColors> tones;
-  final Color heroStart;
-  final Color heroMid;
-  final Color heroEnd;
-  final Color skeleton;
 
-  /// The gradient of your own chat messages; text on it is onPrimary.
-  final Color bubbleStart;
-  final Color bubbleEnd;
+  /// One flat, dark block for the few things that must stand apart from the
+  /// page: the wallet balance, a provider's earnings. Text on it is [onSlab].
+  final Color slab;
+  final Color onSlab;
+
+  final Color skeleton;
 
   /// The floating message bar; text on it is white.
   final Color snackbar;
@@ -49,14 +45,6 @@ class AppPalette extends ThemeExtension<AppPalette> {
   final Color photoTint;
 
   ToneColors tone(Tone tone) => tones[tone]!;
-
-  /// This mode's half of the brand gradient. White text reads on every part
-  /// of it, even at 85% strength.
-  LinearGradient get hero => LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [heroStart, heroMid, heroEnd],
-  );
 
   @override
   AppPalette copyWith() => this;
@@ -85,108 +73,101 @@ abstract final class AppTheme {
   static const gapXl = 24.0;
   static const gapXxl = 32.0;
 
-  static const radiusSm = 8.0;
-  static const radiusMd = 12.0;
-  static const radiusLg = 16.0;
+  /// Corners are only just rounded: enough to soften, not enough to decorate.
+  static const radiusSm = 4.0;
+  static const radiusMd = 6.0;
+  static const radiusLg = 8.0;
 
-  // One colour set, taken from the logo kit: the navy of "Subidha", and the
-  // teal and blue the mark runs between. Light mode sits on a cool grey page
-  // with navy text and blue actions; dark mode on the kit's ink navy, with
-  // the same hues lightened. Status colours keep their meaning.
+  // Paper, ink and hairlines, with one accent: the teal of the logo. Flat
+  // surfaces, no gradients and no shadows; a 1px line separates things.
+  // Status colours keep their meaning and are the only other colour.
   static const _lightPalette = AppPalette(
-    page: Color(0xFFF3F5F8),
-    line: Color(0xFFDCE2EA),
-    muted: Color(0xFF4A5667),
-    heroStart: Color(0xFF12315D),
-    heroMid: Color(0xFF184C84),
-    heroEnd: Color(0xFF0C6668),
-    skeleton: Color(0xFFE3E8EF),
-    bubbleStart: Color(0xFF12315D),
-    bubbleEnd: Color(0xFF1C61A6),
-    snackbar: Color(0xFF0F1B2D),
-    photoTint: Color(0xD912315D),
+    page: Color(0xFFF6F6F3),
+    line: Color(0xFFE1E1DB),
+    muted: Color(0xFF5A5E64),
+    slab: Color(0xFF16181B),
+    onSlab: Colors.white,
+    skeleton: Color(0xFFEAEAE5),
+    snackbar: Color(0xFF16181B),
+    photoTint: Color(0xD916181B),
     tones: {
-      Tone.neutral: ToneColors(Color(0xFFE6EAF0), Color(0xFF364252)),
-      // Teal, the colour of "360".
-      Tone.brand: ToneColors(Color(0xFFDCF0EE), Color(0xFF0B5E5B)),
-      Tone.success: ToneColors(Color(0xFFDDF3E5), Color(0xFF0B6B3A)),
-      Tone.warning: ToneColors(Color(0xFFFFF0CF), Color(0xFF7A4800)),
-      Tone.danger: ToneColors(Color(0xFFFCE6E9), Color(0xFFA8122E)),
-      // Indigo, so information never reads as an action.
-      Tone.info: ToneColors(Color(0xFFE4E6F7), Color(0xFF2E3A87)),
+      Tone.neutral: ToneColors(Color(0xFFEDEDE8), Color(0xFF3A3D42)),
+      Tone.brand: ToneColors(Color(0xFFDDEDEB), Color(0xFF07423F)),
+      Tone.success: ToneColors(Color(0xFFE0F1E6), Color(0xFF0B6B3A)),
+      Tone.warning: ToneColors(Color(0xFFFBEFD3), Color(0xFF7A4800)),
+      Tone.danger: ToneColors(Color(0xFFFBE6E6), Color(0xFFA3172B)),
+      // Slate, so information reads as a note and not as a second accent.
+      Tone.info: ToneColors(Color(0xFFE8ECF1), Color(0xFF2F4560)),
     },
   );
 
   static const _lightScheme = ColorScheme(
     brightness: Brightness.light,
-    primary: Color(0xFF1A5A9C),
+    primary: Color(0xFF0B6B66),
     onPrimary: Colors.white,
-    primaryContainer: Color(0xFFD9E6F5),
-    onPrimaryContainer: Color(0xFF0E2F55),
-    secondary: Color(0xFF0D7672),
+    primaryContainer: Color(0xFFDDEDEB),
+    onPrimaryContainer: Color(0xFF07423F),
+    // One accent only: the secondary and tertiary slots repeat the primary,
+    // so nothing Material draws introduces another colour.
+    secondary: Color(0xFF0B6B66),
     onSecondary: Colors.white,
-    // Material uses this for selected chips, tabs and segments: keep them
-    // in the primary family rather than a second accent.
-    secondaryContainer: Color(0xFFD9E6F5),
-    onSecondaryContainer: Color(0xFF0E2F55),
-    tertiary: Color(0xFF12315D),
+    secondaryContainer: Color(0xFFDDEDEB),
+    onSecondaryContainer: Color(0xFF07423F),
+    tertiary: Color(0xFF0B6B66),
     onTertiary: Colors.white,
-    tertiaryContainer: Color(0xFFE1E7F0),
-    onTertiaryContainer: Color(0xFF12315D),
+    tertiaryContainer: Color(0xFFEDEDE8),
+    onTertiaryContainer: Color(0xFF16181B),
     error: Color(0xFFB3261E),
     onError: Colors.white,
     surface: Colors.white,
-    onSurface: Color(0xFF0F1B2D),
-    onSurfaceVariant: Color(0xFF4A5667),
-    outline: Color(0xFF7B8798),
-    outlineVariant: Color(0xFFDCE2EA),
+    onSurface: Color(0xFF16181B),
+    onSurfaceVariant: Color(0xFF5A5E64),
+    outline: Color(0xFF85898F),
+    outlineVariant: Color(0xFFE1E1DB),
   );
 
   static ThemeData light() => _build(_lightScheme, _lightPalette);
 
   static const _darkPalette = AppPalette(
-    page: Color(0xFF0F172A),
-    line: Color(0xFF263247),
-    muted: Color(0xFFA3AEC0),
-    heroStart: Color(0xFF0B1324),
-    heroMid: Color(0xFF12315D),
-    heroEnd: Color(0xFF0B4B57),
-    skeleton: Color(0xFF1E293B),
-    bubbleStart: Color(0xFF8FB9EE),
-    bubbleEnd: Color(0xFF74D3CA),
-    snackbar: Color(0xFF233046),
-    photoTint: Color(0xD90F172A),
+    page: Color(0xFF0F1011),
+    line: Color(0xFF2B2D30),
+    muted: Color(0xFFA4A8AE),
+    slab: Color(0xFF222427),
+    onSlab: Colors.white,
+    skeleton: Color(0xFF222427),
+    snackbar: Color(0xFF2B2D30),
+    photoTint: Color(0xD90F1011),
     tones: {
-      Tone.neutral: ToneColors(Color(0xFF1E293B), Color(0xFFD3DAE5)),
-      Tone.brand: ToneColors(Color(0xFF103B3E), Color(0xFF82DDD3)),
+      Tone.neutral: ToneColors(Color(0xFF232528), Color(0xFFD5D7DA)),
+      Tone.brand: ToneColors(Color(0xFF12403D), Color(0xFFC9EEEA)),
       Tone.success: ToneColors(Color(0xFF11321F), Color(0xFF8EDCAF)),
       Tone.warning: ToneColors(Color(0xFF3A2A09), Color(0xFFFFD27A)),
       Tone.danger: ToneColors(Color(0xFF4D1813), Color(0xFFFFAD9E)),
-      Tone.info: ToneColors(Color(0xFF1B2A4E), Color(0xFFAEC3FF)),
+      Tone.info: ToneColors(Color(0xFF1E2733), Color(0xFFB4C4D8)),
     },
   );
 
   static const _darkScheme = ColorScheme(
     brightness: Brightness.dark,
-    primary: Color(0xFF8FB9EE),
-    onPrimary: Color(0xFF0B2545),
-    primaryContainer: Color(0xFF1D3B63),
-    onPrimaryContainer: Color(0xFFDCE9FA),
-    secondary: Color(0xFF6FD0C6),
-    onSecondary: Color(0xFF00332F),
-    secondaryContainer: Color(0xFF1D3B63),
-    onSecondaryContainer: Color(0xFFDCE9FA),
-    tertiary: Color(0xFFB8C8E6),
-    onTertiary: Color(0xFF12315D),
-    tertiaryContainer: Color(0xFF1E2C47),
-    onTertiaryContainer: Color(0xFFDCE4F5),
+    primary: Color(0xFF5CC4BC),
+    onPrimary: Color(0xFF04302D),
+    primaryContainer: Color(0xFF12403D),
+    onPrimaryContainer: Color(0xFFC9EEEA),
+    secondary: Color(0xFF5CC4BC),
+    onSecondary: Color(0xFF04302D),
+    secondaryContainer: Color(0xFF12403D),
+    onSecondaryContainer: Color(0xFFC9EEEA),
+    tertiary: Color(0xFF5CC4BC),
+    onTertiary: Color(0xFF04302D),
+    tertiaryContainer: Color(0xFF232528),
+    onTertiaryContainer: Color(0xFFECEDEE),
     error: Color(0xFFFF9E8F),
     onError: Color(0xFF4D0B04),
-    surface: Color(0xFF162033),
-    onSurface: Color(0xFFE8EDF5),
-    onSurfaceVariant: Color(0xFFA3AEC0),
-    outline: Color(0xFF6E7B90),
-    outlineVariant: Color(0xFF263247),
+    surface: Color(0xFF17181A),
+    onSurface: Color(0xFFECEDEE),
+    onSurfaceVariant: Color(0xFFA4A8AE),
+    outline: Color(0xFF6E7278),
+    outlineVariant: Color(0xFF2B2D30),
   );
 
   static ThemeData dark() => _build(_darkScheme, _darkPalette);
@@ -232,7 +213,7 @@ abstract final class AppTheme {
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(radiusMd),
     );
-    const buttonSize = Size(double.infinity, 50);
+    const buttonSize = Size(double.infinity, 48);
     OutlineInputBorder border(Color color, [double width = 1]) =>
         OutlineInputBorder(
           borderRadius: BorderRadius.circular(radiusMd),
@@ -269,6 +250,7 @@ abstract final class AppTheme {
         titleTextStyle: text.titleLarge,
         foregroundColor: scheme.onSurface,
         actionsIconTheme: IconThemeData(color: scheme.onSurface, size: 24),
+        shape: Border(bottom: BorderSide(color: palette.line)),
       ),
       chipTheme: ChipThemeData(
         backgroundColor: scheme.surface,
@@ -306,8 +288,10 @@ abstract final class AppTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: scheme.surface,
         surfaceTintColor: Colors.transparent,
+        elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radiusLg),
+          side: BorderSide(color: palette.line),
         ),
         titleTextStyle: text.titleLarge,
         contentTextStyle: text.bodyMedium!.copyWith(color: palette.muted),
@@ -315,7 +299,7 @@ abstract final class AppTheme {
       popupMenuTheme: PopupMenuThemeData(
         color: scheme.surface,
         surfaceTintColor: Colors.transparent,
-        elevation: 3,
+        elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radiusMd),
           side: BorderSide(color: palette.line),
@@ -337,9 +321,16 @@ abstract final class AppTheme {
         backgroundColor: scheme.secondary,
         textStyle: text.labelSmall!.copyWith(color: scheme.onSecondary),
       ),
+      drawerTheme: DrawerThemeData(
+        backgroundColor: scheme.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: const RoundedRectangleBorder(),
+      ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           minimumSize: buttonSize,
+          elevation: 0,
           shape: shape,
           textStyle: text.labelLarge,
           foregroundBuilder: _dip,
@@ -371,7 +362,7 @@ abstract final class AppTheme {
         ),
         border: border(palette.line),
         enabledBorder: border(palette.line),
-        focusedBorder: border(scheme.primary, 1.6),
+        focusedBorder: border(scheme.primary, 1.5),
         errorBorder: border(scheme.error),
         focusedErrorBorder: border(scheme.error, 1.6),
         // Full strength: at 80% hints drop below 4.5:1 on the light page.
@@ -404,12 +395,18 @@ abstract final class AppTheme {
         backgroundColor: scheme.surface,
         surfaceTintColor: Colors.transparent,
         showDragHandle: true,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(radiusLg)),
+        elevation: 0,
+        modalElevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(radiusLg),
+          ),
+          side: BorderSide(color: palette.line),
         ),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
+        elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radiusSm),
         ),

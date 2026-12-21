@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../../core/widgets/glass_sheet.dart';
+import '../../../core/widgets/app_sheet.dart';
 import '../../../core/extensions/context_extensions.dart';
 import '../../../core/l10n/tr.dart';
 import '../../../core/motion/motion.dart';
@@ -163,7 +163,7 @@ class _StartCodeCardState extends ConsumerState<StartCodeCard> {
 }
 
 /// Asks the provider for the customer's 4-digit start code.
-Future<String?> askStartCode(BuildContext context) => showGlassSheet<String>(
+Future<String?> askStartCode(BuildContext context) => showAppSheet<String>(
   context: context,
   isScrollControlled: true,
   builder: (_) => const _StartCodeSheet(),
@@ -286,7 +286,7 @@ class SosButton extends ConsumerWidget {
 /// police.
 Future<void> showSos(BuildContext context, WidgetRef ref, Job job) async {
   final contact = ref.read(authControllerProvider).value?.emergencyContact;
-  final choice = await showGlassSheet<String>(
+  final choice = await showAppSheet<String>(
     context: context,
     builder: (sheet) => SafeArea(
       child: Padding(
@@ -421,7 +421,7 @@ Future<void> _sendSos(BuildContext context, WidgetRef ref, Job job) async {
 
 /// Lets a person set or remove who is texted when they press SOS.
 Future<void> showEmergencyContactSheet(BuildContext context) =>
-    showGlassSheet<void>(
+    showAppSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (_) => const _EmergencyContactSheet(),
@@ -624,13 +624,12 @@ class _HoldToSendState extends State<_HoldToSend>
               decoration: BoxDecoration(
                 color: Color.lerp(red, Colors.black, 0.15 * t),
                 borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-                // A red glow swells around the button while it is held.
+                // A crisp red ring grows around the button while it is held.
                 boxShadow: [
                   if (t > 0)
                     BoxShadow(
-                      color: red.withValues(alpha: 0.55 * t),
-                      blurRadius: 28 * t,
-                      spreadRadius: 6 * t,
+                      color: red.withValues(alpha: 0.3),
+                      spreadRadius: 5 * t,
                     ),
                 ],
               ),

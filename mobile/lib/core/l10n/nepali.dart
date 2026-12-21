@@ -337,6 +337,13 @@ const nepaliText = <String, String>{
       'आफ्नो समस्या लेखेर खोज्नुहोस्, वा तल हेर्नुहोस्।',
   'See all': 'सबै हेर्नुहोस्',
   'See all services': 'सबै सेवा हेर्नुहोस्',
+  'View services': 'सेवाहरू हेर्नुहोस्',
+  '1 service': '१ सेवा',
+  '{0} services': '{0} सेवाहरू',
+  "Can't find it?": 'भेटिएन?',
+  'Describe the problem and providers will send bids.':
+      'समस्या लेख्नुहोस्, सेवा प्रदायकहरूले बोली पठाउनेछन्।',
+  'Search services': 'सेवा खोज्नुहोस्',
   'Seekers trust an all-in price more.':
       'ग्राहकले सबै समावेश भएको मूल्यमा बढी विश्वास गर्छन्।',
   'Send': 'पठाउनुहोस्',

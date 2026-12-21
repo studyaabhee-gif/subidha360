@@ -7,7 +7,6 @@ import '../../../core/extensions/context_extensions.dart';
 import '../../../core/extensions/layout_extensions.dart';
 import '../../../core/extensions/money_extensions.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/photo.dart';
 import '../../../core/widgets/schedule_picker.dart';
 import '../../../core/widgets/site_scaffold.dart';
 import '../../../core/widgets/service_icons.dart';
@@ -140,65 +139,51 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final category = categoryOf(service.categoryId);
-    return PhotoBanner(
+    return PageHeader(
       photo: category.banner,
-      minHeight: 300,
-      child: Padding(
-        padding: PhotoBanner.insets(context),
-        child: PageWidth(
-          child: PhotoPanel(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // In the service's own colour, so plumbing reads teal and
-                // electrical amber everywhere.
-                TextButton.icon(
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    foregroundColor: serviceAccent(category.id),
-                    backgroundColor: serviceTint(context, category.id),
-                  ),
-                  onPressed: () => context.go('/services/${category.slug}'),
-                  icon: ServiceGlyph(
-                    categoryId: category.id,
-                    size: 18,
-                    tile: false,
-                  ),
-                  label: Text(category.name),
-                ),
-                const SizedBox(height: AppTheme.gapSm),
-                Text(service.displayName, style: context.text.headlineLarge),
-                const SizedBox(height: AppTheme.gapSm),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 640),
-                  child: Text(
-                    service.displaySummary,
-                    style: context.text.bodyLarge!.copyWith(
-                      color: context.palette.muted,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppTheme.gapMd),
-                Wrap(
-                  spacing: AppTheme.gapSm,
-                  runSpacing: AppTheme.gapSm,
-                  children: [
-                    Pill(
-                      label: tr('30-day guarantee'),
-                      tone: Tone.success,
-                      icon: Icons.verified_user_outlined,
-                    ),
-                    Pill(
-                      label: tr('Payment on hold'),
-                      tone: Tone.warning,
-                      icon: Icons.lock_outline_rounded,
-                    ),
-                  ],
-                ),
-              ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextButton.icon(
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              foregroundColor: context.colors.onPrimaryContainer,
+              backgroundColor: context.colors.primaryContainer,
+            ),
+            onPressed: () => context.go('/services/${category.slug}'),
+            icon: ServiceGlyph(categoryId: category.id, size: 18, tile: false),
+            label: Text(category.name),
+          ),
+          const SizedBox(height: AppTheme.gapSm),
+          Text(service.displayName, style: PageHeader.titleStyle(context)),
+          const SizedBox(height: AppTheme.gapSm),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: Text(
+              service.displaySummary,
+              style: context.text.bodyLarge!.copyWith(
+                color: context.palette.muted,
+              ),
             ),
           ),
-        ),
+          const SizedBox(height: AppTheme.gapMd),
+          Wrap(
+            spacing: AppTheme.gapSm,
+            runSpacing: AppTheme.gapSm,
+            children: [
+              Pill(
+                label: tr('30-day guarantee'),
+                tone: Tone.success,
+                icon: Icons.verified_user_outlined,
+              ),
+              Pill(
+                label: tr('Payment on hold'),
+                tone: Tone.warning,
+                icon: Icons.lock_outline_rounded,
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

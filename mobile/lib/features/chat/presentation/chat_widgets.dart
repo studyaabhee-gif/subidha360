@@ -49,11 +49,7 @@ class PersonAvatar extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [top, bottom],
-              ),
+              color: Color.lerp(top, bottom, 0.5),
             ),
             child: Text(
               initials(name),

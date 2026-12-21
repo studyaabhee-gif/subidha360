@@ -8,7 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import '../../../core/widgets/glass_sheet.dart';
+import '../../../core/widgets/app_sheet.dart';
 import '../../../core/extensions/context_extensions.dart';
 import '../../../core/extensions/date_extensions.dart';
 import '../../../core/l10n/tr.dart';
@@ -628,9 +628,9 @@ class _MessageListState extends ConsumerState<_MessageList> {
             duration: const Duration(milliseconds: 160),
             child: Material(
               color: context.colors.surface,
-              shape: const CircleBorder(),
-              elevation: 3,
-              shadowColor: Colors.black26,
+              shape: CircleBorder(
+                side: BorderSide(color: context.palette.line),
+              ),
               child: IconButton(
                 tooltip: tr('Latest messages'),
                 onPressed: () => _scroll.animateTo(
@@ -1082,15 +1082,6 @@ class _DayLabel extends StatelessWidget {
   }
 }
 
-/// Incoming bubbles sit on a soft shadow rather than an outline.
-List<BoxShadow> _bubbleShadow(BuildContext context) => [
-  BoxShadow(
-    color: Colors.black.withValues(alpha: 0.06),
-    blurRadius: 2,
-    offset: const Offset(0, 1),
-  ),
-];
-
 /// Bubble corners: round, except a small tail on the sender's side at the
 /// end of a run.
 BorderRadius _bubbleRadius({required bool mine, required bool tail}) {
@@ -1121,7 +1112,7 @@ class _TypingDots extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
               color: context.colors.surface,
-              boxShadow: _bubbleShadow(context),
+              border: Border.all(color: context.palette.line),
               borderRadius: _bubbleRadius(mine: false, tail: true),
             ),
             child: TypingDots(color: context.palette.muted),
@@ -1255,18 +1246,9 @@ class _Bubble extends ConsumerWidget {
             : const EdgeInsets.fromLTRB(14, 9, 12, 7),
         decoration: BoxDecoration(
           color: mine ? colors.primary : colors.surface,
-          // A gentle top-to-bottom shade gives sent messages some depth.
-          gradient: mine
-              ? LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    context.palette.bubbleStart,
-                    context.palette.bubbleEnd,
-                  ],
-                )
-              : null,
-          boxShadow: mine ? null : _bubbleShadow(context),
+          // Sent messages are a flat block of the accent; received ones
+          // are outlined.
+          border: mine ? null : Border.all(color: context.palette.line),
           borderRadius: _bubbleRadius(mine: mine, tail: lastInRun),
         ),
         child: Column(
@@ -1458,7 +1440,7 @@ class _Bubble extends ConsumerWidget {
         ref.read(chatSettingsProvider).value?.reactions ?? defaultReactions;
 
     // An int picks an action; a string picks a reaction.
-    final chosen = await showGlassSheet<Object>(
+    final chosen = await showAppSheet<Object>(
       context: context,
       showDragHandle: true,
       builder: (sheet) => SafeArea(
@@ -1674,7 +1656,7 @@ class _ComposerState extends ConsumerState<_Composer> {
   }
 
   Future<void> _attach() async {
-    final choice = await showGlassSheet<String>(
+    final choice = await showAppSheet<String>(
       context: context,
       showDragHandle: true,
       builder: (sheet) {

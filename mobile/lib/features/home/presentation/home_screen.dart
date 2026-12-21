@@ -8,6 +8,8 @@ import '../../../core/extensions/phone_extensions.dart';
 import '../../../core/l10n/tr.dart';
 import '../../../core/providers/role_provider.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/line_icon.dart';
+import '../../../core/widgets/service_icons.dart';
 import '../../../core/widgets/ui.dart';
 import '../../auth/providers/auth_controller.dart';
 import '../../chat/presentation/chats_screen.dart';
@@ -21,65 +23,20 @@ import 'role_switch.dart';
 import 'seeker_dashboard.dart';
 
 /// One place in the signed-in app.
-typedef _Destination = ({
-  IconData icon,
-  IconData selected,
-  String label,
-  String title,
-});
+typedef _Destination = ({LineIcon icon, String label, String title});
 
 const _seekerTabs = <_Destination>[
-  (
-    icon: Icons.home_outlined,
-    selected: Icons.home_rounded,
-    label: 'Home',
-    title: 'Home',
-  ),
-  (
-    icon: Icons.work_outline_rounded,
-    selected: Icons.work_rounded,
-    label: 'My jobs',
-    title: 'My jobs',
-  ),
-  (
-    icon: Icons.account_balance_wallet_outlined,
-    selected: Icons.account_balance_wallet_rounded,
-    label: 'Wallet',
-    title: 'Wallet',
-  ),
-  (
-    icon: Icons.person_outline_rounded,
-    selected: Icons.person_rounded,
-    label: 'Profile',
-    title: 'Profile',
-  ),
+  (icon: LineIcons.home, label: 'Home', title: 'Home'),
+  (icon: LineIcons.jobs, label: 'My jobs', title: 'My jobs'),
+  (icon: LineIcons.wallet, label: 'Wallet', title: 'Wallet'),
+  (icon: LineIcons.profile, label: 'Profile', title: 'Profile'),
 ];
 
 const _providerTabs = <_Destination>[
-  (
-    icon: Icons.home_outlined,
-    selected: Icons.home_rounded,
-    label: 'Home',
-    title: 'Home',
-  ),
-  (
-    icon: Icons.travel_explore_outlined,
-    selected: Icons.travel_explore_rounded,
-    label: 'Find work',
-    title: 'Open jobs near you',
-  ),
-  (
-    icon: Icons.handyman_outlined,
-    selected: Icons.handyman_rounded,
-    label: 'My work',
-    title: 'My work',
-  ),
-  (
-    icon: Icons.person_outline_rounded,
-    selected: Icons.person_rounded,
-    label: 'Profile',
-    title: 'Profile',
-  ),
+  (icon: LineIcons.home, label: 'Home', title: 'Home'),
+  (icon: LineIcons.findWork, label: 'Find work', title: 'Open jobs near you'),
+  (icon: LineIcons.myWork, label: 'My work', title: 'My work'),
+  (icon: LineIcons.profile, label: 'Profile', title: 'Profile'),
 ];
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -130,7 +87,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final body = IndexedStack(index: _tab, children: pages);
 
     Widget icon(_Destination d, int i, {required bool selected}) =>
-        Icon(selected ? d.selected : d.icon);
+        AppIcon(d.icon, active: selected);
 
     if (wide) {
       return Scaffold(
@@ -181,7 +138,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           IconButton(
             tooltip: tr('Services'),
             onPressed: () => context.push('/services'),
-            icon: const Icon(Icons.search_rounded),
+            icon: const AppIcon(LineIcons.search),
           ),
           IconButton(
             tooltip: tr('Help and support'),
@@ -235,7 +192,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 /// Where the camera button sits among the customer's tabs: the middle.
 const _cameraSlot = 2;
 
-/// A raised round button that opens the camera to show a problem.
+/// A solid round button that opens the camera to show a problem.
 class _CameraButton extends StatelessWidget {
   const _CameraButton();
 
@@ -251,36 +208,21 @@ class _CameraButton extends StatelessWidget {
           // action: the InkWell's is hidden by excludeSemantics.
           onTap: () => context.push('/jobs/camera'),
           excludeSemantics: true,
-          // The one place the full brand sweep sits in the bar, so the
-          // camera reads as the app's signature action.
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: context.palette.heroMid.withValues(alpha: 0.35),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Material(
-              shape: const CircleBorder(),
-              clipBehavior: Clip.antiAlias,
-              color: Colors.transparent,
-              child: Ink(
-                decoration: BoxDecoration(gradient: context.palette.hero),
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: () => context.push('/jobs/camera'),
-                  child: const SizedBox.square(
-                    dimension: 56,
-                    child: Icon(
-                      Icons.photo_camera_rounded,
-                      color: Colors.white,
-                      size: 28,
-                    ),
-                  ),
+          // The one filled shape in the bar, in the accent colour, so the
+          // camera reads as the app's main action.
+          child: Material(
+            shape: const CircleBorder(),
+            clipBehavior: Clip.antiAlias,
+            color: context.colors.primary,
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () => context.push('/jobs/camera'),
+              child: SizedBox.square(
+                dimension: 52,
+                child: Icon(
+                  Icons.photo_camera_rounded,
+                  color: context.colors.onPrimary,
+                  size: 26,
                 ),
               ),
             ),
@@ -404,21 +346,28 @@ class _Sidebar extends ConsumerWidget {
                     for (var i = 0; i < tabs.length; i++)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 2),
-                        child: ListTile(
-                          selected: i == current,
-                          selectedTileColor: context.colors.primaryContainer,
-                          selectedColor: context.colors.onPrimaryContainer,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(
-                              AppTheme.radiusMd,
+                        // Hovering anywhere on the row plays its icon.
+                        child: GlyphHover(
+                          child: ListTile(
+                            selected: i == current,
+                            selectedTileColor: context.colors.primaryContainer,
+                            selectedColor: context.colors.onPrimaryContainer,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(
+                                AppTheme.radiusMd,
+                              ),
                             ),
+                            leading: iconFor(
+                              tabs[i],
+                              i,
+                              selected: i == current,
+                            ),
+                            title: Text(
+                              tr(tabs[i].label),
+                              style: context.text.titleSmall,
+                            ),
+                            onTap: () => onSelect(i),
                           ),
-                          leading: iconFor(tabs[i], i, selected: i == current),
-                          title: Text(
-                            tr(tabs[i].label),
-                            style: context.text.titleSmall,
-                          ),
-                          onTap: () => onSelect(i),
                         ),
                       ),
                     const SizedBox(height: AppTheme.gapMd),

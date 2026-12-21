@@ -17,7 +17,7 @@ import '../../../core/motion/effects.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/ui.dart';
 import '../../home/presentation/dashboard_widgets.dart';
-import '../../../core/widgets/glass_sheet.dart';
+import '../../../core/widgets/app_sheet.dart';
 import '../../provider/presentation/earnings_screen.dart';
 import '../data/wallet_repository.dart';
 import '../domain/wallet.dart';
@@ -62,7 +62,7 @@ class _WalletTabState extends ConsumerState<WalletTab> {
   }
 
   Future<void> _addMoney(BuildContext context) async {
-    final started = await showGlassSheet<(TopUp, Uri)>(
+    final started = await showAppSheet<(TopUp, Uri)>(
       context: context,
       isScrollControlled: true,
       constraints: const BoxConstraints(maxWidth: 560),
@@ -171,7 +171,7 @@ class _WalletTabState extends ConsumerState<WalletTab> {
       );
       return;
     }
-    final sent = await showGlassSheet<bool>(
+    final sent = await showAppSheet<bool>(
       context: context,
       isScrollControlled: true,
       constraints: const BoxConstraints(maxWidth: 560),
@@ -444,12 +444,12 @@ class _BalanceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const onHero = Colors.white;
+    final onHero = context.palette.onSlab;
     return Container(
       padding: const EdgeInsets.all(AppTheme.gapXl),
       // Plain brand navy: the balance is the only thing to look at.
       decoration: BoxDecoration(
-        color: Brand.navy,
+        color: context.palette.slab,
         borderRadius: BorderRadius.circular(AppTheme.radiusLg),
       ),
       child: Column(
@@ -480,8 +480,7 @@ class _BalanceCard extends StatelessWidget {
               FilledButton.icon(
                 style: FilledButton.styleFrom(
                   backgroundColor: onHero,
-                  // The card's own ink: primary is pale in dark mode.
-                  foregroundColor: Brand.navy,
+                  foregroundColor: context.palette.slab,
                   minimumSize: const Size(0, 44),
                 ),
                 onPressed: onAddMoney,

@@ -31,6 +31,11 @@ class GlyphHover extends StatefulWidget {
 
   final Widget child;
 
+  /// Changes each time the [GlyphHover] around [context] is hovered or
+  /// pressed, or null when there is none. Icons listen to it to play.
+  static ValueNotifier<int>? pulseOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_GlyphScope>()?.pulse;
+
   @override
   State<GlyphHover> createState() => _GlyphHoverState();
 }

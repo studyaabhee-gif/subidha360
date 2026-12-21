@@ -58,13 +58,13 @@ class FestivalStrip extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final festival = Festival.of(ref.watch(festivalProvider).value ?? '');
     if (festival == null) return const SizedBox.shrink();
-    final (from, to) = festival.colors;
+    final (from, _) = festival.colors;
     return Semantics(
       label: festival.greeting,
       excludeSemantics: true,
       child: Container(
         height: 46,
-        decoration: BoxDecoration(gradient: LinearGradient(colors: [from, to])),
+        color: from,
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -80,7 +80,6 @@ class FestivalStrip extends ConsumerWidget {
                     color: Colors.white,
                     fontWeight: FontWeight.w700,
                     fontSize: 14,
-                    shadows: [Shadow(blurRadius: 6, color: Colors.black38)],
                   ),
                 ),
               ),

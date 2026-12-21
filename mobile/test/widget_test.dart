@@ -86,10 +86,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(
-      find.text('Get a price before anyone picks up a tool.'),
-      findsOneWidget,
-    );
+    expect(find.text('Fair quotes from local experts.'), findsOneWidget);
     expect(find.text('Send code'), findsNothing);
   });
 
